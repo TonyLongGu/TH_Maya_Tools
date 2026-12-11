@@ -1,0 +1,254 @@
+# 工具 UI 版型規範（ThRigTools）
+
+> 2026-11-12 訂定。目的：同一個外掛裡的工具視窗長得一樣，新工具不必再自己想版面。
+> 舊工具已經符合這份規範的不用動；新工具、或動到版面時照這份做。
+
+## 1. 屬性列＝標籤＋欄位
+
+一列屬性的長相固定三件事：
+
+| 項目 | 規則 |
+|---|---|
+| 對齊 | 標籤**靠右**，貼著右邊的欄位 |
+| 冒號 | 標籤結尾**一個半形冒號** `:`（全形 `：` 不用，跟現有字串一致） |
+| 欄寬 | 同一組裡的標籤共用一個欄寬，欄位從同一條線開始 |
+
+理由：這個外掛一百多個表單版面（`ThUiFormLayout`）本來就是右對齊加冒號；手排的列
+跟著同一套，工具之間才不會一個靠左一個靠右。
+
+## 2. 表單式版面：`ThUiFormLayout`
+
+大多數工具用這個（`rig/ui/widgets.py`）：
+
+```python
+layout = ThUiFormLayout()          # 已經設好右對齊＋欄位自動長寬
+layout.setWidget(index, QtWidgets.QFormLayout.LabelRole, label)
+layout.setWidget(index, QtWidgets.QFormLayout.FieldRole, widget)
+```
+
+* 標籤文字**自己寫冒號**（`ThLanguage.tr('層級數量:')`），因為字串是翻譯單位，
+  冒號留在字串裡翻譯時才看得到完整語意。
+* 一列要塞多個控件（數值框＋勾選＋按鈕）時，`FieldRole` 放一個 `QHBoxLayout`。
+
+## 3. 手排的列：`ThUiFieldLabel`
+
+像「滑桿列」「讀取欄」這種不是表單的列，標籤用 `ThUiFieldLabel`，不要再用
+`QtWidgets.QLabel(...)` 加 `setMinimumWidth(...)`：
+
+```python
+label = ThUiFieldLabel(ThLanguage.tr('根控制器'))
+row.addWidget(label)
+```
+
+它會自動：右對齊、補冒號、套 `ThUiConfig.fieldLabelWidth`（預設 56，乘 `pxSize`）。
+
+* 文字已經有冒號就不重複補，所以舊字串直接搬過來也不會變成 `::`。
+* 要換成左對齊或去掉冒號，改類別屬性 `ThUiFieldLabel.alignment`／`.colon` 一處生效。
+* **欄寬不要自己寫死**：同一組的標籤交給下面的欄寬對齊，否則「尖端增益:」這種
+  4 個字的一定會比「振幅:」寬，冒號就歪掉。
+
+### 欄寬怎麼對齊（重要）
+
+寫死 56 不夠：換字型、換語言、字串長度一變，寬的那個就會把冒號推出去。
+`thTentacleWaveUI.py` 的 `_alignFieldLabelsF()` 是正確做法，新工具照抄：
+
+```python
+def _alignFieldLabelsF(self):
+    labels = self.findChildren(ThUiFieldLabel)
+    width = 0
+    for label in labels:
+        metrics = label.fontMetrics()
+        width = max(width, metrics.horizontalAdvance(label.text()))
+    width = max(width, ThUiConfig.fieldLabelWidth * ThUiConfig.pxSize)
+    width += 3 * ThUiConfig.pxSize        # QSS 的 padding-right
+    for label in labels:
+        label.setFixedWidth(width)
+```
+
+三個重點：
+
+1. **用標籤自己的字型量**（`label.fontMetrics()`），不是工具箱的字型，也不是寫死像素。
+2. **等 QSS 的字型套上再量**：QSS 的 `font-size: 12px` 要等第一次顯示（polish）
+   才生效，所以在 `showEvent` 量；在 `__init__` 量會量到 Maya 預設字型而偏小。
+3. **隱藏的列也一起量**（第 3、4 層），不然展開時欄寬會跳。
+
+表單式版面不用做這件事：`ThUiFormLayout` 由 Qt 依最寬標籤自動決定欄寬。
+
+### 狀態訊息顏色（2026-11-14 使用者定案）
+
+兩支觸手工具共用一組顏色，不要各自發明：
+
+| 訊息類型 | 顏色 | 例子 |
+|---|---|---|
+| 一般提示／成功 | `rgb(150,200,170)` 綠 | 尚未烘焙、尚未判定、已套用預設、已讀取 10 節 |
+| 失敗 | `rgb(220,150,140)` 淡紅 | 讀取失敗、找不到控制器、烘焙被拒 |
+
+* 全域 QSS 把 `QLabel#annotation` 固定成紅的，所以**每一條狀態文字都要自己指定顏色**，
+  否則「尚未烘焙」看起來像報錯。
+* 「場景安裝是舊版、請按安裝 / 更新」這種升級說明是提示，不要整行轉紅
+  （`thTentacleSpringUI._checkVersionF` 2026-11-14 修）。
+* 驅動來源、烘焙狀態這類唯讀標籤同樣套這條規則。
+* **狀態訊息放在「鏈」group box 之外**（2026-11-14 使用者定案）：與觸手跟隨面板
+  一致，排在「鏈」與「第 1 層」之間；留在群組框裡會被邊框框住、看起來像在講
+  清單本身，可用寬度也少了群組內距（`thTentacleWaveUI._statusSectionF`）。
+* **唯讀狀態行一律「標籤：內容」單行、左對齊、同一個顏色**（2026-11-14 使用者定案）：
+  `驅動來源：沒有動作來源（不寫 key、不能烘焙）`。不要做成「奶油色標籤＋綠色內容」
+  的兩欄，右對齊的標籤會跟下面整行左對齊的狀態訊息錯開，兩種顏色也難讀。
+
+### 停用時要整列停用（標籤才會變灰）
+
+`ThUiFieldLabel` 的灰色靠 QSS `QLabel#fieldLabel:disabled`，只有**標籤自己**
+被停用才生效：
+
+* 控制項與標籤包在同一列的（`_SliderRow`、「軸向」／「軸模式」那種標籤＋下拉）
+  → 對那一列 `setEnabled(False)`，不要只停用列裡的下拉。
+* 只停下拉的結果：欄位變灰、標籤還是奶油色，看起來像還能按
+  （`thTentacleWaveUI` 2026-11-13 修的就是這個）。
+* 本來就可以在「還沒掛載」時操作的控制（根控制器、主彎曲軸）**不要**跟著停用。
+
+### 清單與列表高度滑桿
+
+* 清單（`ThUiListWidget`）的高度滑桿一律放在清單**下方**（2026-11-13 使用者定案，
+  原本主工具在上、觸手波動在下，統一成下方）：`rig/ui/toolboxes_1.py` 的
+  「列表工具/ 選擇集」、`toolboxes_4.py` 的標籤列表、`dd/ui/tb_export.py`、
+  `thTentacleWaveUI` 的「鏈」、`removed_tool.py` 的動畫檔案列表都照這個排。
+* 點清單的一節＝在場景選取那個節點（`cmds.select(node, r=True)`）；清單顯示短名，
+  完整節點名存在 item 的 `UserRole`，選取要用完整名字。
+* **鏈的三顆按鈕也放在滑桿下方**（2026-11-14 使用者定案）：順序固定
+  **讀取選取 → 補齊下游 → 選取鏈**，三顆同寬。不要放回清單上方。
+  `補齊下游` 是原本的「抓命名鏈」，改名後不要再出現舊字。
+
+### 按鈕命名要統一（2026-11-14 使用者定案）
+
+同一個功能在每個工具都用**同一個字**，不要一個工具叫「清空」、另一個叫「重置」；
+使用者會在兩個面板之間切換，兩套說法只會讓人選錯。現行對照表：
+
+| 功能 | 固定用字 | 不要用 |
+|---|---|---|
+| 只把面板清回預設（清單、參數、狀態列），**不動場景** | `重置` | 清空、重設、清除 |
+| 重掃場景裡已安裝的效果（不把目前選取當成安裝） | `重新掃描` | ↻ 圖示、刷新、重讀 |
+| 拆掉場景裡**所有**安裝（不動控制器／骨架） | `移除全部` | 全部移除、清除安裝 |
+| 拆掉目前這套 | `移除` | 拆除、刪除安裝 |
+| 把設定寫到場景（第一次是建立、之後是更新） | `安裝 / 更新`；純套用一組數值用 `套用` | 執行、套用全部 |
+
+實作用模組常數釘住（`thTentacleWaveUI.LABEL_RESET` / `LABEL_RESCAN` /
+`LABEL_REMOVE_ALL`），`tests/test_tentacle_wave_ui.py` 會比對字串，改名就會轉紅。
+新面板照這張表取名；表上沒有的功能先問，不要自己發明第三種說法。
+
+### 數值框寬度要統一
+
+滑桿後面那個數值框（`ThUiDoubleSpinBox`／`QSpinBox`）同一區塊內**固定同一個寬度**
+（`thTentacleSpringUI` 用 58px），不然 `0.28` 和 `1440` 會讓右緣參差不齊。
+做法與標籤相同：在 `showEvent` 一起算，`setMinimumWidth`＋`setMaximumWidth` 同時設。
+
+標籤太長時**不要**讓它把滑桿壓短：把單位搬到 tooltip（例如「角速度上限」＋
+tooltip 寫度／秒），標籤文字留在 4–6 個字以內。
+
+## 4. 預設樣式（QSS，`ThUiConfig.getQss()`）
+
+| 選擇器 | 作用 |
+|---|---|
+| `QLabel` | 標籤基本色 `rgb(230,190,140)`、透明底 |
+| `QLabel#fieldLabel` | 屬性列標籤（`ThUiFieldLabel` 自動套 objectName），與欄位留 3px 間隙 |
+| `QLabel#annotation` | 說明文字（紅字），用 `ThUiLabelAnnotation` |
+| `QLabel:disabled` | 列被停用時標籤變灰 `rgb(130,130,130)`，避免「看起來還能按」 |
+| `QLabel#fieldLabel:disabled` | 同上，但 id 選擇器權重較高，必須另寫一條，否則欄位標籤還是奶油色 |
+| `QPushButton:disabled` | 停用按鈕底色 `rgb(70,70,70)`、字 `rgb(120,120,120)`；`:hover` 也壓住 |
+| `ThUiAppPushButton.DISABLED_QSS` | 這顆按鈕自己 `setStyleSheet`，會蓋掉視窗的 QSS，所以停用灰色在它自己的樣式裡也有一份 |
+| `QComboBox#thQComboBox:disabled` | 停用下拉底色 `rgb(60,60,60)`、灰字、暗邊框 |
+| `QSpinBox:disabled`／`QDoubleSpinBox:disabled` | 停用數值框同上 |
+| `QSlider::handle:horizontal:disabled`／`::sub-page:horizontal:disabled` | 停用滑桿把手與已填段變灰 |
+| `QCheckBox::indicator:disabled` | 停用勾選框變暗 |
+
+顏色、間距都走 QSS；**不要在工具裡寫 `setStyleSheet('color: ...')` 蓋掉版型**，
+只有狀態色（例如狀態列紅／綠）例外。
+
+## 5. 冒號與翻譯（i18n）怎麼做才是正統
+
+**結論：固定標籤的冒號留在翻譯字串裡；動態文字才在程式附加。** 理由：
+
+* 冒號的字形與前後間距是語言相關的：法文寫 `Nom :`（冒號前有空格）、
+  日文／中文常用全形 `：`。把它寫死在程式（`tr('名稱') + ':'`）等於替所有語言
+  決定了標點，Qt、GNOME、Microsoft 的 i18n 準則都是「標點跟著詞條一起翻譯」。
+* 但**動態文字不能放進詞條**（節點名、屬性名、數字），那種才由程式附加冒號；
+  而且要用一個共用的可翻譯冒號（`tr(':')`），不要寫死 `':'`。
+* `ThUiFieldLabel` 兩者都吃：字串已經有冒號就不補，沒有才補。
+
+實務上真正會出錯的是**不一致**（有的條目有冒號、有的沒有，或譯文忘了補）。
+這件事交給工具，不要靠人記：
+
+```
+mayapy docs/tools/ui_i18n_check.py          # 檢查，冒號不一致 exit 1
+mayapy docs/tools/ui_i18n_check.py --fix    # 只改 <translation> 文字，補／去冒號
+```
+
+現況（2026-11-13）：897 條 msgid、118 條結尾是冒號，兩種語言都對齊；
+`en.ts` 原本有 2 條譯文多了冒號（`out mesh list:`、`start/ end:`），已用
+`--fix` 修掉，只動 2 行、其餘位元組不動。程式裡 293 個 `QLabel` 標籤已全部
+有冒號（261 個結尾冒號、32 個 `*` 必填標記 `欄位:*`）。
+
+### 重出 .qm（本機已有工具鏈）
+
+```
+C:\Qt\6.10.3\msvc2022_64\bin\lrelease.exe en.ts    -qm en.qm
+C:\Qt\6.10.3\msvc2022_64\bin\lrelease.exe zh_CN.ts -qm zh_CN.qm
+```
+
+* `.qm` 有進版控；改完 `.ts` 一定要重出，否則執行期看不到新譯文。
+* 翻譯條目要跟程式同步時才跑 `lupdate -recursive -extensions py,ui <目錄> -ts <lang>.ts`
+  （選項一定放在來源路徑**之前**，否則 `.py` 會被整批跳過），翻完再 `lrelease`。
+* 2026-11-12 同步結果：程式 890 條字串、`en.ts`／`zh_CN.ts` 各 890 條**全部翻完**
+  （原本 783 條，補了 107 條：85 條新工具字串＋22 條動態字串）。
+
+### 動態字串要包 QT_TRANSLATE_NOOP
+
+`lupdate` 只抓得到 `tr('字面值')`。像「滑桿標籤放在 dict、下拉選項放在 tuple」
+這種執行時才傳進 `tr()` 的，要把字面值包一層，否則永遠不會進 `.ts`：
+
+```python
+_FIELD_LABELS = {
+    'Amp': QtCore.QT_TRANSLATE_NOOP('ThLanguage', '振幅'),   # 真正的 tr() 在建立 UI 時做
+}
+# 有格式化的（'2 層'、'第 2 層'）翻「模板」再代入數字：
+LAYER_COUNT_TEXT = QtCore.QT_TRANSLATE_NOOP('ThLanguage', '%d 層')
+combo.addItem(ThLanguage.tr(LAYER_COUNT_TEXT) % value, value)
+```
+
+`QT_TRANSLATE_NOOP` 執行期原樣回傳字串，不改行為，只是給 lupdate 看。
+`thTentacleWaveUI.py` 的 `AXIS_ITEMS`／`_FIELD_LABELS`／`PRESET_BUTTONS` 等
+都照這個寫。
+
+補充：lupdate 6.10 會把 `.ts` 重排成它自己的格式（縮排 4 空格→0、更新
+`<location>`），所以第一次跑完的 diff 會很大，之後就穩定了。
+
+## 6. 新工具檢查表
+
+- [ ] 版面用 `ThUiFormLayout`；手排列的標籤用 `ThUiFieldLabel`
+- [ ] 標籤都靠右、結尾一個冒號
+- [ ] 手排列有跑 `_alignFieldLabelsF()`（量測欄寬，不寫死）
+- [ ] 沒自己寫顏色／字級
+- [ ] 列被停用時看得出變灰（整列 `setEnabled(False)`，不是只停用欄位）
+- [ ] 清單高度滑桿放在清單下方；點清單一節＝在場景選取
+- [ ] 動到翻譯字串後跑 `mayapy docs/tools/ui_i18n_check.py`
+
+## 7. 變更紀錄
+
+* 2026-11-12 初版。新增 `ThUiFieldLabel`、`ThUiConfig.fieldLabelWidth`、
+  `QLabel#fieldLabel` 與 `QLabel:disabled` 兩條 QSS；`thTentacleWaveUI.py` 的
+  8 個手排標籤改用它（原本靠左、無冒號）。
+* 2026-11-12 修正欄寬：原本寫死 56，`尖端增益:` 較寬會把冒號推歪；改成
+  `showEvent` 用實際字型量最寬的標籤（含隱藏列），55 個標籤同寬、冒號同一 x。
+  另新增 `docs/tools/ui_i18n_check.py`（冒號一致性檢查／修正）。
+* 2026-11-12 重出 `.qm`（lrelease 6.10.3，783 條全 finished）；`en.qm` 反映
+  `en.ts` 的 2 條冒號修正。另修 `toolboxes_5.py` 唯一沒有冒號的表單標籤
+  （`輸出模型列表` → `輸出模型列表:`，沿用既有 `out models:` 譯文）→ 293／293。
+* 2026-11-12 補齊「停用」樣式：`QPushButton`／`QComboBox`／`QSpinBox`／
+  `QDoubleSpinBox`／`QSlider`／`QCheckBox` 的 `:disabled`，以及
+  `QLabel#fieldLabel:disabled`（id 選擇器權重較高，沒補就還是奶油色）。
+  `ThUiAppPushButton` 自己 `setStyleSheet`，另加 `DISABLED_QSS`。
+* 2026-11-13 版面統一：`thTentacleWaveUI` 的列表高度滑桿改到清單**下方**（同日
+  使用者定案：全專案統一下方，主工具「列表工具/ 選擇集」、標籤列表、DD 匯出面板、
+  `removed_tool` 一起改，測試在 `tests/test_ui_layout.py`）；「軸向」「軸模式」改成
+  整列停用，未掛載時標籤也變灰（QSS 早就有了，缺的是把標籤一起停用）；鏈清單點一下
+  ＝在場景選取那一節；觸手波動的「主彎曲軸」移到「根控制器」正下方。
+  翻譯：新增 3 條（897 條），`en.qm`／`zh_CN.qm` 用 lrelease 6.10.3 重出。

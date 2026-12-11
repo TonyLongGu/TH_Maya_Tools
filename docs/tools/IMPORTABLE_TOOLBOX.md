@@ -1,0 +1,54 @@
+# 可 import 工具索引（無 UI）
+
+這裡列出「不經 UI、直接 import 就能用」的現成工具。開工前先看這張表，
+就知道專案裡已經有什麼可以直接叫，不必翻 `rig/` 的 3 萬行。
+
+| 工具 | 模組 | 進入點 | 一行說明 | 文件 |
+|---|---|---|---|---|
+| 觸手跟隨自檢 | `docs\tools\thTentacleSpring_selfcheck.py` | `thSelfCheckF()`／`thDemoF()` | 自己驗安裝狀態、驅動來源判定、逐節 key 與最大旋轉；demo 會加示範旋轉並烘焙到動畫層 | [thTentacleSpring.md](thTentacleSpring.md) |
+| Maya 埠健檢／修復 | `docs\tools\maya_port_health.py`／`maya_port_repair.py` | `thHealthF()`／`thRepairPortF()` | 用「寫 token 檔」判斷埠是否真的在執行；卡死時同名 close→open，不必重開 Maya | [maya_command_port.md](maya_command_port.md) |
+| FK 控制器鏈選取 | `thRigToolsFiles.fk_select` | `thSelectFkChainF()`／`thGetFkChainF()` | 選兩顆 FK 控制器，沿層級往頭或往尾全選同一條鏈 | [fk_select.md](fk_select.md) |
+| 觸手波動 | `thRigToolsFiles.thTentacleWave` | `thAddTentacleWaveF()`／`thRemoveTentacleWaveF()` | 在 FK 鏈上掛正弦表達式做觸手起伏；吃控制器清單，可自動在控制器上方建群組 | [thTentacleWave.md](thTentacleWave.md) |
+| 觸手跟隨模擬 | `thRigToolsFiles.thTentacleSpring` | `thAddTentacleSpringF()`／`thBakeTentacleSpringF()`／`thRemoveTentacleSpringF()` | 所選即鏈（依選取順序）＋驅動源自動判定：上層有動作就 N 節全寫、只有第 1 節有動作就寫後 N-1 節，預設不烘焙，可一鍵烤成 key 或獨立動畫層 | [thTentacleSpring.md](thTentacleSpring.md) |
+
+## 有 UI 的工具
+
+| 工具 | UI 模組 | 獨立視窗 | 併進主工具列 | 文件 |
+|---|---|---|---|---|
+| 觸手波動 | `thRigToolsFiles.thTentacleWaveUI` | `thShowTentacleWaveWindowF()` | `ThUiToolBoxTentacleWave(layout, False)` | [thTentacleWaveUI.md](thTentacleWaveUI.md) |
+| 觸手跟隨模擬 | `thRigToolsFiles.thTentacleSpringUI` | `thShowTentacleSpringWindowF()` | `ThUiToolBoxTentacleSpring(layout, False)` | [thTentacleSpring.md](thTentacleSpring.md) |
+
+UI 模組是唯一允許 import `rig` 的例外（它要用 `ThUiOther`／`ThUiToolBox`）；
+工具本體 `thTentacleWave.py`／`thTentacleSpring.py` 仍然只依賴 `maya.cmds`。
+
+兩個觸手工具都有 shelf 安裝檔：`install_tentacleWave.py`／`install_tentacleSpring.py`
+（拖進 Maya 視窗就多一顆按鈕，`thRemoveMenusF()` 移除）。
+
+## 載入方式（共通）
+
+```python
+import sys
+sys.path.insert(0, r"<repo>\ThRigTools")
+import thRigToolsFiles.fk_select as fk      # 換成上表的模組
+```
+
+同一個 Maya session 內改過檔案要 `importlib.reload(模組)`。
+
+安裝檔（`install_*.py`）都可以**重複執行**：會先刪掉同一支工具的舊 shelf 按鈕再加，不會疊；
+按鈕命令也會清掉自己的模組快取（觸手兩支連核心一起清），所以按一下就是磁碟上的最新版。
+DD／REMOVED_TOOL 另外會在主工具沒開時**連共用 `rig` 一起重載**（主工具開著則保留，避免拆掉它的類別）。
+每支按下去都會在 Script Editor 印出「已載入 <檔案>（mtime <時間>）」，可據此確認是不是最新。
+場景內已安裝的工具資料不會自動升級——介面狀態列會顯示版本不符，按「安裝 / 更新」即可（參數沿用）。
+
+## 新增工具的規矩
+
+1. 程式放 `ThRigTools\thRigToolsFiles\<名稱>.py`，單檔、可獨立 import、
+   不 import `rig`（避免把整個 UI 一起拉起來）。
+2. 模組開頭寫「用途／用法／不做的事」，`__all__` 只列真正的公開介面。
+3. 開發用的測試資料產生器另外一支 `<名稱>_cases.py`，不要混進公開模組。
+4. 測試放 `ThRigTools\tests\test_<名稱>.py`，由 `run_tests.py` 自動收。
+5. 說明放 `docs\tools\<名稱>.md`，並回到本表加一列。
+6. 沒有使用者同意前不接 UI、不改安裝腳本。
+
+
+

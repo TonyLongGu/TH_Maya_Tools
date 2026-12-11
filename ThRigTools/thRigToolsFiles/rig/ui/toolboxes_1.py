@@ -1,0 +1,2442 @@
+# -*- coding:utf-8 -*-
+"""工具箱分頁 toolboxes_1.py（原 rig.py「GUI (選擇性)」段）
+
+原 rig.py 的 GUI 段原封搬入，未改任何一行。
+"""
+from .._boot import *  # noqa: F401,F403
+from ..core import *  # noqa: F401,F403
+from .widgets import *  # noqa: F401,F403  # 基底類別 ThUiToolBox
+
+class ThUiToolBoxCommonBox(ThUiToolBox):
+    def __init__(self, parent=None, check=True):
+        super().__init__(
+            label=ThLanguage.tr('通用工具集'), check=check)
+        self.topBotton.connShowOtherWinF(self.__class__)
+        self.topBotton.addDemoF('https://youtu.be/5OLgzqQb56s')
+        parent.addWidget(self)
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('對位'))
+        self.layout.addWidget(grpBox)
+        layout1 = QtWidgets.QHBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('移動'))
+        layout1.addWidget(button)
+        button.clicked.connect(lambda: self.adsorptionF('t'))
+        button = ThUiAppPushButton(ThLanguage.tr('旋轉'))
+        layout1.addWidget(button)
+        button.clicked.connect(lambda: self.adsorptionF('r'))
+        button = ThUiAppPushButton(ThLanguage.tr('移動 + 旋轉'))
+        layout1.addWidget(button)
+        button.clicked.connect(lambda: self.adsorptionF('tr'))
+        button = ThUiAppPushButton(ThLanguage.tr('頂點'))
+        layout1.addWidget(button)
+        button.clicked.connect(lambda: self.adsorptionF('vertex'))
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('編輯變換節點'))
+        self.layout.addWidget(grpBox)
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        button = ThUiAppPushButton('center pivot')
+        button.clicked.connect(self.centerPivotF)
+        layout2.addWidget(button)
+        #
+        button = ThUiAppPushButton('freeze')
+        button.clicked.connect(self.makeIdentityF)
+        layout2.addWidget(button)
+        #
+        button = ThUiAppPushButton('delete history')
+        button.clicked.connect(self.deleteHistoryF)
+        layout2.addWidget(button)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        button = ThUiAppPushButton(ThLanguage.tr('顯示/ 隱藏物件軸向'))
+        button.clicked.connect(self.localRotationAxesF)
+        layout2.addWidget(button)
+        button = ThUiAppPushButton(ThLanguage.tr('顯示/ 隱藏優先選擇手柄'))
+        button.clicked.connect(self.selectionHandlesF)
+        layout2.addWidget(button)
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('批量建立父子關係'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QHBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('層級數量:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        self.spinBox = ThUiSpinBox()
+        layout3.addWidget(self.spinBox)
+        #
+        line = ThUiSeparationLine('V')
+        layout3.addWidget(line)
+        #
+        self.checkBoxReverseList = QtWidgets.QCheckBox(ThLanguage.tr('反向'))
+        self.checkBoxReverseList.setChecked(False)
+        layout3.addWidget(self.checkBoxReverseList)
+        #
+        line = ThUiSeparationLine('V')
+        layout3.addWidget(line)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button.clicked.connect(self.parentListF)
+        layout3.addWidget(button)
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('工具集'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        layout3 = QtWidgets.QVBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.addLayout(layout3)
+        #
+        self.funcComboBox1 = ThUiComboBox()
+        self.funcComboBox1.activated.connect(self.setFuncListButtonF)
+        self.setFuncListF()
+        layout3.addWidget(self.funcComboBox1)
+        #
+        self.funcComboBox2 = ThUiComboBox()
+        layout3.addWidget(self.funcComboBox2)
+        self.setFuncListButtonF()
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button.setObjectName('sizeBtn_45')
+        button.clicked.connect(self.appFuncListOpenF)
+        layout2.addWidget(button)
+        #
+        self.toolsetButton = ThUiAppPushButton('?')
+        self.toolsetButton.setObjectName('sizeBtn_10')
+        self.toolsetButton.clicked.connect(self.appFuncListOpenHelpF)
+        layout2.addWidget(self.toolsetButton)
+        #
+        line = ThUiSeparationLine('H')
+        layout1.addWidget(line)
+        #
+        self.funcListWidgetBool = False
+        self.funcButton = ThUiAppPushButton(ThLanguage.tr('展開列表'))
+        layout1.addWidget(self.funcButton)
+        self.funcButton.clicked.connect(self.toggleFuncListF)
+        #
+        self.funcListWidget = QtWidgets.QWidget()
+        self.layout.addWidget(self.funcListWidget)
+        self.funcLayout = QtWidgets.QVBoxLayout()
+        self.funcLayout.setContentsMargins(0, 0, 0, 0)
+        self.funcLayout.setSpacing(6)
+        self.funcListWidget.setLayout(self.funcLayout)
+        #
+        line = ThUiSeparationLine('H')
+        self.funcLayout.addWidget(line)
+        #
+        self._setFuncListOpenF()  # 設置列表
+        self.funcListWidget.hide()
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def parentListF(self):
+        thGrpParentF(
+            cmds.ls(sl=True), self.checkBoxReverseList.isChecked(), self.spinBox.value())
+
+    def _setFuncListOpenF(self):
+        for label in self.funcList:
+            grpBox = QtWidgets.QGroupBox(label[0])
+            self.funcLayout.addWidget(grpBox)
+            layout1 = QtWidgets.QVBoxLayout()
+            layout1.setContentsMargins(
+                4 * ThUiConfig.pxSize,
+                4 * ThUiConfig.pxSize,
+                4 * ThUiConfig.pxSize,
+                4 * ThUiConfig.pxSize)
+            layout1.setSpacing(2 * ThUiConfig.pxSize)
+            grpBox.setLayout(layout1)
+            #
+            for button in label[1]:
+                foncButton = ThUiAppPushButton(button[0])
+                foncButton.setToolTip(button[0])
+                foncButton.setObjectName('funcListButton')
+                layout1.addWidget(foncButton)
+                foncButton.clicked.connect(thDoUndoF(thGetSysMessageF(lambda s=button[1]: eval(s))))
+
+    def appFuncListOpenHelpF(self):
+        index1 = self.funcComboBox1.currentIndex()
+        index2 = self.funcComboBox2.currentIndex()
+        http = self.funcList[index1][1][index2][2]
+        if http:
+            webbrowser.open(http)
+        else:
+            cmds.warning('no demo videos yet!')
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def appFuncListOpenF(self):
+        index1 = self.funcComboBox1.currentIndex()
+        index2 = self.funcComboBox2.currentIndex()
+        eval(self.funcList[index1][1][index2][1])
+
+    def hideFuncListF(self):
+        self.funcListWidget.hide()
+        self.funcButton.setText(ThLanguage.tr('展開列表'))
+        self.funcListWidgetBool = False
+
+    def toggleFuncListF(self):
+        if self.funcListWidgetBool:
+            self.hideFuncListF()
+        else:
+            self.funcListWidget.show()
+            self.funcButton.setText(ThLanguage.tr('收合列表'))
+            self.funcListWidgetBool = True
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def adsorptionF(self, mode):
+        selectList = cmds.ls(sl=True)
+        ThAdsorptionObj(selectList[:-1], selectList[-1], mode)
+
+    @thGetSysMessageF
+    def centerPivotF(self):
+        cmds.xform(cp=True)
+
+    @thGetSysMessageF
+    def makeIdentityF(self):
+        cmds.makeIdentity(apply=1, t=1, r=1, s=1)
+
+    @thGetSysMessageF
+    def deleteHistoryF(self):
+        cmds.delete(ch=True)
+
+    @thGetSysMessageF
+    def localRotationAxesF(self):
+        ThTransformDisplay(cmds.ls(sl=True), 'axes')
+
+    @thGetSysMessageF
+    def selectionHandlesF(self):
+        ThTransformDisplay(cmds.ls(sl=True), 'handles')
+
+    def setFuncListF(self):
+        # [label, [button, function]]
+        self.funcList = [
+            [ThLanguage.tr('一般功能'), [
+                [ThLanguage.tr('軸心至中 — (選擇物件執行)'),
+                    'thPivotToWorldF(cmds.ls(sl=True))', 'https://youtu.be/9cMXzp6Tx4o'],
+                [ThLanguage.tr('軸心吸附 — (最後加選參考物件)'),
+                    'thEditPivotF(cmds.ls(sl=True)[:-1],cmds.ls(sl=True)[-1])',
+                    'https://youtu.be/2QyGkWUyVrs'],
+                [ThLanguage.tr('軸心吸附並受約束(parent) — (最後加選參考物件)'),
+                    'thAdsorptionAndConstrainF(cmds.ls(sl=True), "parent")', 'https://youtu.be/iCqEOzrqOmA'],
+                [ThLanguage.tr('軸心吸附並受約束(point) — (最後加選參考物件)'),
+                    'thAdsorptionAndConstrainF(cmds.ls(sl=True), "point")', 'https://youtu.be/iCqEOzrqOmA'],
+                [ThLanguage.tr(
+                    '篩選頂點數量, 顏色相同的 curve — (最後加選參考物件)'),
+                    'ThSelectIsTypeCtrl(cmds.ls(sl=True)[:-1],cmds.ls(sl=True)[-1])',
+                    'https://youtu.be/PAS85dc1SHk'],
+                [ThLanguage.tr('篩選出相同的 mesh — (最後加選參考物件)'),
+                    'cmds.select(thFindVtxSameF(cmds.ls(sl=True)),r=True)',
+                    'https://youtu.be/FJ3_JF9Wm50'],
+                [ThLanguage.tr(
+                    '根據所選對象的數量進行複制 — (最後加選參考物件)'),
+                    'thCopyAndAlignF(cmds.ls(sl=True)[:-1],cmds.ls(sl=True)[-1])',
+                    'https://youtu.be/QlslVI02gRc'],
+                [ThLanguage.tr('複製並對齊 — (最後加選參考物件)'),
+                    'thCopyAndAlignF(cmds.ls(sl=True)[:-1],cmds.ls(sl=True)[-1],True)',
+                    'https://youtu.be/RCq_6jl7ML8'],
+                [ThLanguage.tr('移除命名空間 — (直接執行)'), 'thDelNamespaceF()',
+                    'https://youtu.be/JBP87ARiXHE'],
+                [ThLanguage.tr('刪除未知節點 — (直接執行)'), 'thDelUnknownF()', ''],
+                [ThLanguage.tr('打印當前選擇物件 — (選擇物件執行)'),
+                    'thFromPythonPrintSelectF()', 'https://youtu.be/UhYaiwpO674'],
+                [ThLanguage.tr('打印設定物件矩陣數據 — (選擇物件執行)'),
+                    'ThPrintSetMatrixData()', ''],
+                [ThLanguage.tr('打印設定物件屬性數值 — (選擇物件執行)'),
+                    'ThPrintSetAttrData(None)', 'https://youtu.be/zqqySr_sAHA'],
+                [ThLanguage.tr('打印設定物件屬性數值(移動) — (選擇物件執行)'),
+                    'ThPrintSetAttrData(["tx","ty","tz"])', 'https://youtu.be/zqqySr_sAHA'],
+                [ThLanguage.tr('打印設定物件屬性數值(旋轉) — (選擇物件執行)'),
+                    'ThPrintSetAttrData(["rx","ry","rz"])', 'https://youtu.be/zqqySr_sAHA'],
+                [ThLanguage.tr('反轉選擇順序 — (選擇物件執行)'),
+                    'cmds.select(cmds.ls(sl=True)[::-1])', 'https://youtu.be/csO-SoVm1C0'],
+                [ThLanguage.tr('交換名稱 — (選擇兩個物件執行)'),
+                    'ThRenameExchange([cmds.ls(sl=True)[0]], [cmds.ls(sl=True)[1]])',
+                    'https://youtu.be/5mdf7qSOixI'],
+                [ThLanguage.tr('交換位置 — (選擇兩個物件執行)'),
+                    'thSwapPositionsF(cmds.ls(sl=True)[0], cmds.ls(sl=True)[1])',
+                    ''],
+                [ThLanguage.tr('clear "CgAbBlastPanelOptChangeCallback" — (direct apply)'),
+                    'thClearCgAbBlastPanelOptChangeCallbackF()',
+                    ''],
+                [ThLanguage.tr('print user script nodes — (direct apply)'),
+                    'thPrintUserScriptNodesF()',
+                    ''], ], ],
+            [ThLanguage.tr('開啟檔案路徑'), [
+                [ThLanguage.tr('打開該檔路徑'), 'thOpenPathF("file")', ''],
+                [ThLanguage.tr('打開預設路徑'), 'thOpenPathF("default")', ''],
+                [ThLanguage.tr('打開當機時文件保存的路徑'), 'thOpenPathF("temp")',
+                    ''],
+                [ThLanguage.tr('批量 reference — (選擇檔案執行)'), 'ThBatchReference()', ''], ], ],
+            [ThLanguage.tr('多邊形(Polygon)'), [
+                [ThLanguage.tr(
+                    '頂點數值傳遞 — (先選擇參考物件，後選擇要修改的物件)'),
+                    'ThSetMeshPoint().applyF(cmds.ls(sl=True)[0],cmds.ls(sl=True)[1])',
+                    'https://youtu.be/CdPEMv5YY0M'],
+                [ThLanguage.tr(
+                    '頂點數值傳遞(規格化 shape) — (先選擇參考物件，後選擇要修改的物件)'),
+                    'ThSetMeshPoint().applyF(cmds.ls(sl=True)[0],cmds.ls(sl=True)[1], isCorrectionBaseShape=True)', ''],
+                [ThLanguage.tr('頂點數值傳遞(undo) — (直接執行)'),
+                    'ThSetMeshPoint().resetCoordinateF()', 'https://youtu.be/mpLkhd2haRw'],
+                [ThLanguage.tr('關閉所有 blendShape 編輯狀態 — (直接執行)'),
+                    'ThEditBlendShape.offEditF()', 'https://youtu.be/XXMH9KMtKI0'],
+                [ThLanguage.tr('根據物件名稱重新命名 BlendShape 與 Skin — (選擇物件執行)'),
+                    'ThEditBlendShape.reBsNameF(isReSkin=True)', ''],
+                [ThLanguage.tr('選擇面向攝影機的面 — (選擇物件執行)'),
+                    'thFaceToCamF(cmds.ls(sl=True)[0])', 'https://youtu.be/sXE7Ma_SYxw'],
+                [ThLanguage.tr('刪除多餘 shape — (選擇物件執行)'),
+                    'ThClearChShapeNode(cmds.ls(sl=True), True)', ''],
+                [ThLanguage.tr('刪除多餘 shape(type=shape) — (直接執行)'),
+                    'ThClearChShapeNode(isPrint=True)', ''],
+                [ThLanguage.tr(u'reset render stats — (select objects apply)'),
+                    'thSetRendAttr()', ''],
+                [ThLanguage.tr('重建 mesh "BlendShape" 和 "SkinWeight" — (選擇模型執行)'),
+                    'ThReSkinAndBs(cmds.ls(sl=True))', 'https://youtu.be/fgDIeYi-NCo'],
+                [ThLanguage.tr('重建 mesh "BlendShape" 和 "SkinWeight"(複製) — (選擇模型執行)'),
+                    'ThReSkinAndBs(cmds.ls(sl=True), True)', 'https://youtu.be/fgDIeYi-NCo'],
+                [ThLanguage.tr(
+                    '捕捉頂點到最近的 — (選擇要讀取的頂點按下按鈕; 選擇要設置的頂點再次按下按鈕)'),
+                    'ThSnapVerticesToNearest.stepSnapVerticesToNearestF()', 'https://youtu.be/53-2rop4qLo'],
+                [ThLanguage.tr(
+                    '設定選定的頂點法線 — (選擇要讀取的頂點按下按鈕; 選擇要設置的頂點再次按下按鈕)'),
+                    'ThCopyPointNormal.copySelectedVertexInfoF()', 'https://youtu.be/CF39ds6snAo'],
+                [ThLanguage.tr('清除小的混合形狀變化(threshold=0.015) — (選擇模型執行)'),
+                    'ThBlendShapeCleaner.appSelCleanSmallMorphChangesF(threshold=0.015)', ''],
+                [ThLanguage.tr('將模型展平至 UV — (選擇模型執行)'),
+                    'thFlattenModelToUvF()', ''], ], ],
+            [ThLanguage.tr('形狀節點'), [
+                [ThLanguage.tr('開/ 關 visibility 屬性 — (選擇物件執行)'),
+                    'thSetShapeAttrF(cmds.ls(sl=True), "visibility")', ''],
+                [ThLanguage.tr('開/ 關 template 屬性 — (選擇物件執行)'),
+                    'thSetShapeAttrF(cmds.ls(sl=True), "template")', ''], ], ],
+            [ThLanguage.tr('材質'), [
+                [ThLanguage.tr('選擇到材質球 — (選擇物件執行)'),
+                    'cmds.select(thGetMaterialF(cmds.ls(sl=True)), r=True)', ''],
+                [ThLanguage.tr('套用最後選擇模型之材質 — (最後加選參考物件)'),
+                    'thUseSelMaterialF(cmds.ls(sl=True))', ''],
+                [ThLanguage.tr('套用 reference 材質後刪除本地材質 — (直接執行)'),
+                    'thDeleteRepeatMaterialF(print_=True)', ''],
+                [ThLanguage.tr('解鎖相關節點鎖定(無法指定材質問題) — (直接執行)'),
+                    'thUnlockDefaultNodesF()', ''], ], ],
+            [ThLanguage.tr('動畫'), [
+                [ThLanguage.tr('將 Key 模式設定為 spline — (直接執行)'),
+                    'thKeyTangentModeF("spline")', ''],
+                [ThLanguage.tr('將 Key 模式設定為 clamped — (直接執行)'),
+                    'thKeyTangentModeF("clamped")', ''],
+                [ThLanguage.tr('將 Key 模式設定為 linear — (直接執行)'),
+                    'thKeyTangentModeF("linear")', ''], ], ],
+            [ThLanguage.tr('MAYA 工具'), [
+                [ThLanguage.tr('set driven key'),
+                    'cmds.SetDrivenKey()', ''],
+                [ThLanguage.tr('動畫曲線編輯器'),
+                    'cmds.GraphEditor()', ''],
+                [ThLanguage.tr('元件編輯器'),
+                    'cmds.ComponentEditor()', ''],
+                [ThLanguage.tr('blend Shape 編輯器'),
+                    'cmds.ShapeEditor()', ''],
+                [ThLanguage.tr('材質編輯器'),
+                    'cmds.HypershadeWindow()', ''],
+                [ThLanguage.tr('雕刻筆刷 — (舊)'),
+                    'mel.eval("artPuttyToolScript 3")', ''],
+                [ThLanguage.tr('命名空間編輯器'),
+                    'mel.eval("namespaceEditor")', ''], ], ], ]
+        #
+        for labelButtonFunc in self.funcList:
+            self.funcComboBox1.addItem(labelButtonFunc[0])
+        self.funcComboBox1.setInputMaxWidthF()
+
+    def setFuncListButtonF(self):
+        # 清空
+        self.funcComboBox2.clear()
+        # 獲取 index
+        index = self.funcComboBox1.currentIndex()
+        # 創建
+        for button in self.funcList[index][1]:
+            self.funcComboBox2.addItem(button[0])
+        self.funcComboBox2.setInputMaxWidthF()
+
+
+class ThUiToolBoxSelectSet(ThUiToolBox):
+    def __init__(self, parent=None, check=False):
+        super().__init__(
+            label=ThLanguage.tr('列表工具/ 選擇集'), check=check)
+        self.topBotton.connShowOtherWinF(self.__class__)
+        self.topBotton.addDemoF('https://youtu.be/KCuxp1yLpc4')
+        parent.addWidget(self)
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('列表工具'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel('system:')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        self.system = QtWidgets.QLineEdit()
+        self.system.setText('mySetsSystem_data')
+        layout3.addWidget(self.system)
+        #
+        self.inpSys = ThUiAppPushButton('<')
+        self.inpSys.setObjectName('sizeBtn_20')
+        self.inpSys.clicked.connect(self.inpSysF)
+        layout3.addWidget(self.inpSys)
+        #
+        self.listWidget = ThUiListWidget()
+        self.listWidget.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
+        self.listWidget.itemSelectionChanged.connect(self.selectListObjF)
+        self.listWidget.clicked.connect(self.selectListObjF)
+        layout1.addWidget(self.listWidget)
+        #
+        # 列表高度滑桿：統一放在清單下方（2026-11-13 使用者定案）
+        self.listSlider = ThUiSlider(QtCore.Qt.Horizontal)
+        self.listSlider.setDpiHeightF()
+        layout1.addWidget(self.listSlider)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        self.list_ = []
+        button = ThUiAppPushButton('>')
+        button.clicked.connect(lambda: self.addToListWidgetF())
+        layout2.addWidget(button, 13)
+        #
+        line = ThUiSeparationLine('V')
+        layout2.addWidget(line)
+        #
+        button = ThUiAppPushButton('H')
+        button.clicked.connect(lambda: cmds.hide(self.list_))
+        layout2.addWidget(button, 13)
+        #
+        button = ThUiAppPushButton('S')
+        button.clicked.connect(lambda: cmds.showHidden(self.list_))
+        layout2.addWidget(button, 13)
+        #
+        line = ThUiSeparationLine('V')
+        layout2.addWidget(line)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('回歸初始值'))
+        button.clicked.connect(thDoUndoF(thGetSysMessageF(lambda: thCtrlDefaultPoseF(self.list_))))
+        layout2.addWidget(button, 31)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('刷新列表'))
+        button.clicked.connect(self.resetListF)
+        layout2.addWidget(button, 30)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('選擇'))
+        button.clicked.connect(lambda: cmds.select(self.list_, r=True))
+        layout2.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('選擇(增加)'))
+        button.clicked.connect(lambda: cmds.select(self.list_, add=True))
+        layout2.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('選擇(交換)'))
+        button.clicked.connect(lambda: cmds.select(self.list_, tgl=True))
+        layout2.addWidget(button)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('添加到列表'))
+        button.clicked.connect(self.addListF)
+        layout2.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('從列表移出'))
+        button.clicked.connect(self.removeListF)
+        layout2.addWidget(button)
+        #
+        self.listLineEdit = QtWidgets.QLineEdit()
+        self.listLineEdit.setPlaceholderText(ThLanguage.tr('重命名 — (按下 Enter 執行)'))
+        self.listLineEdit.returnPressed.connect(self.listRenameF)
+        layout1.addWidget(self.listLineEdit)
+        #
+        line = ThUiSeparationLine('H')
+        layout1.addWidget(line)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = ThUiLabelAnnotation(
+            ThLanguage.tr('* 縮放屬性值'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, label)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('屬性列表:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.attrList = ThUiLineBoxAttrList(False)
+        self.attrList.setDataF(['tx', 'ty', 'tz', 'rx', 'ry', 'rz', 'sx', 'sy', 'sz'])
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.attrList)
+        #
+        fIndex += 1
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.SpanningRole, layout3)
+        #
+        for i in [0, 0.3, 0.6, 0.9, 1.1, 1.3, 1.6, 2]:
+            button = ThUiAppPushButton(str(i))
+            button.clicked.connect(partial(self.scaleAttrObjListF, i))
+            layout3.addWidget(button)
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('選擇集'))
+        self.layout.addWidget(grpBox)
+        #
+        self.setLayout = QtWidgets.QVBoxLayout()
+        self.setLayout.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        self.setLayout.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(self.setLayout)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        self.setLayout.addLayout(layout2)
+        #
+        self.setsSystemData = {}
+        self.setWidgetList = []
+        #
+        self.checkBox = QtWidgets.QCheckBox(ThLanguage.tr('紀錄位置'))
+        self.checkBox.setChecked(True)
+        layout2.addWidget(self.checkBox, 28)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('創建'))
+        button.clicked.connect(self.addItemF)
+        layout2.addWidget(button, 18)
+        #
+        line = ThUiSeparationLine('V')
+        layout2.addWidget(line)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('存檔'))
+        button.clicked.connect(self.saveSetsDataF)
+        layout2.addWidget(button, 18)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('讀取'))
+        button.clicked.connect(self.getSetsDataF)
+        layout2.addWidget(button, 18)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('刪除'))
+        button.clicked.connect(self.clearSetsWidgeAllF)
+        layout2.addWidget(button, 18)
+        #
+        line = ThUiSeparationLine('H')
+        self.setLayout.addWidget(line)
+        #
+        QtCore.QTimer.singleShot(0, self._initF)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def scaleAttrObjListF(self, value):
+        if not self.list_:
+            return
+        #
+        attrList = self.attrList.getDataF()
+        #
+        listAttrs = [cmds.listAttr(x, k=True) for x in self.list_]
+        for a in attrList:
+            for l in self.list_:
+                #
+                objAttr = f'{l}.{a}'
+                try:
+                    data = cmds.getAttr(objAttr)
+                    if a in ['sx', 'sy', 'sz']:
+                        cmds.setAttr(objAttr, ((data - 1) * value) + 1)
+                    else:
+                        cmds.setAttr(objAttr, data * value)
+                except:
+                    pass
+        #
+        attrList = ['sx', 'sy', 'sz']
+        for a in attrList:
+            for l in self.list_:
+                try:
+                    objAttr = f'{l}.{a}'
+                    cmds.setAttr(objAttr, ((cmds.getAttr(objAttr) - 1) * value) + 1)
+                except:
+                    pass
+
+    def inpSysF(self):
+        selectList = cmds.ls(sl=True)
+        self.system.setText(selectList[0] if selectList else '')
+
+    def clearSetsWidgeAllF(self):
+        for ui in self.setWidgetList:
+            ui.close()
+        del self.setsSystemData
+        del self.setWidgetList
+        self.setsSystemData = {}
+        self.setWidgetList = []
+
+    def getSetsDataF(self):
+        sys = self.system.text()
+        self.clearSetsWidgeAllF()
+        if not cmds.objExists(sys):
+            return
+        #
+        self.setsSystemData = eval(cmds.getAttr('{}.notes'.format(sys)))
+        for id, uiData in self.setsSystemData.items():
+            self.addItemWidgetF(id, uiData[0], uiData[1])
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def saveSetsDataF(self):
+        sys = self.system.text()
+        if not cmds.objExists(sys):
+            cmds.group(em=True, n=sys)
+            cmds.addAttr(sys, sn='nts', ln='notes', dt='string')
+        cmds.setAttr(sys + '.notes', self.setsSystemData, type='string')
+
+    def _findSetIdF(self):
+        key_ = list(self.setsSystemData.keys())
+        len_ = len(key_)
+        id_ = len_ + 1
+        for i in range(1, len_ + 1):
+            if not i in key_:
+                id_ = i
+                break
+        return id_
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def listRenameF(self):
+        index = self.listWidget.currentRow()
+        if index < 0:
+            return
+        newName = self.listLineEdit.text()
+        newName = cmds.rename(self.list_[index], newName)
+        self.list_[index] = newName
+        self.addToListWidgetF(self.list_)
+
+    def selectListObjF(self):
+        # 找目前選擇的對象
+        selectItemList = self.listWidget.selectedItems()
+        if not selectItemList:
+            return
+        # 找對象的 text
+        selectItemTextList = [item.text() for item in selectItemList]
+        cmds.select(selectItemTextList, r=True)
+        #
+        self.listLineEdit.setText(selectItemTextList[0])
+
+    def removeListF(self):
+        """移出列表工具"""
+        sel = cmds.ls(sl=True, fl=True)
+        list_ = list(set(self.list_) - set(sel))
+        self.addToListWidgetF(list_)
+
+    def addListF(self):
+        """添加列表工具"""
+        sel = cmds.ls(sl=True, fl=True)
+        list_ = list(set(self.list_) | set(sel))
+        self.addToListWidgetF(list_)
+
+    def resetListF(self):
+        """更新列表工具"""
+        list_ = [n for n in self.list_ if cmds.objExists(n)]
+        self.addToListWidgetF(list_)
+
+    def addToListWidgetF(self, list_=None):
+        """數據到列表工具"""
+        self.list_ = list_ if not list_ is None else cmds.ls(sl=True, fl=True)
+        self.listWidget.clear()
+        for n in self.list_:
+            self.listWidget.addItem(n)
+
+    def _initF(self):
+        self.listSlider.blockSignals(True)
+        self.listSlider.setMinimum(50)
+        self.listSlider.setMaximum(600)
+        defaultHeight = 150
+        self.listSlider.setValue(defaultHeight)
+        self.listWidget.setFixedHeight(defaultHeight)
+        self.listSlider.blockSignals(False)
+        self.listSlider.valueChanged.connect(self.listWidget.setFixedHeight)
+
+    def addItemF(self):
+        """添加選擇集控件"""
+        selectList = cmds.ls(sl=True, fl=True)
+        if not selectList:
+            return
+        #
+        data = []
+        ifUndo = False if [n for n in selectList if '.' in n] else True
+        if ifUndo and self.checkBox.isChecked():
+            soad = ThSaveObjsAttrData(selectList)
+            soad.saveF()
+            data = soad.data
+        else:
+            data = [[n, None] for n in selectList]
+        # 找 ID
+        id_ = self._findSetIdF()
+        # 保存數據
+        text = selectList[0] + '...' if len(selectList) > 1 else selectList[0]
+        self.setsSystemData[id_] = [data, text]
+        # 創建
+        self.addItemWidgetF(id_, data, text)
+
+    def reLabelF(self, id_, ui):
+        """更新標籤名稱"""
+        self.setsSystemData[id_][1] = ui.text()
+
+    def addItemWidgetF(self, id_, saveData, text):
+        # 獲取列表與值
+        key_ = list(saveData.keys()) if type(saveData) is dict else [n[0] for n in saveData]
+        #
+        widget = QtWidgets.QWidget()
+        self.setLayout.addWidget(widget)
+        self.setWidgetList.append(widget)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(0, 0, 0, 0)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        widget.setLayout(layout1)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        listButton = ThUiAppPushButton(str(len(key_)))
+        listButton.clicked.connect(lambda: self.addToListWidgetF(key_))
+        layout2.addWidget(listButton, 18)
+        #
+        lineEdit = QtWidgets.QLineEdit(text)
+        lineEdit.returnPressed.connect(lambda: self.reLabelF(id_, lineEdit))
+        lineEdit.editingFinished.connect(lambda: self.reLabelF(id_, lineEdit))
+        layout2.addWidget(lineEdit, 82)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('選'))
+        button.clicked.connect(lambda: self.selectF(key_, 'r'))
+        layout2.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('+ 選'))
+        button.clicked.connect(lambda: self.selectF(key_, 'add'))
+        layout2.addWidget(button)
+        #
+        button = ThUiAppPushButton('H')
+        button.clicked.connect(lambda: cmds.hide(key_))
+        layout2.addWidget(button)
+        #
+        button = ThUiAppPushButton('S')
+        button.clicked.connect(lambda: cmds.showHidden(key_))
+        layout2.addWidget(button)
+        #
+        defaultButton = ThUiAppPushButton('←')
+        layout2.addWidget(defaultButton)
+        #
+        saveButton = ThUiAppPushButton('→')
+        layout2.addWidget(saveButton)
+        # 判斷是否為變換
+        ifUndo = True
+        for n in key_:
+            if '.' in n:
+                ifUndo = False
+                break
+        if ifUndo:
+            defaultButton.clicked.connect(thDoUndoF(thGetSysMessageF(lambda: thCtrlDefaultPoseF(key_))))
+        else:
+            defaultButton.setEnabled(False)
+        # 判斷數據有無
+        value_ = saveData.values() if type(saveData) is dict else [n[1] for n in saveData]
+        ifData = False
+        for v in value_:
+            if not v is None:
+                ifData = True
+                break
+        if ifData:
+            saveButton.clicked.connect(
+                thDoUndoF(thGetSysMessageF(lambda: ThSaveObjsAttrData(data=saveData).redoSaveF())))
+        else:
+            saveButton.setEnabled(False)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('刪除'))
+        button.clicked.connect(lambda: self.deleteItemWidgetF(widget, id_))
+        layout2.addWidget(button)
+        #
+        line = ThUiSeparationLine('H')
+        layout1.addWidget(line)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def selectF(self, list_, mode='r'):
+        errorList = []
+        newList = []
+        for n in list_:
+            if cmds.objExists(n):
+                newList.append(n)
+            else:
+                errorList.append(n)
+        appMode = {
+            'r': 'cmds.select(newList, r=True)', 'add': 'cmds.select(newList, add=True)'}
+        eval(appMode[mode])
+        if errorList:
+            cmds.warning('找不到下列物件: {}'.format(errorList))
+
+    def deleteItemWidgetF(self, ui, id_):
+        ui.close()
+        # 刪除數據
+        self.setsSystemData.pop(id_)
+        self.setWidgetList.remove(ui)
+
+
+class ThUiToolBoxSelectType(ThUiToolBox):
+    def __init__(self, parent=None, check=False):
+        super().__init__(
+            label=ThLanguage.tr('選擇: "類別" 物件'), check=check)
+        self.topBotton.connShowOtherWinF(self.__class__)
+        self.topBotton.addDemoF('https://youtu.be/bg4VfXbZYtw')
+        parent.addWidget(self)
+        #
+        grpBox = ThUiFrameGrp()
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = ThUiLabelAnnotation(
+            ThLanguage.tr(
+                '* "獲取物件類別" 輸入框若有輸入名稱將會取代 "選擇類別" 選項'))
+        self.topBotton.addHelpTextF(label)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, label)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('獲取物件類別:*'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        self.customType = QtWidgets.QLineEdit()
+        layout3.addWidget(self.customType, 55)
+        #
+        button = ThUiAppPushButton('<')
+        button.clicked.connect(self.getObjTypeF)
+        layout3.addWidget(button, 20)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('重置'))
+        button.clicked.connect(self.reObjTypeF)
+        layout3.addWidget(button, 25)
+        #
+        fIndex += 1
+        self.typeLabel = QtWidgets.QLabel(ThLanguage.tr('選擇類別:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, self.typeLabel)
+        #
+        self.selType = ThUiComboBox()
+        self.setSelTypeListF()
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.selType)
+        #
+        fIndex += 1
+        line = ThUiSeparationLine('H')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('選擇模式:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.setSelModeListF()
+        self.selMode = ThUiRadioButtonBox([n[0] for n in self.selModeList], 2, 'V')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.selMode)
+        #
+        fIndex += 1
+        line = ThUiSeparationLine('H')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
+        #
+        fIndex += 1
+        self.ifSelUp = QtWidgets.QCheckBox(ThLanguage.tr('選擇到變換節點'))
+        self.ifSelUp.setChecked(True)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifSelUp)
+        #
+        fIndex += 1
+        line = ThUiSeparationLine('H')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button.clicked.connect(self.applyF)
+        layout1.addWidget(button)
+        # 附屬功能
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('{ 附屬功能 }'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QHBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('向上選擇'))
+        button.clicked.connect(lambda: cmds.pickWalk(d='up'))
+        layout1.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('向下選擇'))
+        button.clicked.connect(lambda: cmds.pickWalk(d='down'))
+        layout1.addWidget(button)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def applyF(self):
+        sel = cmds.ls(sl=True)
+        appType = self.selTypeList[self.selType.currentIndex()]
+        customTypeText = self.customType.text()
+        if customTypeText.strip():
+            appType = customTypeText
+        sto = ThSelectTypeObject(
+            objs=sel, mode=self.selModeList[self.selMode.isCheckedIdF()][1], type=appType,
+            transform=self.ifSelUp.isChecked())
+        sto.selectObjsF()
+
+    def reObjTypeF(self):
+        self.customType.setText('')
+        self.typeLabel.setHidden(False)
+        self.selType.setHidden(False)
+
+    def getObjTypeF(self):
+        sel = cmds.ls(sl=True)
+        if not sel:
+            self.customType.setText('')
+            self.typeLabel.setHidden(False)
+            self.selType.setHidden(False)
+        else:
+            objTypeList = thTypeF([sel[0]])
+            self.customType.setText(objTypeList[0])
+            self.typeLabel.setHidden(True)
+            self.selType.setHidden(True)
+        cmds.select(cl=True)
+
+    def setSelTypeListF(self):
+        self.selTypeList = [
+            'transform',
+            'mesh',
+            'nurbsCurve',
+            '-' * 30,
+            'joint',
+            'skinCluster',
+            'locator',
+            'ikHandle',
+            '-' * 30,
+            'parentConstraint',
+            'pointConstraint',
+            'orientConstraint',
+            'scaleConstraint',
+            'aimConstraint',
+            '-' * 30,
+            'blendShape',
+            'cluster',
+            'lattice',
+            'wire',
+            'blend',
+            'nonlinear',
+            'sculpt',
+            'expression',
+            '-' * 30,
+            'nucleus',
+            'nCloth',
+            'hairSystem',
+            '-' * 30,
+            'animLayer']
+        for label in self.selTypeList:
+            self.selType.addItem(label)
+        self.selType.setInputMaxWidthF()
+
+    def setSelModeListF(self):
+        self.selModeList = [[ThLanguage.tr('層級以下的所有物件'), 'father'],
+            [ThLanguage.tr('當前選擇的物件中做篩選'), 'select'],
+            [ThLanguage.tr('搜索整個場景'), 'scenes'],
+            [ThLanguage.tr('歷史中尋找'), 'history'],
+            [ThLanguage.tr('連結中尋找'), 'connect']]
+
+
+class ThUiToolBoxCommonSkinTools(ThUiToolBox):
+    def __init__(self, parent=None, check=False):
+        super().__init__(
+            label=ThLanguage.tr('骨骼工具集'), check=check)
+        self.topBotton.connShowOtherWinF(self.__class__)
+        self.topBotton.addDemoF('https://youtu.be/POztehTD__8')
+        parent.addWidget(self)
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('依據選擇骨骼創建 mesh'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('輸入列表:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.createMeshList = ThUiLineBoxList(False)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.createMeshList)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel('influences:')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.createMeshInf = ThUiSpinBox(5)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.createMeshInf)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('創建模式:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.modeList = [[ThLanguage.tr('依據選擇物件'), 1],
+            [ThLanguage.tr('依據選擇物件(EX)'), 2],
+            [ThLanguage.tr('包含子層級'), 3]]
+        self.mode = ThUiRadioButtonBox([n[0] for n in self.modeList], 1, 'V')
+        self.mode.bg.buttonClicked.connect(self.createMeshChShowF)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.mode)
+        #
+        self.exWidget = ThUiFrameGrp()
+        layout1.addWidget(self.exWidget)
+        #
+        layout1_1 = QtWidgets.QVBoxLayout()
+        layout1_1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1_1.setSpacing(2 * ThUiConfig.pxSize)
+        self.exWidget.setLayout(layout1_1)
+        #
+        fIndex_1 = -1
+        layout2_1 = ThUiFormLayout()
+        layout2_1.setContentsMargins(0, 0, 0, 0)
+        layout2_1.setSpacing(2 * ThUiConfig.pxSize)
+        layout1_1.addLayout(layout2_1)
+        #
+        fIndex_1 += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('偏移:'))
+        layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.exOffset = ThUiDoubleSpinBox(ecimals=4, value_=.1)
+        layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.exOffset)
+        #
+        fIndex_1 += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('方向:'))
+        layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.aimList = [['x', 'x'], ['y', 'y'], ['z', 'z']]
+        self.aim = ThUiRadioButtonBox([n[0] for n in self.aimList], 1, 'H')
+        layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.aim)
+        #
+        fIndex_1 += 1
+        line = ThUiSeparationLine('H')
+        layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.SpanningRole, line)
+        #
+        fIndex_1 += 1
+        self.exLoop = QtWidgets.QCheckBox(ThLanguage.tr('成為循環體'))
+        self.exLoop.setChecked(False)
+        layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.exLoop)
+        #
+        self.chWidget = ThUiFrameGrp()
+        layout1.addWidget(self.chWidget)
+        #
+        layout1_1 = QtWidgets.QHBoxLayout()
+        layout1_1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1_1.setSpacing(2 * ThUiConfig.pxSize)
+        self.chWidget.setLayout(layout1_1)
+        #
+        self.createMeshLoop = QtWidgets.QCheckBox(ThLanguage.tr('成為循環體'))
+        self.createMeshLoop.setChecked(True)
+        layout1_1.addWidget(self.createMeshLoop)
+        #
+        line = ThUiSeparationLine('V')
+        layout1_1.addWidget(line)
+        #
+        self.createMeshSkin = QtWidgets.QCheckBox(ThLanguage.tr('自動蒙皮'))
+        self.createMeshSkin.setChecked(True)
+        layout1_1.addWidget(self.createMeshSkin)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button.clicked.connect(self.createMeshApplyF)
+        layout2.addWidget(button)
+        #
+        self.createMeshSkinButton = ThUiAppPushButton(ThLanguage.tr('蒙皮'))
+        self.createMeshSkinButton.clicked.connect(self.createMeshSkinApplyF)
+        layout2.addWidget(self.createMeshSkinButton)
+        #
+        line = ThUiSeparationLine('H')
+        layout1.addWidget(line)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('平滑網格'))
+        button.clicked.connect(self.smoothMeshF)
+        layout2.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('複製出新模型'))
+        button.clicked.connect(self.copyNewMeshF)
+        layout2.addWidget(button)
+        #
+        self.createMeshChShowF()
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('工具集'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QHBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        self.funcComboBox = ThUiComboBox()
+        self.setFuncListF()
+        layout1.addWidget(self.funcComboBox)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button.setObjectName('sizeBtn_45')
+        button.clicked.connect(self.appFuncListOpenF)
+        layout1.addWidget(button)
+        #
+        self.toolsetButton = ThUiAppPushButton('?')
+        self.toolsetButton.setObjectName('sizeBtn_10')
+        self.toolsetButton.clicked.connect(self.appFuncListOpenHelpF)
+        layout1.addWidget(self.toolsetButton)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def copyNewMeshF(self):
+        selectList = cmds.ls(sl=True)
+        typeList = thTypeF(selectList)
+        doSelectList = [_s for _s, _t in zip(selectList, typeList) if _t == 'mesh']
+        if not doSelectList:
+            return
+        #
+        newMeshList = []
+        for _s in doSelectList:
+            jointList = thFindSkinJointF([_s])
+            #
+            dts = ThDefToSkin('ThUiToolBoxCommonSkinTools__copyNewMeshF')
+            dts.applyF([_s], jointList, 50, True, False, False, False, 'y')
+            cmds.parent(dts.newMeshList[0], w=True)
+            cmds.delete(dts.systemName)
+            newName = cmds.rename(dts.newMeshList[0], f'{selectList[0]}#')
+            newMeshList.append(newName)
+        #
+        cmds.hide(doSelectList)
+        cmds.select(newMeshList, r=True)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def smoothMeshF(self):
+        selectList = cmds.ls(sl=True)
+        if not selectList:
+            return
+        #
+        nodeList = []
+        for s in selectList:
+            result = cmds.polySmooth(
+                s,
+                mth=0, sdt=2, ovb=1, ofb=3, ofc=0, ost=0, ocr=1, dv=1, bnr=1,
+                c=1, kb=1, ksb=1, khe=0, kt=1, kmb=1, suv=1, peh=0, sl=1,
+                dpe=1, ps=0.1, ro=1, ch=1)
+            if result:
+                nodeList.extend(result)
+        #
+        cmds.select(selectList + nodeList)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def createMeshSkinApplyF(self):
+        if self.createMeshCls:
+            newMesh = self.createMeshCls.newMesh
+            cmds.delete(newMesh, ch=True)
+            jointList = self.createMeshList.getDataF()
+            cmds.skinCluster(
+                jointList, newMesh, mi=self.createMeshInf.value(), dr=4.0, tsb=True)
+            cmds.select(newMesh, r=True)
+
+    def createMeshChShowF(self):
+        id_ = self.modeList[self.mode.isCheckedIdF()][1]
+        self.createMeshSkinButton.setHidden(True if id_ != 1 else False)
+        self.exWidget.setHidden(False if id_ == 2 else True)
+        self.chWidget.setHidden(False if id_ == 3 else True)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def createMeshApplyF(self):
+        selectList = self.createMeshList.getDataF()
+        if not selectList:
+            return
+        id_ = self.modeList[self.mode.isCheckedIdF()][1]
+        if id_ == 1:
+            self.createMeshCls = ThCoordinateCreateMesh(selectList)
+        elif id_ == 2:
+            ThCoordinateCreateMeshLocal(
+                objList=selectList, maxInfluences=self.createMeshInf.value(),
+                axis=self.aimList[self.aim.isCheckedIdF()][1], offset=self.exOffset.value(),
+                loop=self.exLoop.isChecked())
+        elif id_ == 3:
+            ThCreateChPoly(
+                selectList, self.createMeshLoop.isChecked(), self.createMeshSkin.isChecked(),
+                self.createMeshInf.value())
+
+    def appFuncListOpenHelpF(self):
+        index = self.funcComboBox.currentIndex()
+        http = self.funcList[index][2]
+        if http:
+            webbrowser.open(http)
+        else:
+            cmds.warning('no demo videos yet!')
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def appFuncListOpenF(self):
+        index = self.funcComboBox.currentIndex()
+        eval(self.funcList[index][1])
+
+    def setFuncListF(self):
+        self.funcList = [[ThLanguage.tr('切換開/ 關所有 skin "envelope" 屬性 — (直接執行)'),
+            'ThSwitchSkinAll("envelope")', 'https://youtu.be/PZcc1CXFmFA'],
+            [ThLanguage.tr('切換開/ 關所有 skin "skinningMethod" 屬性 — (直接執行)'),
+                'ThSwitchSkinAll("skinningMethod")', 'https://youtu.be/oeirDlbFs68'],
+            [ThLanguage.tr('開關 joint "segmentScaleCompensate" 屬性 — (選擇骨骼執行)'),
+                'thSwitchJointScaleAttrF(cmds.ls(sl=True))', 'https://youtu.be/wNwIC3bkdDo'],
+            [ThLanguage.tr('重新設定 skin bind pose — (選擇 root 骨骼執行)'),
+                'thResetBindPoseF()', ''],
+            [ThLanguage.tr('在選擇的頂點上創建 joint — (選擇 vertex 執行)'),
+                'thVtxJointF(cmds.ls(sl=True, fl=True))', 'https://youtu.be/m39PLXLaFEc'],
+            [ThLanguage.tr('顯示/ 隱藏骨骼 — (選擇骨骼執行)'),
+                'thJointDrawStyleF(cmds.ls(sl=True))', 'https://youtu.be/fiXxomzEVN0'],
+            [ThLanguage.tr('選擇 skin node — (選擇模型執行)'),
+                'cmds.select(thFindSkinNodeF(cmds.ls(sl=True)), r=True)',
+                'https://youtu.be/c8YAHrPwWvg'],
+            [ThLanguage.tr('骨骼 -> 頂點 — (選擇模型與骨骼執行)'),
+                'self.jointToVtxF()', 'https://youtu.be/aFxx7wumx84'],
+            [ThLanguage.tr('骨骼 -> 模型 — (選擇骨骼執行)'), 'self.jointToMeshF()',
+                'https://youtu.be/BMilE9LIMFs'],
+            [ThLanguage.tr('模型 -> 骨骼 — (選擇模型執行)'), 'self.meshToJointF()',
+                'https://youtu.be/DtDxIg3Jy48'],
+            [ThLanguage.tr('選擇權重值不為 1 的頂點 — (選擇骨骼與模型執行)'),
+                'self.selectWeightNotFullF()', 'https://youtu.be/dPePS2kTZy8'],
+            [ThLanguage.tr(
+                '選擇受選定網格上的指定關節影響的頂點 — (選擇骨骼與模型執行)'),
+                'thSelectSkinVtxF()', ''],
+            [ThLanguage.tr('移動權重到新骨骼 — (選擇骨骼執行)'),
+                'ThMoveSkinWeightToNewJoint(cmds.ls(sl=True))', 'https://youtu.be/S3qA76VddoQ'],
+            [ThLanguage.tr(
+                '依據子骨骼數量創建歸納群組 — (選擇骨骼列表執行)'),
+                'ThJointLayoutGrp()', 'https://youtu.be/ROLrDwddUMg'],
+            [ThLanguage.tr('測試骨架權重動畫 — (選擇物件執行)'),
+                'ThSetTestPoseAnim(cmds.ls(sl=True))', ''],
+            [ThLanguage.tr(
+                '取得矩陣資料 — (選擇物件列表執行)'),
+                'ThMatrixSetPose.getF(cmds.ls(sl=True))', ''],
+            [ThLanguage.tr(
+                '設置矩陣資料 — (選擇物件列表執行)'),
+                'ThMatrixSetPose.setF()', ''],
+            [ThLanguage.tr(
+                '依據軟選擇設定 DeltaMush 權重 — (選擇物件啟用軟選擇後執行)'),
+                'ThSetDeltaMushWeight().setWeightF()', ''],
+            [ThLanguage.tr(
+                '依據軟選擇設定 DeltaMush 權重(返回) — (選擇模型列表執行)'),
+                'ThSetDeltaMushWeight().backF()', '']]
+        for label in self.funcList:
+            self.funcComboBox.addItem(label[0])
+        self.funcComboBox.setInputMaxWidthF()
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def selectWeightNotFullF(self):
+        ThSelectWeightVtx()
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def meshToJointF(self):
+        cmds.select(thFindSkinJointF(cmds.ls(sl=True)), r=True)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def jointToMeshF(self):
+        cmds.select(thFindJointConnectMeshF(cmds.ls(sl=True)), r=True)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def jointToVtxF(self):
+        selectList = cmds.ls(sl=True)
+        if not selectList:
+            return
+        typeList = thTypeF(selectList)
+        meshList = [selectList[i] for i, n in enumerate(typeList) if n == 'mesh']
+        jointList = [selectList[i] for i, n in enumerate(typeList) if n == 'joint']
+        thSelectJointVtxF(jointList, meshList[0])
+
+
+class ThUiToolBoxSkinJoint(ThUiToolBox):
+    def __init__(self, parent=None, check=False):
+        super().__init__(
+            label=ThLanguage.tr('編輯骨骼'), check=check)
+        self.topBotton.connShowOtherWinF(self.__class__)
+        self.topBotton.addDemoF('https://youtu.be/Ud5ThPAm15U')
+        parent.addWidget(self)
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('創建骨骼'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QHBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('骨骼鍊'))
+        button.clicked.connect(cmds.JointTool)
+        layout1.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('在世界中心'))
+        button.clicked.connect(self.createJointF)
+        layout1.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('在選擇物件中心'))
+        button.clicked.connect(self.createSelectJointF)
+        layout1.addWidget(button)
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('調整骨骼鍊段數'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QHBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('數量:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        self.mjqQuantity = ThUiSpinBox(value_=5)
+        layout3.addWidget(self.mjqQuantity, 20)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('選擇 "起始", "結束" 骨骼執行'))
+        button.clicked.connect(self.mjqApplyF)
+        layout3.addWidget(button, 80)
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('編輯骨骼顯示狀態'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('顯示軸向'))
+        button.clicked.connect(self.displayJointAxialApplyF)
+        layout2.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('設置軸向'))
+        button.clicked.connect(cmds.OrientJointOptions)
+        layout2.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('設置末端骨骼軸向'))
+        button.clicked.connect(thDoUndoF(thGetSysMessageF(lambda: ThJointAxialToWorld(cmds.ls(sl=True)))))
+        layout2.addWidget(button)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('選擇子層級骨骼'))
+        button.clicked.connect(self.selectChJointApplyF)
+        layout2.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('設置大小'))
+        button.clicked.connect(lambda: mel.eval('jdsWin()'))
+        layout2.addWidget(button)
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('重建父子關係'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('軸向:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.rpModeList = [['path', 'path'], ['sets', 'sets']]
+        self.rpMode = ThUiRadioButtonBox(
+            [n[0] for n in self.rpModeList], 0, 'H')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.rpMode)
+        #
+        fIndex += 1
+        line = ThUiSeparationLine('H')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
+        #
+        fIndex += 1
+        self.rpSaveAttrData = QtWidgets.QCheckBox(
+            ThLanguage.tr('保存屬性值'))
+        self.rpSaveAttrData.setChecked(False)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.rpSaveAttrData)
+        #
+        fIndex += 1
+        line = ThUiSeparationLine('H')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行(選擇物件)'))
+        button.clicked.connect(self.parentRedoF)
+        layout2.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('選擇列表物件'))
+        button.clicked.connect(self.parentRedoSelectF)
+        layout2.addWidget(button)
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('鏡像骨骼'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('軸向:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.mjAxialList = [['x', 'x'], ['y', 'y'], ['z', 'z']]
+        self.mjRadioButton = ThUiRadioButtonBox(
+            [n[0] for n in self.mjAxialList], 0, 'H')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.mjRadioButton)
+        #
+        fIndex += 1
+        self.mirrorCheckBox = QtWidgets.QCheckBox(
+            ThLanguage.tr('自動重命名左右邊'))
+        self.mirrorCheckBox.setChecked(True)
+        self.mirrorCheckBox.stateChanged.connect(self.mirrorCheckBoxShowF)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.mirrorCheckBox)
+        #
+        fIndex += 1
+        self.mirrorWidget = QtWidgets.QWidget()
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.mirrorWidget)
+        self.mirrorCheckBoxShowF()
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        self.mirrorWidget.setLayout(layout2)
+        #
+        self.mirrorLineEdit1 = QtWidgets.QLineEdit()
+        self.mirrorLineEdit1.setPlaceholderText('Left_')
+        layout2.addWidget(self.mirrorLineEdit1)
+        #
+        label = QtWidgets.QLabel('>')
+        layout2.addWidget(label)
+        #
+        self.mirrorLineEdit2 = QtWidgets.QLineEdit()
+        self.mirrorLineEdit2.setPlaceholderText('Right_')
+        layout2.addWidget(self.mirrorLineEdit2)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行(選擇物件)'))
+        button.clicked.connect(self.mirrorJointF)
+        layout1.addWidget(button)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def mjqApplyF(self):
+        selectList = cmds.ls(sl=True)
+        if not selectList:
+            return
+        ThModifyJointQuantity(selectList, self.mjqQuantity.value())
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def parentRedoF(self):
+        mode = self.rpModeList[self.rpMode.isCheckedIdF()][1]
+        if mode == 'path':
+            ThReconstructionParentOld(
+                cmds.ls(sl=True),
+                isSaveAttr=self.rpSaveAttrData.isChecked()).applyF()
+        else:
+            ThReconstructionParent(
+                cmds.ls(sl=True),
+                isSaveAttr=self.rpSaveAttrData.isChecked()).applyF()
+
+    @thDoUndoF
+    def parentRedoSelectF(self):
+        mode = self.rpModeList[self.rpMode.isCheckedIdF()][1]
+        if mode == 'path':
+            ThReconstructionParentOld().selectF()
+        else:
+            ThReconstructionParent().selectF()
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def selectChJointApplyF(self):
+        selectList = cmds.ls(sl=True)
+        if not selectList:
+            return
+        jointList = []
+        for n in selectList:
+            jointList.extend(cmds.listRelatives(n, ad=True, f=True, type='joint') or [])
+            if cmds.nodeType(n) == 'joint':
+                jointList.append(n)
+        cmds.select(jointList[::-1], r=True)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def displayJointAxialApplyF(self):
+        selectList = cmds.ls(sl=True)
+        if not selectList:
+            return
+        ThTransformDisplay(
+            selectList=selectList, attr='axes', parent=True, type='joint')
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def mirrorJointF(self):
+        axialLndex = self.mjRadioButton.isCheckedIdF()
+        #
+        thMirrorJointF(
+            joints=cmds.ls(sl=True), axial=self.mjAxialList[axialLndex][1],
+            renameName=[self.mirrorLineEdit1.text(), self.mirrorLineEdit2.text()],
+            automaticRe=self.mirrorCheckBox.isChecked())
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def createJointF(self):
+        cmds.select(cl=True)
+        cmds.joint()
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def createSelectJointF(self):
+        thSelCreateJointF(cmds.ls(sl=True, fl=True))
+
+    def mirrorCheckBoxShowF(self):
+        if self.mirrorCheckBox.isChecked():
+            self.mirrorWidget.hide()
+        else:
+            self.mirrorWidget.show()
+
+
+class ThUiToolBoxCopyWeight(ThUiToolBox):
+    def __init__(self, parent=None, check=False):
+        super().__init__(
+            label=ThLanguage.tr('複製權重'), check=check)
+        self.topBotton.connShowOtherWinF(self.__class__)
+        self.topBotton.addDemoF('https://youtu.be/6Z0SCRwL4BA')
+        parent.addWidget(self)
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('複製權重(方法一)'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        label = ThUiLabelAnnotation(ThLanguage.tr('* 內建自動蒙皮'))
+        self.topBotton.addHelpTextF(label)
+        layout1.addWidget(label)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('輸入列表:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.copyWeightList1 = ThUiLineBoxList()
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.copyWeightList1)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('輸出列表:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.copyWeightList2 = ThUiLineBoxList()
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.copyWeightList2)
+        #
+        fIndex += 1
+        button = ThUiAppPushButton(ThLanguage.tr('交換列表位置'))
+        button.clicked.connect(self.exchangeCopyWeightListF)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, button)
+        #
+        fIndex += 1
+        line = ThUiSeparationLine('H')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('模式:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.cwCopyMode = ThUiComboBox()
+        self.setCwCopyModeF()
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.cwCopyMode)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button.clicked.connect(self.copyWeight1F)
+        layout1.addWidget(button)
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('複製權重(方法二)'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        self.autoSkinCheckBox = QtWidgets.QCheckBox(ThLanguage.tr('自動蒙皮'))
+        self.autoSkinCheckBox.setChecked(True)
+        layout2.addWidget(self.autoSkinCheckBox)
+        #
+        self.copyWeightCheckBox = QtWidgets.QCheckBox(ThLanguage.tr('複製權重'))
+        self.copyWeightCheckBox.setChecked(True)
+        layout2.addWidget(self.copyWeightCheckBox)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行\n(加選輸入)'))
+        button.clicked.connect(self.copyWeight2F)
+        layout2.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('交互複製\n(加選輸入)'))
+        button.clicked.connect(self.copyWeight2_1F)
+        layout2.addWidget(button)
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('複製權重(方法三)(!undo)'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        label = ThUiLabelAnnotation(
+            ThLanguage.tr(
+                '* 本功能是複製具有相同頂點數量的模型權重，請注意執行後無法返回上一步!'))
+        self.topBotton.addHelpTextF(label)
+        layout1.addWidget(label)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行(加選輸入)'))
+        button.clicked.connect(self.copyWeight3F)
+        layout1.addWidget(button)
+
+    def setCwCopyModeF(self):
+        self.cwCopyModeList = [['closestJoint', 'closestJoint'], ['oneToOne', 'oneToOne'],
+            ['name', 'name'], ['uv', 'uv'], ['pointData', 'pointData']]
+        for label in self.cwCopyModeList:
+            self.cwCopyMode.addItem(label[0])
+        self.cwCopyMode.setInputMaxWidthF()
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def copyWeight1F(self):
+        mode = self.cwCopyModeList[self.cwCopyMode.currentIndex()][1]
+        #
+        list1 = self.copyWeightList1.getDataF()
+        list2 = self.copyWeightList2.getDataF()
+        #
+        if mode == 'pointData':
+            if len(list1) != len(list2):
+                return
+            #
+            for _l1, _l2 in zip(list1, list2):
+                ThCopyWeightApi().copyWeightF(_l1, _l2)
+        else:
+            csaw = ThCopySkinAndWeight(list1, list2)
+            csaw.copySkinF()
+            csaw.copyWeightF(mode)
+            csaw.setMaxInfluencesF()
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def copyWeight3F(self):
+        selectList = cmds.ls(sl=True)
+        if len(selectList) > 1:
+            ThCopyWeightApi().copyWeightF(selectList[1], selectList[0])
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def copyWeight2_1F(self):
+        sel = cmds.ls(sl=True)
+        if len(sel) != 2:
+            cmds.warning(ThLanguage.tr('請選擇: [輸入, 輸出] 執行!'))
+        csaw = ThCopySkinAndWeight([sel[1]], [sel[0]])
+        csaw.copySkinF()
+        csaw.copyWeightF()
+        csaw = ThCopySkinAndWeight([sel[0]], [sel[1]])
+        csaw.copyWeightF()
+        csaw.setMaxInfluencesF()
+        cmds.select(sel[1], r=True)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def copyWeight2F(self):
+        sel = cmds.ls(sl=True)
+        csaw = ThCopySkinAndWeight([sel[-1]], sel[:-1])
+        if self.autoSkinCheckBox.isChecked():
+            csaw.copySkinF()
+        if self.copyWeightCheckBox.isChecked():
+            csaw.copyWeightF()
+        csaw.setMaxInfluencesF()
+        cmds.select(sel[0], r=True)
+        sys.stdout.write(ThLanguage.tr('執行完成!'))
+
+    def exchangeCopyWeightListF(self):
+        list1 = self.copyWeightList1.getDataF()
+        list2 = self.copyWeightList2.getDataF()
+        self.copyWeightList1.setDataF(list2)
+        self.copyWeightList2.setDataF(list1)
+
+
+class ThUiToolBoxSkinWeight(ThUiToolBox):
+    def __init__(self, parent=None, check=False):
+        super().__init__(
+            label=ThLanguage.tr('編輯權重'), check=check)
+        self.topBotton.connShowOtherWinF(self.__class__)
+        self.topBotton.addDemoF('https://youtu.be/JZFxtD7arvc')
+        parent.addWidget(self)
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('編輯局部權重(!undo)'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2, 70)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('擷取局部\n(選擇面執行)'))
+        button.clicked.connect(self.spdsApp1F)
+        layout2.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('導回權重\n(直接執行)'))
+        button.clicked.connect(self.spdsApp2F)
+        layout2.addWidget(button)
+        #
+        line = ThUiSeparationLine('H')
+        layout1.addWidget(line)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2, 70)
+        #
+        button = ThUiAppPushButton('H')
+        button.clicked.connect(lambda: self.spdsHSF('hide'))
+        layout2.addWidget(button, 15)
+        #
+        button = ThUiAppPushButton('S')
+        button.clicked.connect(lambda: self.spdsHSF('show'))
+        layout2.addWidget(button, 15)
+        #
+        line = ThUiSeparationLine('V')
+        layout2.addWidget(line)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('選擇到局部物件'))
+        button.clicked.connect(self.spdsSelLocalF)
+        layout2.addWidget(button, 70)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('刪除紀錄'))
+        button.clicked.connect(self.spdsApp3F)
+        layout1.addWidget(button)
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('筆刷'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        self.toVtxCheckBox = QtWidgets.QCheckBox(ThLanguage.tr('轉換為頂點'))
+        self.toVtxCheckBox.setChecked(True)
+        layout1.addWidget(self.toVtxCheckBox)
+        #
+        line = ThUiSeparationLine('H')
+        layout1.addWidget(line)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel('opacity:')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        button = ThUiAppPushButton('0.05')
+        button.clicked.connect(lambda: self.setPaintOpacityF(.05))
+        layout3.addWidget(button)
+        #
+        button = ThUiAppPushButton('0.25')
+        button.clicked.connect(lambda: self.setPaintOpacityF(.25))
+        layout3.addWidget(button)
+        #
+        button = ThUiAppPushButton('0.5')
+        button.clicked.connect(lambda: self.setPaintOpacityF(.5))
+        layout3.addWidget(button)
+        #
+        button = ThUiAppPushButton('0.75')
+        button.clicked.connect(lambda: self.setPaintOpacityF(.75))
+        layout3.addWidget(button)
+        #
+        button = ThUiAppPushButton('1')
+        button.clicked.connect(lambda: self.setPaintOpacityF(1))
+        layout3.addWidget(button)
+        #
+        fIndex += 1
+        line = ThUiSeparationLine('H')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel('replace:')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        button = ThUiAppPushButton('0')
+        button.clicked.connect(lambda: self.paintWeightF('absolute', 0))
+        layout3.addWidget(button)
+        #
+        button = ThUiAppPushButton('0.2')
+        button.clicked.connect(lambda: self.paintWeightF('absolute', .2))
+        layout3.addWidget(button)
+        #
+        button = ThUiAppPushButton('0.4')
+        button.clicked.connect(lambda: self.paintWeightF('absolute', .4))
+        layout3.addWidget(button)
+        #
+        button = ThUiAppPushButton('0.6')
+        button.clicked.connect(lambda: self.paintWeightF('absolute', .6))
+        layout3.addWidget(button)
+        #
+        button = ThUiAppPushButton('0.8')
+        button.clicked.connect(lambda: self.paintWeightF('absolute', .8))
+        layout3.addWidget(button)
+        #
+        button = ThUiAppPushButton('1')
+        button.clicked.connect(lambda: self.paintWeightF('absolute', 1))
+        layout3.addWidget(button)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel('add:')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        button = ThUiAppPushButton('0.25')
+        button.clicked.connect(lambda: self.paintWeightF('additive', .25))
+        layout3.addWidget(button)
+        #
+        button = ThUiAppPushButton('0.5')
+        button.clicked.connect(lambda: self.paintWeightF('additive', .5))
+        layout3.addWidget(button)
+        #
+        button = ThUiAppPushButton('0.75')
+        button.clicked.connect(lambda: self.paintWeightF('additive', .75))
+        layout3.addWidget(button)
+        #
+        button = ThUiAppPushButton('1')
+        button.clicked.connect(lambda: self.paintWeightF('additive', 1))
+        layout3.addWidget(button)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel('scale:')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        button = ThUiAppPushButton('.75')
+        button.clicked.connect(lambda: self.paintWeightF('scale', .75))
+        layout3.addWidget(button)
+        #
+        button = ThUiAppPushButton('0.5')
+        button.clicked.connect(lambda: self.paintWeightF('scale', .5))
+        layout3.addWidget(button)
+        #
+        button = ThUiAppPushButton('0.25')
+        button.clicked.connect(lambda: self.paintWeightF('scale', .25))
+        layout3.addWidget(button)
+        #
+        button = ThUiAppPushButton('0')
+        button.clicked.connect(lambda: self.paintWeightF('scale', 0))
+        layout3.addWidget(button)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel('smooth:')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        button = ThUiAppPushButton('-')
+        button.clicked.connect(lambda: self.paintWeightF('smooth', .5))
+        layout3.addWidget(button)
+        #
+        line = ThUiSeparationLine('H')
+        layout1.addWidget(line)
+        #
+        button = ThUiAppPushButton('paint')
+        button.clicked.connect(lambda: self.paintWeightF())
+        layout1.addWidget(button)
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('編輯骨架權重鎖定狀態'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('模型列表:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.ejList = ThUiLineBoxList(False)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ejList)
+        #
+        label = ThUiLabelAnnotation(
+            ThLanguage.tr(
+                '* 選擇骨骼執行\n* 加選模型執行會自動導入列表'))
+        self.topBotton.addHelpTextF(label)
+        layout1.addWidget(label)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('開'))
+        button.clicked.connect(lambda: self.lockWeightJointF('lock'))
+        layout2.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('關'))
+        button.clicked.connect(lambda: self.lockWeightJointF('nulock'))
+        layout2.addWidget(button)
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('other tools'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        self.otherTool = ThUiComboBox()
+        self.otherToolList = [
+            [ThLanguage.tr('鏡像權重'), 'mirrorWeight'],
+            [ThLanguage.tr('add infuence'), 'addInfuence'],
+            [ThLanguage.tr('remove unused infuences'), 'removeUnusedInfuences']]
+        for label in self.otherToolList:
+            self.otherTool.addItem(label[0])
+        self.otherTool.setInputMaxWidthF()
+        layout2.addWidget(self.otherTool, 70)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button.clicked.connect(self.applyOtherToolF)
+        layout2.addWidget(button, 30)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def applyOtherToolF(self):
+        mode = self.otherToolList[self.otherTool.currentIndex()][1]
+        appDict = {
+            'addInfuence': self._addInfuenceF,
+            'mirrorWeight': cmds.MirrorSkinWeightsOptions,
+            'removeUnusedInfuences': cmds.RemoveUnusedInfluences}
+        appDict[mode]()
+
+    def _addInfuenceF(self):
+        selectList = cmds.ls(sl=True)
+        if not selectList:
+            return
+        typeList = thTypeF(selectList)
+        meshList = [s for s, t in zip(selectList, typeList) if t == 'mesh']
+        jointList = [s for s, t in zip(selectList, typeList) if t == 'joint']
+        for n in meshList:
+            for nn in jointList:
+                try:
+                    cmds.skinCluster(n, e=True, wt=0, ai=nn)
+                except:
+                    pass
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def spdsSelLocalF(self):
+        spds = ThSimplifyPolyDoSkin()
+        if not spds.data:
+            return
+        #
+        try:
+            cmds.select(spds.data['select'], r=True)
+        except:
+            pass
+
+    def spdsHSF(self, mode):
+        spds = ThSimplifyPolyDoSkin()
+        spds.hiddenF(mode)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def spdsApp3F(self):
+        spds = ThSimplifyPolyDoSkin()
+        spds.deleteF()
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def spdsApp2F(self):
+        spds = ThSimplifyPolyDoSkin()
+        spds.copyWeightF()
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def spdsApp1F(self):
+        selectList = cmds.ls(sl=True)
+        spds = ThSimplifyPolyDoSkin(selectList)
+        spds.simplifyF()
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def lockWeightJointF(self, mode):
+        """鎖定指定 joint weight"""
+        selectList = cmds.ls(sl=True)
+        if not selectList:
+            return
+        typeList = thTypeF(selectList)
+        selectMeshList = []
+        for i, type in enumerate(typeList):
+            if type == 'mesh':
+                selectMeshList.append(selectList[i])
+        #
+        uiMesh = self.ejList.getDataF()
+        if uiMesh or selectMeshList:
+            if selectMeshList:
+                ThLockJointWeight(selectList, mode)
+            else:
+                ThLockJointWeight(selectList + uiMesh, mode)
+        if selectMeshList:
+            self.ejList.setDataF(selectMeshList)
+
+    def setPaintOpacityF(self, value):
+        currentCtx = cmds.currentCtx()
+        if currentCtx == 'selectSuperContext':
+            return
+        cmds.artAttrSkinPaintCtx(currentCtx, e=True, opacity=value)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def paintWeightF(self, selectedattroper=None, value=None):
+        selectList = cmds.ls(sl=True)
+        if not selectList:
+            return
+        # lock
+        if not '.' in selectList[0]:
+            typeList = thTypeF(selectList)
+            if not 'mesh' in typeList:
+                return
+            if 'joint' in typeList:
+                ThLockJointWeight(selectList, 'lock')
+        # 轉為頂點
+        if self.toVtxCheckBox.isChecked():
+            cmds.select(cmds.polyListComponentConversion(selectList, tv=True), r=True)
+        thSetPaintWeightFreeF(selectList)
+        cmds.ArtPaintSkinWeightsToolOptions()
+        # 設定筆刷
+        if not selectedattroper is None and not value is None:
+            if value == 0 or value == 1:
+                cmds.artAttrSkinPaintCtx(cmds.currentCtx(), e=True, opacity=1)
+            cmds.artAttrSkinPaintCtx(cmds.currentCtx(), e=True, selectedattroper=selectedattroper)
+            cmds.artAttrSkinPaintCtx(cmds.currentCtx(), e=True, value=value)
+
+
+class ThUiToolBoxSmoothWeight(ThUiToolBox):
+    def __init__(self, parent=None, check=False):
+        super().__init__(
+            label='smooth weight', check=check)
+        self.topBotton.connShowOtherWinF(self.__class__)
+        self.topBotton.addDemoF('https://youtu.be/45fuC7OrgTo')
+        parent.addWidget(self)
+        #
+        grpBox = ThUiFrameGrp()
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('骨骼:*'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.smoothJointList = ThUiLineBoxList(False)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.smoothJointList)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel('value/ loop:')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        self.smoothWeight = ThUiDoubleSpinBox(value_=1)
+        layout3.addWidget(self.smoothWeight)
+        #
+        self.smoothQuantity = ThUiSpinBox(1)
+        layout3.addWidget(self.smoothQuantity)
+        #
+        fIndex += 1
+        self.smoothRang = QtWidgets.QCheckBox(ThLanguage.tr('使用目前權重範圍'))
+        self.smoothRang.setChecked(False)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.smoothRang)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('選擇物件執行'))
+        button.clicked.connect(self.smoothApplyF)
+        layout1.addWidget(button)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def smoothApplyF(self):
+        ThEditSkinWeightSmooth(
+            cmds.ls(sl=True), self.smoothQuantity.value(), self.smoothJointList.getDataF(),
+            self.smoothWeight.value(), self.smoothRang.isChecked())
+
+
+class ThUiToolBoxSoftToSkinWeight(ThUiToolBox):
+    def __init__(self, parent=None, check=False):
+        super().__init__(
+            label='soft to skin weight', check=check)
+        self.topBotton.connShowOtherWinF(self.__class__)
+        self.topBotton.addDemoF('https://youtu.be/cCS1Xmnq9NQ')
+        parent.addWidget(self)
+        #
+        grpBox = ThUiFrameGrp()
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('骨骼:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.stkJoint = ThUiLineBox(False)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.stkJoint)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr(u' scale range: '))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.scaleRange = ThUiDoubleSpinBox(ecimals=4, value_=1)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.scaleRange)
+        #
+        fIndex += 1
+        self.stkIsCh = QtWidgets.QCheckBox(ThLanguage.tr('批量設定子層級'))
+        self.stkIsCh.setChecked(False)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.stkIsCh)
+        #
+        fIndex += 1
+        self.stkUseOm2 = QtWidgets.QCheckBox(ThLanguage.tr('使用 "om2" 設定權重'))
+        self.stkUseOm2.setChecked(True)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.stkUseOm2)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('選擇頂點執行'))
+        button.clicked.connect(self.softToSkinF)
+        layout1.addWidget(button)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def softToSkinF(self):
+        selectList = cmds.ls(sl=True)
+        if not selectList:
+            return
+        mel.eval('reflectionSetMode none')
+        if self.stkIsCh.isChecked():
+            sts = ThSoftToSkin(
+                self.stkJoint.getDataF(), selectList, self.stkUseOm2.isChecked(), scaleRange=self.scaleRange.value())
+            sts.batchApplyF()
+        else:
+            sts = ThSoftToSkin(self.stkJoint.getDataF(), selectList, self.stkUseOm2.isChecked())
+            sts.applyF()
+
+
+

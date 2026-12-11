@@ -1,0 +1,865 @@
+# -*- coding:utf-8 -*-
+"""主視窗外殼 ThUiMain（原 rig.py「GUI (選擇性)」段開頭）
+
+原 rig.py 的 GUI 段原封搬入，未改任何一行。
+"""
+from .._boot import *  # noqa: F401,F403
+from ..core import *  # noqa: F401,F403
+from .widgets import *  # noqa: F401,F403  # 基底類別 ThUiModifyClassData
+
+# ————————————————————————————————————————————————————————————————————————————————
+# GUI (選擇性)
+
+class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
+    """主要視窗"""
+    instanceCls = None
+
+    def __init__(self, parent=None):
+        # 處理動態父級視窗
+        if parent is None:
+            parent = thGetParentMainWindowF()
+        # 初始化父類
+        super().__init__(parent)
+        #
+        __class__.instanceCls = self
+        #
+        # self.setObjectName('mainWidget1')  # maya 不能寫這段，會覆蓋 MayaQWidgetDockableMixin 命名
+        self.setMinimumSize(300 * ThUiConfig.pxSize, 500 * ThUiConfig.pxSize)
+        self.resize(300, 500)  # 顯示時尺寸
+        #
+        self.setWindowTitle('TH RIG Tools')
+        # 佈局
+        self.layout = QtWidgets.QVBoxLayout()
+        self.layout.setContentsMargins(0, 0, 0, 0)
+        self.layout.setSpacing(2 * ThUiConfig.pxSize)
+        self.setLayout(self.layout)
+        # 分割窗口
+        self.splitter = ThUiSplitter()
+        self.splitter.setOrientation(QtCore.Qt.Vertical)
+        self.layout.addWidget(self.splitter)
+        #
+        self.toolBoxListF()  # 工具列表
+        self.toolBoxListF()  # 工具列表
+        self.logF()  # 日誌
+        self.progressBarF()  # 進度條
+        # 設置 color
+        self.setStyleSheet(ThUiConfig.getQss())
+        # 停靠於 MAYA UI 上
+        self.setDockableParameters(
+            area='right', width=300, widthS=-1, height=500, heightS=-1,
+            x=-1, y=-1, xS=0, yS=0,
+            allowedArea='all', dockable=True, floating=False)
+        # 延遲初始化 Slider
+        QtCore.QTimer.singleShot(0, self._initF)
+
+    def _initF(self):
+        # 分割窗口比例
+        height = self.size().height()
+        self.splitter.setSizes([0, height * .9, height * .1])
+
+    def logF(self):
+        grpBox = QtWidgets.QFrame()
+        self.splitter.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            2 * ThUiConfig.pxSize,
+            2 * ThUiConfig.pxSize,
+            2 * ThUiConfig.pxSize,
+            2 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        self.log = ThUiPlainTextEdit()
+        self.log.setMinimumHeight(60)
+        self.log.setObjectName('pteLog')
+        self.log.setReadOnly(True)
+        layout1.addWidget(self.log)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('清除'))
+        button.clicked.connect(lambda: self.log.clear())
+        layout1.addWidget(button)
+
+    def progressBarF(self):
+        """進度條"""
+        self.progressBar = QtWidgets.QProgressBar()
+        self.progressBar.setTextVisible(False)
+        h = 6 * ThUiConfig.pxSize
+        radius = int(3 * ThUiConfig.pxSize)
+        marginV = 2 * ThUiConfig.pxSize
+        marginH = 3 * ThUiConfig.pxSize
+        chunkRadius = int(1 * ThUiConfig.pxSize)
+        self.progressBar.setFixedHeight(h)
+        self.progressBar.setValue(0)
+        self.progressBar.setStyleSheet(
+            f"QProgressBar {{ max-height: {h}px; min-height: {h}px; border: none; border-radius: {radius}px; background: rgb(30,30,30); }}"
+            f"QProgressBar::chunk {{"
+            f"  background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgb(140,40,40), stop:0.75 rgb(205,65,65), stop:1.0 rgb(255,130,130));"
+            f"  border-radius: {chunkRadius}px;"
+            f"  margin-top: {marginV}px; margin-bottom: {marginV}px;"
+            f"  margin-left: {marginH}px; margin-right: {marginH}px;"
+            f"}}"
+        )
+        self.progressBar.setVisible(True)
+        self.layout.addWidget(self.progressBar)
+
+    def toolBoxListF(self):
+        """工具列表"""
+        #
+        widget0 = QtWidgets.QWidget()
+        self.splitter.addWidget(widget0)
+        #
+        layout0 = QtWidgets.QVBoxLayout()
+        layout0.setContentsMargins(
+            2 * ThUiConfig.pxSize,
+            2 * ThUiConfig.pxSize,
+            2 * ThUiConfig.pxSize,
+            2 * ThUiConfig.pxSize)
+        layout0.setSpacing(2 * ThUiConfig.pxSize)
+        widget0.setLayout(layout0)
+        #
+        layout1 = QtWidgets.QHBoxLayout()
+        layout1.setContentsMargins(0, 0, 0, 0)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        layout0.addLayout(layout1)
+        #
+        modeButtonNameList = [
+            ThLanguage.tr('通用'),
+            ThLanguage.tr('骨骼'),
+            ThLanguage.tr('控制器'),
+            ThLanguage.tr('動畫')]
+        #
+        foldButtonDef = ThUiPushButton('▲')
+        foldButtonDef.setObjectName('foldButton')
+        layout1.addWidget(foldButtonDef, 12)
+        #
+        modeButtonList = []
+        for n in modeButtonNameList:
+            button = ThUiPushButton(n)
+            button.setObjectName('modeButton')
+            layout1.addWidget(button, 22)
+            modeButtonList.append(button)
+        # 滾動條
+        scrollArea = ThUiScrollAreaWithAnimation()
+        scrollArea.setObjectName('mainScrollArea')
+        scrollArea.setWidgetResizable(True)
+        scrollArea.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOn)
+        layout0.addWidget(scrollArea)
+        # 小部件
+        widget1 = QtWidgets.QWidget()
+        widget1.setObjectName('mainWidget2')
+        scrollArea.setWidget(widget1)
+        # 佈局
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(0, 0, 0, 0)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        widget1.setLayout(layout1)
+        # 工具列
+        btnWidgetDict = {}
+        modeFuncList = [self.commonModeF, self.skinModeF, self.ctrlModeF, self.dynamicModeF]
+        for _i, _btnName in enumerate(modeButtonNameList):
+            widgetLisat = modeFuncList[_i](layout1)
+            btnWidgetDict[_btnName] = [modeButtonList[_i], widgetLisat]
+        # 創建模組切換功能
+        for _btn in modeButtonList:
+            _btn.clicked.connect(partial(self.switchModeF, _btn, btnWidgetDict))
+        # 創建一鍵收合
+        allWidgetData = {_: _.check for _ in btnWidgetDict.values() for _ in _[1]}
+        foldButtonDef.clicked.connect(partial(self.setFoldButtonDefF, allWidgetData))
+        foldButtonDef.clicked.connect(partial(self.setFoldButtonDefChF, btnWidgetDict[ThLanguage.tr('通用')][1][1]))
+        # 彈簧
+        spacerItem = QtWidgets.QSpacerItem(
+            0, 0, QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Expanding)
+        layout1.addItem(spacerItem)
+        # 初始化 button
+        self.switchModeF(modeButtonList[0], btnWidgetDict)
+
+    def setFoldButtonDefChF(self, cbUi):
+        """關閉控件"""
+        try:
+            cbUi.hideFuncListF()
+        except:
+            pass
+
+    def setFoldButtonDefF(self, data):
+        """關閉控件"""
+        for _w, _is in data.items():
+            _w.switchWidgetF(_is)
+
+    def switchModeF(self, button, data):
+        """功能模組切換"""
+        for _bn, _btnWids in data.items():
+            if _btnWids[0] is button:
+                _btnWids[0].setProperty('check', True)
+                _btnWids[0].setStyle(_btnWids[0].style())
+                for _w in _btnWids[1]:
+                    _w.show()
+            else:
+                _btnWids[0].setProperty('check', False)
+                _btnWids[0].setStyle(_btnWids[0].style())
+                for _w in _btnWids[1]:
+                    _w.hide()
+
+    def closeEvent(self):
+        # 中斷 iPhone 連線
+        if ThLiveLinkFace.isApp:
+            ThLiveLinkFace.endF()
+        super().closeEvent()
+
+    def showEvent(self, e):
+        super().showEvent(e)
+
+    def floatingChanged(self, isFloating):
+        super().floatingChanged(isFloating)
+
+    def commonModeF(self, layout):
+        widgetList = []
+        # 訊息
+        widgetList.append(ThUiAuthorInformation(layout, False))
+        # 通用工具集
+        self.cbUi = ThUiToolBoxCommonBox(layout, True)
+        widgetList.append(self.cbUi)
+        # 列表工具/ 選擇集
+        widgetList.append(ThUiToolBoxSelectSet(layout, True))
+        # 重命名
+        widgetList.append(ThUiToolBoxRename(layout, False))
+        # 選擇 "類別" 物件
+        widgetList.append(ThUiToolBoxSelectType(layout, False))
+        # 選擇 "指定" 物件
+        widgetList.append(ThUiToolBoxNamespaceSelect(layout, False))
+        # 選擇 "序列" 物件
+        widgetList.append(ThUiToolBoxSelRangeNameObj(layout, False))
+        # 選擇 "相對" 頂點
+        widgetList.append(ThUiToolBoxSelectIndex(layout, False))
+        # 列表工具(單列表)
+        widgetList.append(ThUiToolBoxListTool(layout, False))
+        # 列表工具(雙列表)
+        widgetList.append(ThUiToolBoxListToList(layout, False))
+        # 鏡像工具
+        widgetList.append(ThUiToolBoxMirrorTransform(layout, False))
+        # 隨機工具集
+        widgetList.append(ThUiToolBoxRand(layout, False))
+        # 物件等距對齊
+        widgetList.append(ThUiObjAverager(layout, False))
+        # Texture path switcher
+        widgetList.append(ThUiToolBoxTexturePathSwitcher(layout, False))
+        return widgetList
+
+    def skinModeF(self, layout):
+        widgetList = []
+        # 骨骼工具集
+        widgetList.append(ThUiToolBoxCommonSkinTools(layout, True))
+        # 編輯骨骼
+        widgetList.append(ThUiToolBoxSkinJoint(layout, True))
+        # 複製權重
+        widgetList.append(ThUiToolBoxCopyWeight(layout, True))
+        # 編輯權重
+        widgetList.append(ThUiToolBoxSkinWeight(layout, True))
+        # Soft to skin weight
+        widgetList.append(ThUiToolBoxSoftToSkinWeight(layout, False))
+        # Smooth weight
+        widgetList.append(ThUiToolBoxSmoothWeight(layout, False))
+        # 編輯指定骨骼權重
+        widgetList.append(ThUiToolBoxEditSelectJointSkinWeight(layout, False))
+        # 變形器轉換蒙皮權重
+        widgetList.append(ThUiToolBoxDefToSkin(layout, False))
+        # 匯出/ 匯入蒙皮頂點的權重數據
+        widgetList.append(ThUiToolBoxExportSkinWeight(layout, False))
+        # 轉移 weight
+        widgetList.append(ThUiToolBoxTransferSkinWeight(layout, False))
+        # 權重規範
+        widgetList.append(ThUiToolBoxWeightSpecification(layout, False))
+        return widgetList
+
+    def ctrlModeF(self, layout):
+        widgetList = []
+        # 編輯控制器
+        widgetList.append(ThUiToolBoxEditCtrl(layout, True))
+        # Rotate order
+        widgetList.append(ThUiToolBoxRotateOrder(layout, False))
+        # Limit information
+        widgetList.append(ThUiToolBoxLimitInformation(layout, False))
+        # Ctrl objects
+        widgetList.append(ThUiToolBoxCtrlToObject(layout, False))
+        # Objects ctrl
+        widgetList.append(ThUiToolBoxObjToCtrl(layout, False))
+        # IK spline
+        widgetList.append(ThUiToolBoxIkElasticity(layout, False))
+        # 少數控制多數
+        widgetList.append(ThUiToolBoxWeightToCtrl(layout, False))
+        # 手柄控制器
+        widgetList.append(ThUiToolUiCtrl(layout, False))
+        # Help
+        widgetList.append(ThUiToolBoxHelpTxt(layout, False))
+        # 軸心移動到邊界
+        widgetList.append(ThUiToolBoxModifyPivotBoundingBox(layout, False))
+        # BS: Edit blend shape
+        widgetList.append(ThUiToolBoxEditBlendShape(layout, False))
+        # BS: Edit blend shape ctrl
+        widgetList.append(ThUiToolBoxCtrlBlendShape(layout, False))
+        # BS: 匹配目標並連接屬性
+        widgetList.append(ThUiToolBoxWrapBs(layout, False))
+        # BS: 縮放權重值
+        widgetList.append(ThUiToolBoxBsScaleWeight(layout, False))
+        # BS: 依據 skin 權重拆分模型
+        widgetList.append(ThUiToolBoxSkinWeightSplitMdl(layout, False))
+        # BS: BS 轉 Skin 權重
+        widgetList.append(ThUiToolBoxBsToSkinWeight(layout, False))
+        # BS: 依據 skin 權重設定 blend 權重
+        widgetList.append(ThUiToolBoxSkinWeightSetBs(layout, False))
+        # 列表屬性驅動 0 到 1 屬性值
+        widgetList.append(ThUiToolBoxPtInpObjChangeEx(layout, False))
+        # 列表屬性值 0 到 1 循環
+        widgetList.append(ThUiToolBoxLoopValueRangeLimit(layout, False))
+        # 骨骼肌肉系統
+        widgetList.append(ThUiToolBoxExtrudeJoint(layout, False))
+        # 牽動系統
+        widgetList.append(ThUiToolBoxAffectSystem(layout, False))
+        # Driven key system
+        widgetList.append(ThUiToolBoxDrivenKeySys(layout, False))
+        # Animation to driven key
+        widgetList.append(ThUiToolBoxAnimToDrivenKey(layout, False))
+        # Soft ctrl
+        widgetList.append(ThUiToolBoxDefSoft(layout, False))
+        # 目標控制器
+        widgetList.append(ThUiToolBoxAimCtrl(layout, False))
+        # 序列控制器
+        widgetList.append(ThUiToolBoxSequentialStartSingle(layout, False))
+        # 序列控制器
+        widgetList.append(ThUiToolBoxSequentialStartDual(layout, False))
+        # 拉鍊嘴型
+        widgetList.append(ThUiToolBoxMouthRig(layout, False))
+        # 創建表情控制器
+        widgetList.append(ThUiToolBoxFaceRig(layout, False))
+        # 卷軸
+        widgetList.append(ThUiToolBoxReelRig(layout, False))
+        # 依據物件創建 curve
+        widgetList.append(ThUiToolBoxObjectCurve(layout, False))
+        # 依據選擇 curve 創建 joint
+        widgetList.append(ThUiToolBoxCurveJoint(layout, False))
+        # 創建跟隨 curve 的 locator
+        widgetList.append(ThUiToolBoxFollowCvLoc(layout, False))
+        # 輪子控制器
+        widgetList.append(ThUiToolBoxWheel(layout, False))
+        # 物件跟隨序列偏移
+        widgetList.append(ThUiToolBoxFollowOffset(layout, False))
+        # 物件跟隨序列偏移
+        widgetList.append(ThUiToolBoxEditAdv(layout, False))
+        # Vl system
+        widgetList.append(ThUiToolBoxVlSys(layout, False))
+        return widgetList
+
+    def dynamicModeF(self, layout):
+        widgetList = []
+        # 動畫工具集
+        widgetList.append(ThUiToolBoxDynCommon(layout, True))
+        # 對位並 KEY
+        widgetList.append(ThUiToolBoxAlignAndKey(layout, True))
+        # 時間/ 影格換算
+        widgetList.append(ThUiToolBoxTimeFrameConvert(layout, True))
+        # Solver display
+        widgetList.append(ThUiToolBoxSolverDisplay(layout, True))
+        # 擾亂場
+        widgetList.append(ThUiToolBoxFields(layout, False))
+        # Dynamics ctrl
+        widgetList.append(ThUiToolBoxDynCtrl(layout, False))
+        # Dynamics outliner
+        widgetList.append(ThUiToolBoxDynamicsOutliner(layout, False))
+        # 平滑動畫曲線
+        widgetList.append(ThUiToolBoxSmoothAnimCv(layout, False))
+        # Smooth IK animation
+        widgetList.append(ThUiToolBoxSmoothIkAnim(layout, False))
+        # 動作錄製
+        widgetList.append(ThUiToolBoxShootAttrAnim(layout, False))
+        # ARKIT: Define face shapes
+        widgetList.append(ThUiToolBoxArkitCustomFace(layout, False))
+        # ARKIT: Live link face
+        widgetList.append(ThUiLiveLinkFace(layout, False))
+        return widgetList
+
+
+class ThUiLogoShow(QtWidgets.QDialog):
+    """顯示 LOGO 動畫"""
+
+    instanceCls = None
+
+    def __init__(self):
+        super().__init__()
+        global TH_TOOLS_FILE_PATH
+        #
+        self.setAttribute(QtCore.Qt.WA_TranslucentBackground, True)
+        self.setWindowFlags(QtCore.Qt.FramelessWindowHint | QtCore.Qt.WindowStaysOnTopHint)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(2, 2, 2, 2)
+        layout1.setSpacing(2)
+        self.setLayout(layout1)
+        #
+        movie = QtGui.QMovie(f'{TH_TOOLS_FILE_PATH}/files/icons/logoShow.gif')
+        label = QtWidgets.QLabel(self)
+        label.setMovie(movie)
+        movie.start()
+        layout1.addWidget(label)
+        #
+        QtWidgets.QApplication.processEvents()
+        #
+        self.timer = QtCore.QTimer(self)
+        self.timer.start(2500)
+        self.timer.timeout.connect(self.timeDeleteUiF)
+
+    def show(self):
+        if __class__.instanceCls:
+            __class__.instanceCls.close()
+            __class__.instanceCls.deleteLater()
+        __class__.instanceCls = self
+        #
+        super().show()
+
+    def timeDeleteUiF(self):
+        self.close()
+        self.deleteLater()
+
+
+class ThUiTimeRangeBox(QtWidgets.QWidget):
+    """時間範圍"""
+
+    def __init__(self):
+        super().__init__()
+        layout1 = QtWidgets.QHBoxLayout()
+        layout1.setContentsMargins(0, 0, 0, 0)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        self.setLayout(layout1)
+        #
+        self.stratTime = ThUiSpinBox(value_=1)
+        layout1.addWidget(self.stratTime)
+        #
+        self.endTime = ThUiSpinBox(value_=24)
+        layout1.addWidget(self.endTime)
+        #
+        line = ThUiSeparationLine('V')
+        layout1.addWidget(line)
+        #
+        self.inputButton = ThUiAppPushButton('<')
+        self.inputButton.setObjectName('sizeBtn_20')
+        self.inputButton.clicked.connect(self.setDataF)
+        layout1.addWidget(self.inputButton)
+
+    def setDataF(self):
+        start = int(cmds.playbackOptions(q=True, min=True))
+        end = int(cmds.playbackOptions(q=True, max=True))
+        self.stratTime.setValue(start)
+        self.endTime.setValue(end)
+
+    def getDataF(self):
+        start = self.stratTime.value()
+        end = self.endTime.value()
+        return [start, end]
+
+
+class ThUiCreateFaceCtrlData(ThUiModifyClassData):
+    def __init__(self, parent=None, check=False):
+        super().__init__(
+            parent=parent, check=check, inCls=ThCreateFaceCtrlData, outCls=ThCreateFaceCtrl,
+            clsAttr='data', label='edit face data', helpText=None)
+
+
+class ThUiCtrlStyleListData:
+
+    @classmethod
+    def getCtrlStyleListF(cls):
+        # 換行不留空行，需要時在空行前加 #
+        # 改為函數後，當 ComboBox 呼叫此函數時，翻譯器早已安裝好了
+        return [
+            [ThLanguage.tr('圓環'), 'circle'],
+            [ThLanguage.tr('球體'), 'ball'],
+            [ThLanguage.tr('平方體'), 'square'],
+            [ThLanguage.tr('立方體'), 'cube'],
+            [ThLanguage.tr('三角形'), 'triangle'],
+            [ThLanguage.tr('六角形'), 'hexagon'],
+            [ThLanguage.tr('手柄'), 'handles'],
+            [ThLanguage.tr('十字體'), 'x'],
+            [ThLanguage.tr('菱形體'), 'cones'],
+            [ThLanguage.tr('指向性(四向, 箭頭)'), 'arrow'],
+            [ThLanguage.tr('指向性(四向, 三角形)'), 'angle1'],
+            [ThLanguage.tr('指向性(四向, 梯形)'), 'angle2'],
+            [ThLanguage.tr('指向性(四向, 正方形)'), 'angle3'],
+            ['locator', 'locator'],
+            ['joint', 'joint']]
+
+
+class ThUiLineBox(QtWidgets.QWidget):
+    """物件部件"""
+
+    def __init__(self, ifShowHideButton=True, ifEnabled=False, ifShowSelectButton=True):
+        super().__init__()
+        layout1 = QtWidgets.QHBoxLayout()
+        layout1.setContentsMargins(0, 0, 0, 0)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        self.setLayout(layout1)
+        #
+        self.dataList = []
+        self.lineEdit = QtWidgets.QLineEdit()
+        self.lineEdit.setEnabled(ifEnabled)
+        layout1.addWidget(self.lineEdit)
+        #
+        if ifShowHideButton:
+            line = ThUiSeparationLine('V')
+            layout1.addWidget(line)
+            #
+            button = ThUiAppPushButton('H')
+            button.setObjectName('sizeBtn_20')
+            button.clicked.connect(self.hideObjectF)
+            layout1.addWidget(button)
+            button = ThUiAppPushButton('S')
+            button.setObjectName('sizeBtn_20')
+            button.clicked.connect(self.showObjectF)
+            layout1.addWidget(button)
+        #
+        if ifShowSelectButton:
+            line = ThUiSeparationLine('V')
+            layout1.addWidget(line)
+            #
+            button = ThUiAppPushButton(ThLanguage.tr('選'))
+            button.setObjectName('sizeBtn_20')
+            button.clicked.connect(self.selectF)
+            layout1.addWidget(button)
+        #
+        line = ThUiSeparationLine('V')
+        layout1.addWidget(line)
+        #
+        self.inputButton = ThUiAppPushButton('<')
+        self.inputButton.setObjectName('sizeBtn_20')
+        self.inputButton.clicked.connect(lambda: self.setDataF())
+        layout1.addWidget(self.inputButton)
+
+    def setDataF(self, data=None):
+        if data is None:
+            selectList = cmds.ls(sl=True, fl=True)
+            data = selectList[0] if selectList else ''
+        if '|' in data:
+            result = QtWidgets.QMessageBox.question(
+                self, 'Check',
+                ThLanguage.tr('所選對象包含重複名稱，\n是否要執行重命名?'),
+                QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
+            if result == QtWidgets.QMessageBox.Yes:
+                trdnCls = ThRemoveDuplicateNames([data])
+                trdnCls.doRenameF()
+                data = trdnCls.newObjs[0]
+            else:
+                self.lineEdit.setText('')
+                return
+        self.lineEdit.setText(data)
+
+    def getDataF(self):
+        return self.lineEdit.text()
+
+    def selectF(self):
+        cmds.select(self.lineEdit.text(), r=True)
+
+    def showObjectF(self):
+        cmds.showHidden(self.lineEdit.text())
+
+    def hideObjectF(self):
+        cmds.hide(self.lineEdit.text())
+
+
+class ThUiLineBoxList(ThUiLineBox):
+    """列表部件"""
+
+    def __init__(
+        self, ifShowHideButton=True, ifEnabled=False, ifShowSelectButton=True, flatten=False):
+        super().__init__(
+            ifShowHideButton, ifEnabled, ifShowSelectButton)
+        self.flatten = flatten
+        self.inputButton.setText('<<')
+
+    @thDoUndoF
+    def setDataF(self, data=None):
+        appLs = {True: 'cmds.ls(sl=True, fl=True)', False: 'cmds.ls(sl=True)'}
+        dataList = eval(appLs[self.flatten]) if data is None else data
+        isRename = False
+        for n in dataList:
+            # 判斷重複名稱
+            if '|' in n:
+                isRename = True
+                break
+        # 重命名重複名稱
+        if isRename:
+            result = QtWidgets.QMessageBox.question(
+                self, 'Check',
+                ThLanguage.tr('所選對象包含重複名稱，\n是否要執行重命名?'),
+                QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
+            if result == QtWidgets.QMessageBox.Yes:
+                trdnCls = ThRemoveDuplicateNames(dataList)
+                trdnCls.doRenameF()
+                dataList = trdnCls.newObjs
+            else:
+                cmds.select(dataList, r=True)
+                self.lineEdit.setText('')
+                return
+        # 設定 UI
+        self.dataList = dataList
+        self.lineEdit.setText(str(len(dataList)))
+
+    def getDataF(self):
+        return self.dataList
+
+    def selectF(self):
+        doList = []
+        errorList = []
+        for n in self.dataList:
+            if cmds.objExists(n):
+                doList.append(n)
+            else:
+                errorList.append(n)
+        cmds.select(doList, r=True)
+        if errorList:
+            cmds.warning(ThLanguage.tr('找不到: {}').format(errorList))
+
+    def showObjectF(self):
+        cmds.showHidden(self.dataList)
+
+    def hideObjectF(self):
+        cmds.hide(self.dataList)
+
+
+class ThUiLineBoxAttr(ThUiLineBox):
+    """屬性"""
+
+    def __init__(self, ifEnabled=True):
+        super().__init__(
+            ifShowHideButton=False, ifEnabled=ifEnabled, ifShowSelectButton=False)
+        self.inputButton.setText(':')
+
+    def setDataF(self, data=None):
+        if data is None:
+            attrs = thGetMainChannelBoxF()
+            data = attrs[0] if attrs else ''
+        self.lineEdit.setText(data)
+
+
+class ThUiLineBoxAttrList(ThUiLineBox):
+    """屬性列表"""
+
+    def __init__(self, ifEnabled=True):
+        super().__init__(
+            ifShowHideButton=False, ifEnabled=ifEnabled, ifShowSelectButton=False)
+        self.inputButton.setText('::')
+
+    def setDataF(self, data=None):
+        if data is None:
+            attrs = thGetMainChannelBoxF()
+            data = attrs if attrs else []
+        self.lineEdit.setText(', '.join(data) if data else '')
+
+    def getDataF(self):
+        text = self.lineEdit.text()
+        return text.split(', ') if text else []
+
+
+class ThUiLineBoxObjAttr(ThUiLineBox):
+    """控制器與屬性"""
+
+    def __init__(self, ifEnabled=False):
+        super().__init__(
+            ifShowHideButton=False, ifEnabled=ifEnabled)
+        self.inputButton.setText('<:')
+
+    def setDataF(self, data=None):
+        if data:
+            self.data = data
+        else:
+            selectList = cmds.ls(sl=True)
+            if selectList:
+                if '|' in selectList[0]:
+                    result = QtWidgets.QMessageBox.question(
+                        self, 'Check',
+                        ThLanguage.tr(
+                            '所選對象包含重複名稱，\n是否要執行重命名?'),
+                        QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
+                    if result == QtWidgets.QMessageBox.Yes:
+                        trdnCls = ThRemoveDuplicateNames([selectList[0]])
+                        trdnCls.doRenameF()
+                        obj = trdnCls.newObjs[0]
+                    else:
+                        cmds.select(selectList, r=True)
+                        self.lineEdit.setText('')
+                        return
+                else:
+                    obj = selectList[0]
+            else:
+                self.lineEdit.setText('')
+                return
+            #
+            attrs = thGetMainChannelBoxF()
+            if attrs:
+                self.data = f'{obj}.{attrs[0]}'
+            else:
+                self.data = ''
+        self.lineEdit.setText(self.data)
+
+    def selectF(self):
+        if self.data:
+            cmds.select(self.data.split('.')[0], r=True)
+
+
+class ThUiToolBoxDeleteDvKey(ThUiToolBox):
+    def __init__(self, parent=None, check=False):
+        super().__init__(
+            label=ThLanguage.tr('刪除 Driven key 工具'), check=check)
+        self.topBotton.connShowOtherWinF(self.__class__)
+        self.topBotton.addDemoF('')
+        parent.addWidget(self)
+        # 分割窗口
+        self.splitter = ThUiSplitter()
+        self.splitter.setOrientation(QtCore.Qt.Horizontal)
+        self.layout.addWidget(self.splitter)
+        # ctrl attr list
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('ctrl attr list'))
+        self.splitter.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        self.ctrlAttrList = ThUiListWidget()
+        self.ctrlAttrList.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
+        self.ctrlAttrList.itemSelectionChanged.connect(lambda: self._selectListObjF('obj'))
+        self.ctrlAttrList.clicked.connect(lambda: self._selectListObjF('obj'))
+        layout1.addWidget(self.ctrlAttrList)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        sizePolicy = QtWidgets.QSizePolicy(
+            QtWidgets.QSizePolicy.Minimum,
+            QtWidgets.QSizePolicy.Fixed)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('刪除'))
+        button.setSizePolicy(sizePolicy)
+        button.clicked.connect(self._delF)
+        layout2.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('select grp'))
+        button.setSizePolicy(sizePolicy)
+        button.clicked.connect(lambda: self._selectListObjF('grp'))
+        layout2.addWidget(button)
+        # 分割窗口
+        self.splitter2_1 = ThUiSplitter()
+        self.splitter2_1.setOrientation(QtCore.Qt.Vertical)
+        self.splitter.addWidget(self.splitter2_1)
+        # objects
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('objects'))
+        self.splitter2_1.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        self.objList = ThUiListWidget()
+        self.objList.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
+        self.objList.itemSelectionChanged.connect(lambda: self._selectListObj2F(self.objList))
+        self.objList.clicked.connect(lambda: self._selectListObj2F(self.objList))
+        layout1.addWidget(self.objList)
+        # groups
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('groups'))
+        self.splitter2_1.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        self.grpList = ThUiListWidget()
+        self.grpList.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
+        self.grpList.itemSelectionChanged.connect(lambda: self._selectListObj2F(self.grpList))
+        self.grpList.clicked.connect(lambda: self._selectListObj2F(self.grpList))
+        layout1.addWidget(self.grpList)
+        #
+        QtCore.QTimer.singleShot(0, self._initF)
+
+    def _initF(self):
+        # 分割窗口比例
+        height = self.size().height()
+        width = self.size().width()
+        self.splitter.setSizes([width * .5, width * .5])
+        self.splitter2_1.setSizes([height * .5, height * .5])
+        #
+        self._inputF()
+
+    def _inputF(self):
+        """寫入列表"""
+        self.ctrlAttrList.clear()
+        #
+        if not cmds.objExists('drivenKeySystem_data'):
+            return
+        #
+        self.sysDict = ThGrpSaveData('drivenKeySystem_data').getF()
+        #
+        ctrlAttr = list(self.sysDict.keys())
+        ctrlAttr.sort()
+        #
+        for n in ctrlAttr:
+            self.ctrlAttrList.addItem(n)
+
+    def _selectListObjF(self, type):
+        """選擇列表物件"""
+        # 選擇的列表
+        ctrlAttrList = self.ctrlAttrList.selectedItems()
+        ctrlAttr = ctrlAttrList[0].text()
+        # 資料寫入 list2
+        self.objList.clear()
+        for n in self.sysDict[ctrlAttr]['obj']:
+            self.objList.addItem(n)
+        # 資料寫入 list2 grp
+        self.grpList.clear()
+        for n in self.sysDict[ctrlAttr]['grp']:
+            self.grpList.addItem(n)
+        # 選擇到 grp
+        objList = []
+        for n in ctrlAttrList:
+            objList.extend(self.sysDict[n.text()][type])
+        cmds.select(objList, r=True)
+
+    def _selectListObj2F(self, ui):
+        """選擇列表物件"""
+        # 選擇的列表
+        items = ui.selectedItems()
+        sels = [i.text() for i in items]
+        cmds.select(sels, r=True)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def _delF(self):
+        """刪除指定物件"""
+        # 選擇的列表
+        items = self.ctrlAttrList.selectedItems()
+        selList = [i.text() for i in items]
+        objList = cmds.ls(sl=True)
+        #
+        dks = ThDrivenKeySystem()
+        if objList:
+            dks.deleteF(selList, objList)
+        else:
+            dks.deleteF(selList)
+        # 刷新列表
+        self._inputF()
+
+
+

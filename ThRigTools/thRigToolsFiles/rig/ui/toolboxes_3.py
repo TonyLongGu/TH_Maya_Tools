@@ -1,0 +1,2427 @@
+# -*- coding:utf-8 -*-
+"""工具箱分頁 toolboxes_3.py（原 rig.py「GUI (選擇性)」段）
+
+原 rig.py 的 GUI 段原封搬入，未改任何一行。
+"""
+from .._boot import *  # noqa: F401,F403
+from ..core import *  # noqa: F401,F403
+from .widgets import *  # noqa: F401,F403  # 基底類別 ThUiToolBox
+from .toolboxes_1 import *  # noqa: F401,F403  # 前一段的基底類別
+from .toolboxes_2 import *  # noqa: F401,F403  # 前一段的基底類別
+
+class ThUiToolBoxEditCtrl(ThUiToolBox, ThUiEditCtrlColorData):
+    def __init__(self, parent=None, check=False):
+        super().__init__(
+            label=ThLanguage.tr('控制器工具集'), check=check)
+        self.topBotton.connShowOtherWinF(self.__class__)
+        self.topBotton.addDemoF('https://youtu.be/EXh0XVnD3ZQ')
+        parent.addWidget(self)
+        #
+        global TH_TOOLS_FILE_PATH
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('創建控制器'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QHBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        self.ctrlComboBox = ThUiComboBox()
+        for label in ThUiCtrlStyleListData.getCtrlStyleListF():
+            self.ctrlComboBox.addItem(QtGui.QIcon(f"{TH_TOOLS_FILE_PATH}/files/icons/ctrl_{label[1]}.png"), label[0])
+        self.ctrlComboBox.setInputMaxWidthF()
+        layout1.addWidget(self.ctrlComboBox, 70)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button.clicked.connect(self.createCtrlF)
+        layout1.addWidget(button, 30)
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('編輯控制器'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('輸入列表:*'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.outputList = ThUiLineBoxList()
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.outputList)
+        #
+        fIndex += 1
+        line = ThUiSeparationLine('H')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel('translate:')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        self.move = ThUiDoubleSpinBox(value_=2)
+        layout3.addWidget(self.move, 31)
+        #
+        button = ThUiAppPushButton('x')
+        button.clicked.connect(lambda: self.moveApplyF('x'))
+        layout3.addWidget(button, 23)
+        #
+        button = ThUiAppPushButton('y')
+        button.clicked.connect(lambda: self.moveApplyF('y'))
+        layout3.addWidget(button, 23)
+        #
+        button = ThUiAppPushButton('z')
+        button.clicked.connect(lambda: self.moveApplyF('z'))
+        layout3.addWidget(button, 23)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel('rotate:')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        self.rotate = ThUiDoubleSpinBox(value_=45)
+        layout3.addWidget(self.rotate, 31)
+        #
+        button = ThUiAppPushButton('x')
+        button.clicked.connect(lambda: self.rotateApplyF('x'))
+        layout3.addWidget(button, 23)
+        #
+        button = ThUiAppPushButton('y')
+        button.clicked.connect(lambda: self.rotateApplyF('y'))
+        layout3.addWidget(button, 23)
+        #
+        button = ThUiAppPushButton('z')
+        button.clicked.connect(lambda: self.rotateApplyF('z'))
+        layout3.addWidget(button, 23)
+        #
+        fIndex += 1
+        button = ThUiAppPushButton(ThLanguage.tr('方向'))
+        button.clicked.connect(self.setDirF)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, button)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel('scale:')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        self.scale = ThUiDoubleSpinBox(value_=2)
+        layout3.addWidget(self.scale, 60)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button.clicked.connect(self.scaleApplyF)
+        layout3.addWidget(button, 40)
+        #
+        fIndex += 1
+        line = ThUiSeparationLine('H')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
+        #
+        fIndex += 1
+        self.colorWidget = ThUiCtrlColor()
+        self.colorWidget.colorIndex.connect(self.setColorF)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, self.colorWidget)
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('工具集'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QHBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        self.funcComboBox = ThUiComboBox()
+        self.setFuncListF()
+        layout1.addWidget(self.funcComboBox)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button.setObjectName('sizeBtn_45')
+        button.clicked.connect(self.appFuncListOpenF)
+        layout1.addWidget(button)
+        #
+        self.toolsetButton = ThUiAppPushButton('?')
+        self.toolsetButton.setObjectName('sizeBtn_10')
+        self.toolsetButton.clicked.connect(self.appFuncListOpenHelpF)
+        layout1.addWidget(self.toolsetButton)
+
+    def setDirF(self):
+        self.move.setValue(self.move.value() * -1)
+        self.rotate.setValue(self.rotate.value() * -1)
+
+    def appFuncListOpenHelpF(self):
+        index = self.funcComboBox.currentIndex()
+        http = self.funcList[index][2]
+        if http:
+            webbrowser.open(http)
+        else:
+            cmds.warning('no demo videos yet!')
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def appFuncListOpenF(self):
+        index = self.funcComboBox.currentIndex()
+        eval(self.funcList[index][1])
+
+    def setFuncListF(self):
+        self.funcList = [[ThLanguage.tr('刪除約束 — (選擇物件執行)'),
+            'thDeleteConstrainNodeF(cmds.ls(sl=True))', 'https://youtu.be/HywzPvWLoGY'],
+            [ThLanguage.tr(
+                '從選擇模型複制混合形狀 — (選擇物件與屬性執行)'),
+                'ThEditBlendShape.getSelectAttrF()', 'https://youtu.be/ka9ySGv1hxg'],
+            [ThLanguage.tr('斷開/ 恢復 物件連接1 — (選擇物件執行)'),
+                'ThDisconnectConnect("disconnectAttr_data1").switchF(cmds.ls(sl=True))',
+                'https://youtu.be/0SM9BpIUFmc'],
+            [ThLanguage.tr('斷開/ 恢復 物件連接2 — (選擇物件執行)'),
+                'ThDisconnectConnect("disconnectAttr_data2").switchF(cmds.ls(sl=True))',
+                'https://youtu.be/0SM9BpIUFmc'], [ThLanguage.tr(
+                '傳遞屬性值 — (最後加選參考物件)'),
+                'ThSetListAttrDataToSelect()', 'https://youtu.be/S2FqkO0YkKE'], [ThLanguage.tr(
+                '傳遞連接 — (最後加選參考物件)'),
+                'ThDisconnectConnect().transferF(cmds.ls(sl=True)[-1], cmds.ls(sl=True)[:-1])',
+                'https://youtu.be/c6vFAENWNj4'],
+            [ThLanguage.tr('創建 group — (選擇物件執行)'),
+                'cmds.select(thLocatorGrpF(cmds.ls(sl=True)), r=True)',
+                'https://youtu.be/abGRupu0QJU'], [ThLanguage.tr(
+                '清理層級下無作用的 group — (選擇主要父物件執行)'),
+                'ThDelNoneConGrp(cmds.ls(sl=True))', 'https://youtu.be/FxrAvugQb7I'],
+            [ThLanguage.tr('連接 locator — (選擇 group 執行)'),
+                'ThDuplicateWithoutChildrenCon(cmds.ls(sl=True)).createConLocF(False)',
+                'https://youtu.be/tbGnoct9_TE'],
+            [ThLanguage.tr('連接 locator(同步層級關係) — (選擇 group 執行)'),
+                'ThDuplicateWithoutChildrenCon(cmds.ls(sl=True)).createConLocF(True)',
+                'https://youtu.be/ZjMqBThuops'],
+            [ThLanguage.tr('頂點創建毛囊 — (選擇頂點執行)'),
+                'ThVertexFollicle(cmds.ls(sl=True,fl=True)).applyF()',
+                'https://youtu.be/nBQYdH7vauk'],
+            [ThLanguage.tr('頂點創建定位器 — (選擇頂點執行)'),
+                'thVertexCreateLocF(cmds.ls(sl=True, fl=True))', 'https://youtu.be/M6mkxQUHfv8'],
+            [ThLanguage.tr('替換控制器造型 — (最後加選參考物件)'),
+                'thReplaceCurveShapeF(cmds.ls(sl=True))', 'https://youtu.be/gDcjyGiEL4o'],
+            [ThLanguage.tr('設置為不能移動 — (選擇物件執行)'),
+                'thSetNoAniF(cmds.ls(sl=True))', 'https://youtu.be/ORyOoqctG0M'],
+            [ThLanguage.tr('在物件周圍創建 joint (樣式1) — (直接執行)'),
+                'ThFindVtxMaxDis(cmds.ls(sl=True,fl=True)).createF("anise")',
+                'https://youtu.be/Y9SH7H3SA1M'],
+            [ThLanguage.tr('在物件周圍創建 joint (樣式2) — (直接執行)'),
+                'ThFindVtxMaxDis(cmds.ls(sl=True,fl=True)).createF()',
+                'https://youtu.be/QbZPUG4SP98'],
+            [ThLanguage.tr('篩選有數值的 transform — (選擇物件執行)'),
+                'thFilterTransformMoveF()', 'https://youtu.be/Y4z9rL8_HLc'], [ThLanguage.tr(
+                '複製控制器並連接屬性(連接) — (選擇物件執行)'),
+                'ThDuplicateWithoutChildrenCon(cmds.ls(sl=True)).createConCtrlF(True,False)',
+                'https://youtu.be/L0clsh8novw'], [ThLanguage.tr(
+                '複製控制器並連接屬性(連接, 連動) — (選擇物件執行)'),
+                'ThDuplicateWithoutChildrenCon(cmds.ls(sl=True)).createConCtrlF(True,True)',
+                'https://youtu.be/UD59sPSK7dg'], [ThLanguage.tr(
+                '物件變換屬性添加權重設定 — (選擇物件執行，物件需要有父、子層級)'),
+                'ThDuplicateObjConGrpWeight(cmds.ls(sl=True))', 'https://youtu.be/yiU-N5aJqjE'],
+            [ThLanguage.tr('分割屬性 — (選擇物件與屬性執行)'),
+                'ThSplitAttrData(mode="+")', 'https://youtu.be/NdrRwg1KJTw'],
+            [ThLanguage.tr('分割屬性權重 — (選擇物件與屬性執行)'),
+                'ThSplitAttrData(mode="*")', 'https://youtu.be/Wb5dQSqgkU8'],
+            [ThLanguage.tr('創建 in between 屬性(Soft) — (選擇物件與屬性執行)'),
+                'ThCreateInBetweenAttr().softF()', 'https://youtu.be/SSoEFZlCqgM'],
+            [ThLanguage.tr('創建 in between 屬性(EX) — (選擇物件與屬性執行)'),
+                'ThCreateInBetweenAttr().exF()', 'https://youtu.be/HDm0dbgw7R8'],
+            [ThLanguage.tr('根據父層級對物件重新排序 — (選擇物件列表執行)'),
+                'thSortByHierarchyF()', ''],
+            [ThLanguage.tr(
+                '將來源物件的屬性列表添加到目標物件，並用新增的屬性連接來源屬性 — (先選擇要添加屬性物件，後加選參考物件與屬性列表)'),
+                'thCopyAndConnectAttributesF(cmds.ls(sl=True)[-1], thGetMainChannelBoxF(), cmds.ls(sl=True)[0])', ''],
+            [ThLanguage.tr('自定義屬性 float 轉為 int — (選擇物件與數性執行)'),
+                'ThAttrTypeConverter.convertAttributesF(cmds.ls(sl=True), thGetMainChannelBoxF(), "int")', ''],
+            [ThLanguage.tr('自定義屬性 int 轉為 float — (選擇物件與數性執行)'),
+                'ThAttrTypeConverter.convertAttributesF(cmds.ls(sl=True), thGetMainChannelBoxF(), "float")', ''],
+            [ThLanguage.tr('添加 lattice 對模型影響 — (選擇模型與 lattice 執行)'),
+                'ThDeformEdit.selConnFfdGeoF(cmds.ls(sl=True), mode="add")', ''],
+            [ThLanguage.tr('移除 lattice 對模型影響 — (選擇模型與 lattice 執行)'),
+                'ThDeformEdit.selConnFfdGeoF(cmds.ls(sl=True), mode="rm")', ''], ]
+        for label in self.funcList:
+            self.funcComboBox.addItem(label[0])
+        self.funcComboBox.setInputMaxWidthF()
+
+    def createCtrlF(self):
+        index = self.ctrlComboBox.currentIndex()
+        thMyControllerF(
+            style=ThUiCtrlStyleListData.getCtrlStyleListF()[index][1])
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def moveApplyF(self, xyz='x'):
+        appList = cmds.ls(sl=True)
+        if not appList:
+            appList = self.outputList.getDataF()
+        if not appList:
+            return
+        ThEditCvShape(appList).moveF(
+            xyz, self.move.value())
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def rotateApplyF(self, xyz='x'):
+        appList = cmds.ls(sl=True)
+        if not appList:
+            appList = self.outputList.getDataF()
+        if not appList:
+            return
+        data = self.rotate.value()
+        app_dict = {'x': [data, 0, 0], 'y': [0, data, 0], 'z': [0, 0, data]}
+        ThEditCvShape(appList).rotateF(app_dict[xyz])
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def scaleApplyF(self):
+        appList = cmds.ls(sl=True)
+        if not appList:
+            appList = self.outputList.getDataF()
+        if not appList:
+            return
+        ThEditCvShape(appList).scaleF(self.scale.value())
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def setColorF(self, colorData):
+        appList = cmds.ls(sl=True)
+        if not appList:
+            appList = self.outputList.getDataF()
+        if not appList:
+            return
+        thSetCtrlColorF(appList, colorData)
+
+
+class ThUiToolBoxRotateOrder(ThUiToolBox):
+    def __init__(self, parent=None, check=False):
+        super().__init__(
+            label='rotate order', check=check)
+        self.topBotton.connShowOtherWinF(self.__class__)
+        self.topBotton.addDemoF('https://youtu.be/JmCHuCaTwgs')
+        parent.addWidget(self)
+        #
+        grpBox = ThUiFrameGrp()
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QHBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        self.labelList = ThUiComboBox()
+        self.list_ = [['xyz', 0], ['yzx', 1], ['zxy', 2], ['xzy', 3], ['yxz', 4], ['zyx', 5]]
+        for label in self.list_:
+            self.labelList.addItem(label[0])
+        self.labelList.setInputMaxWidthF()
+        layout1.addWidget(self.labelList, 40)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('選擇物件執行'))
+        button.clicked.connect(self.applyF)
+        layout1.addWidget(button, 60)
+
+    def applyF(self):
+        sel = cmds.ls(sl=True)
+        index = self.labelList.currentIndex()
+        for n in sel:
+            cmds.setAttr(n + '.rotateOrder', self.list_[index][1])
+
+
+class ThUiToolBoxLimitInformation(ThUiToolBox):
+    def __init__(self, parent=None, check=False):
+        super().__init__(
+            label='limit information', check=check)
+        self.topBotton.connShowOtherWinF(self.__class__)
+        parent.addWidget(self)
+        #
+        grpBox = QtWidgets.QGroupBox('translate')
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel('x:')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        self.minDataTx = ThUiDoubleSpinBox(value_=-1)
+        self.minDataTx.setEnabled(False)
+        layout3.addWidget(self.minDataTx, 30)
+        #
+        self.minCheckTx = QtWidgets.QCheckBox()
+        layout3.addWidget(self.minCheckTx, 10)
+        #
+        self.maxCheckTx = QtWidgets.QCheckBox()
+        self.maxCheckTx.setLayoutDirection(QtCore.Qt.RightToLeft)
+        layout3.addWidget(self.maxCheckTx, 10)
+        #
+        self.maxDataTx = ThUiDoubleSpinBox(value_=1)
+        self.maxDataTx.setEnabled(False)
+        layout3.addWidget(self.maxDataTx, 30)
+        #
+        self.minCheckTx.stateChanged.connect(self.minDataTx.setEnabled)
+        self.maxCheckTx.stateChanged.connect(self.maxDataTx.setEnabled)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button.clicked.connect(lambda: self.applyF('tx'))
+        layout3.addWidget(button, 20)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel('y:')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        self.minDataTy = ThUiDoubleSpinBox(value_=-1)
+        self.minDataTy.setEnabled(False)
+        layout3.addWidget(self.minDataTy, 30)
+        #
+        self.minCheckTy = QtWidgets.QCheckBox()
+        layout3.addWidget(self.minCheckTy, 10)
+        #
+        self.maxCheckTy = QtWidgets.QCheckBox()
+        self.maxCheckTy.setLayoutDirection(QtCore.Qt.RightToLeft)
+        layout3.addWidget(self.maxCheckTy, 10)
+        #
+        self.maxDataTy = ThUiDoubleSpinBox(value_=1)
+        self.maxDataTy.setEnabled(False)
+        layout3.addWidget(self.maxDataTy, 30)
+        #
+        self.minCheckTy.stateChanged.connect(self.minDataTy.setEnabled)
+        self.maxCheckTy.stateChanged.connect(self.maxDataTy.setEnabled)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button.clicked.connect(lambda: self.applyF('ty'))
+        layout3.addWidget(button, 20)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel('z:')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        self.minDataTz = ThUiDoubleSpinBox(value_=-1)
+        self.minDataTz.setEnabled(False)
+        layout3.addWidget(self.minDataTz, 30)
+        #
+        self.minCheckTz = QtWidgets.QCheckBox()
+        layout3.addWidget(self.minCheckTz, 10)
+        #
+        self.maxCheckTz = QtWidgets.QCheckBox()
+        self.maxCheckTz.setLayoutDirection(QtCore.Qt.RightToLeft)
+        layout3.addWidget(self.maxCheckTz, 10)
+        #
+        self.maxDataTz = ThUiDoubleSpinBox(value_=1)
+        self.maxDataTz.setEnabled(False)
+        layout3.addWidget(self.maxDataTz, 30)
+        #
+        self.minCheckTz.stateChanged.connect(self.minDataTz.setEnabled)
+        self.maxCheckTz.stateChanged.connect(self.maxDataTz.setEnabled)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button.clicked.connect(lambda: self.applyF('tz'))
+        layout3.addWidget(button, 20)
+        #
+        grpBox = QtWidgets.QGroupBox('rotate')
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel('x:')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        self.minDataRx = ThUiDoubleSpinBox(value_=-45)
+        self.minDataRx.setEnabled(False)
+        layout3.addWidget(self.minDataRx, 30)
+        #
+        self.minCheckRx = QtWidgets.QCheckBox()
+        layout3.addWidget(self.minCheckRx, 10)
+        #
+        self.maxCheckRx = QtWidgets.QCheckBox()
+        self.maxCheckRx.setLayoutDirection(QtCore.Qt.RightToLeft)
+        layout3.addWidget(self.maxCheckRx, 10)
+        #
+        self.maxDataRx = ThUiDoubleSpinBox(value_=45)
+        self.maxDataRx.setEnabled(False)
+        layout3.addWidget(self.maxDataRx, 30)
+        #
+        self.minCheckRx.stateChanged.connect(self.minDataRx.setEnabled)
+        self.maxCheckRx.stateChanged.connect(self.maxDataRx.setEnabled)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button.clicked.connect(lambda: self.applyF('rx'))
+        layout3.addWidget(button, 20)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel('y:')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        self.minDataRy = ThUiDoubleSpinBox(value_=-45)
+        self.minDataRy.setEnabled(False)
+        layout3.addWidget(self.minDataRy, 30)
+        #
+        self.minCheckRy = QtWidgets.QCheckBox()
+        layout3.addWidget(self.minCheckRy, 10)
+        #
+        self.maxCheckRy = QtWidgets.QCheckBox()
+        self.maxCheckRy.setLayoutDirection(QtCore.Qt.RightToLeft)
+        layout3.addWidget(self.maxCheckRy, 10)
+        #
+        self.maxDataRy = ThUiDoubleSpinBox(value_=45)
+        self.maxDataRy.setEnabled(False)
+        layout3.addWidget(self.maxDataRy, 30)
+        #
+        self.minCheckRy.stateChanged.connect(self.minDataRy.setEnabled)
+        self.maxCheckRy.stateChanged.connect(self.maxDataRy.setEnabled)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button.clicked.connect(lambda: self.applyF('ry'))
+        layout3.addWidget(button, 20)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel('z:')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        self.minDataRz = ThUiDoubleSpinBox(value_=-45)
+        self.minDataRz.setEnabled(False)
+        layout3.addWidget(self.minDataRz, 30)
+        #
+        self.minCheckRz = QtWidgets.QCheckBox()
+        layout3.addWidget(self.minCheckRz, 10)
+        #
+        self.maxCheckRz = QtWidgets.QCheckBox()
+        self.maxCheckRz.setLayoutDirection(QtCore.Qt.RightToLeft)
+        layout3.addWidget(self.maxCheckRz, 10)
+        #
+        self.maxDataRz = ThUiDoubleSpinBox(value_=45)
+        self.maxDataRz.setEnabled(False)
+        layout3.addWidget(self.maxDataRz, 30)
+        #
+        self.minCheckRz.stateChanged.connect(self.minDataRz.setEnabled)
+        self.maxCheckRz.stateChanged.connect(self.maxDataRz.setEnabled)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button.clicked.connect(lambda: self.applyF('rz'))
+        layout3.addWidget(button, 20)
+        #
+        grpBox = QtWidgets.QGroupBox('scale')
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel('x:')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        self.minDataSx = ThUiDoubleSpinBox(value_=-1)
+        self.minDataSx.setEnabled(False)
+        layout3.addWidget(self.minDataSx, 30)
+        #
+        self.minCheckSx = QtWidgets.QCheckBox()
+        layout3.addWidget(self.minCheckSx, 10)
+        #
+        self.maxCheckSx = QtWidgets.QCheckBox()
+        self.maxCheckSx.setLayoutDirection(QtCore.Qt.RightToLeft)
+        layout3.addWidget(self.maxCheckSx, 10)
+        #
+        self.maxDataSx = ThUiDoubleSpinBox(value_=1)
+        self.maxDataSx.setEnabled(False)
+        layout3.addWidget(self.maxDataSx, 30)
+        #
+        self.minCheckSx.stateChanged.connect(self.minDataSx.setEnabled)
+        self.maxCheckSx.stateChanged.connect(self.maxDataSx.setEnabled)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button.clicked.connect(lambda: self.applyF('sx'))
+        layout3.addWidget(button, 20)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel('y:')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        self.minDataSy = ThUiDoubleSpinBox(value_=-1)
+        self.minDataSy.setEnabled(False)
+        layout3.addWidget(self.minDataSy, 30)
+        #
+        self.minCheckSy = QtWidgets.QCheckBox()
+        layout3.addWidget(self.minCheckSy, 10)
+        #
+        self.maxCheckSy = QtWidgets.QCheckBox()
+        self.maxCheckSy.setLayoutDirection(QtCore.Qt.RightToLeft)
+        layout3.addWidget(self.maxCheckSy, 10)
+        #
+        self.maxDataSy = ThUiDoubleSpinBox(value_=1)
+        self.maxDataSy.setEnabled(False)
+        layout3.addWidget(self.maxDataSy, 30)
+        #
+        self.minCheckSy.stateChanged.connect(self.minDataSy.setEnabled)
+        self.maxCheckSy.stateChanged.connect(self.maxDataSy.setEnabled)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button.clicked.connect(lambda: self.applyF('sy'))
+        layout3.addWidget(button, 20)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel('z:')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        self.minDataSz = ThUiDoubleSpinBox(value_=-1)
+        self.minDataSz.setEnabled(False)
+        layout3.addWidget(self.minDataSz, 30)
+        #
+        self.minCheckSz = QtWidgets.QCheckBox()
+        layout3.addWidget(self.minCheckSz, 10)
+        #
+        self.maxCheckSz = QtWidgets.QCheckBox()
+        self.maxCheckSz.setLayoutDirection(QtCore.Qt.RightToLeft)
+        layout3.addWidget(self.maxCheckSz, 10)
+        #
+        self.maxDataSz = ThUiDoubleSpinBox(value_=1)
+        self.maxDataSz.setEnabled(False)
+        layout3.addWidget(self.maxDataSz, 30)
+        #
+        self.minCheckSz.stateChanged.connect(self.minDataSz.setEnabled)
+        self.maxCheckSz.stateChanged.connect(self.maxDataSz.setEnabled)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button.clicked.connect(lambda: self.applyF('sz'))
+        layout3.addWidget(button, 20)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def applyF(self, attr):
+        appDict = {
+            'tx': {
+                'MinData': self.minDataTx, 'MaxData': self.maxDataTx, 'IfMin': self.minCheckTx,
+                'IfMax': self.maxCheckTx}, 'ty': {
+                'MinData': self.minDataTy, 'MaxData': self.maxDataTy, 'IfMin': self.minCheckTy,
+                'IfMax': self.maxCheckTy}, 'tz': {
+                'MinData': self.minDataTz, 'MaxData': self.maxDataTz, 'IfMin': self.minCheckTz,
+                'IfMax': self.maxCheckTz}, 'rx': {
+                'MinData': self.minDataRx, 'MaxData': self.maxDataRx, 'IfMin': self.minCheckRx,
+                'IfMax': self.maxCheckRx}, 'ry': {
+                'MinData': self.minDataRy, 'MaxData': self.maxDataRy, 'IfMin': self.minCheckRy,
+                'IfMax': self.maxCheckRy}, 'rz': {
+                'MinData': self.minDataRz, 'MaxData': self.maxDataRz, 'IfMin': self.minCheckRz,
+                'IfMax': self.maxCheckRz}, 'sx': {
+                'MinData': self.minDataSx, 'MaxData': self.maxDataSx, 'IfMin': self.minCheckSx,
+                'IfMax': self.maxCheckSx}, 'sy': {
+                'MinData': self.minDataSy, 'MaxData': self.maxDataSy, 'IfMin': self.minCheckSy,
+                'IfMax': self.maxCheckSy}, 'sz': {
+                'MinData': self.minDataSz, 'MaxData': self.maxDataSz, 'IfMin': self.minCheckSz,
+                'IfMax': self.maxCheckSz}}
+        ThLimitInformation(
+            cmds.ls(sl=True), attr,
+            [appDict[attr]['MinData'].value(), appDict[attr]['MaxData'].value()],
+            [appDict[attr]['IfMin'].isChecked(), appDict[attr]['IfMax'].isChecked()])
+
+
+class ThUiToolUiCtrl(ThUiToolBox):
+    def __init__(self, parent=None, check=False):
+        super().__init__(
+            label=ThLanguage.tr('手柄控制器'), check=check)
+        self.topBotton.connShowOtherWinF(self.__class__)
+        self.topBotton.addDemoF('https://youtu.be/qE89YIhwRcg')
+        parent.addWidget(self)
+        #
+        grpBox = ThUiFrameGrp()
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2, 85)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('命名:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.lebel = QtWidgets.QLineEdit()
+        self.lebel.setText('object')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.lebel)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('造型:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.style = ThUiComboBox()
+        self.styleList = [[ThLanguage.tr('十字型'), 'nine'], [ThLanguage.tr('六角形(上)'), 'six up'],
+            [ThLanguage.tr('六角形(下)'), 'six dn'], [ThLanguage.tr('六角形(左)'), 'six left'],
+            [ThLanguage.tr('六角形(右)'), 'six right'], [ThLanguage.tr('上下'), 'up dn'],
+            [ThLanguage.tr('左右'), 'left right'], [ThLanguage.tr('上'), 'up'],
+            [ThLanguage.tr('下'), 'dn'], [ThLanguage.tr('左'), 'left'],
+            [ThLanguage.tr('右'), 'right']]
+        for n in self.styleList:
+            self.style.addItem(n[0])
+        self.style.setInputMaxWidthF()
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.style)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('旋轉:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        self.rotateX = ThUiDoubleSpinBox(value_=-90)
+        layout3.addWidget(self.rotateX)
+        #
+        self.rotateY = ThUiDoubleSpinBox(value_=0)
+        layout3.addWidget(self.rotateY)
+        #
+        self.rotateZ = ThUiDoubleSpinBox(value_=0)
+        layout3.addWidget(self.rotateZ)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button.clicked.connect(self.applyF)
+        layout1.addWidget(button, 15)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def applyF(self):
+        ThRigCreateCtrl(
+            self.lebel.text(),
+            self.styleList[self.style.currentIndex()][1],
+            [self.rotateX.value(), self.rotateY.value(), self.rotateZ.value()])
+
+
+class ThUiToolBoxHelpTxt(ThUiToolBox):
+    def __init__(self, parent=None, check=False):
+        super().__init__(
+            label='help word', check=check)
+        self.topBotton.connShowOtherWinF(self.__class__)
+        self.topBotton.addDemoF('https://youtu.be/qE89YIhwRcg')
+        parent.addWidget(self)
+        #
+        grpBox = ThUiFrameGrp()
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('命名:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.lebel = QtWidgets.QLineEdit()
+        self.lebel.setText('object')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.lebel)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('大小:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.size = ThUiDoubleSpinBox(value_=1)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.size)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('旋轉:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        self.rotateX = ThUiDoubleSpinBox(value_=-90)
+        layout3.addWidget(self.rotateX)
+        #
+        self.rotateY = ThUiDoubleSpinBox(value_=0)
+        layout3.addWidget(self.rotateY)
+        #
+        self.rotateZ = ThUiDoubleSpinBox(value_=0)
+        layout3.addWidget(self.rotateZ)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('字形:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.fontComboBox = ThUiFontComboBox()
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.fontComboBox)
+        #
+        fIndex += 1
+        self.centerPivot = QtWidgets.QCheckBox('center pivot')
+        self.centerPivot.setChecked(True)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.centerPivot)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('選擇物件執行'))
+        button.clicked.connect(self.applyF)
+        layout1.addWidget(button)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def applyF(self):
+        thCreateTxtF(
+            txt=self.lebel.text(), objs=cmds.ls(sl=True), size=self.size.value(),
+            font=self.fontComboBox.currentFont().family(),
+            isCenterPivot=self.centerPivot.isChecked(),
+            rotate=[self.rotateX.value(), self.rotateY.value(), self.rotateZ.value()])
+
+
+class ThUiBsFunc:
+    def sbsInBsNodeF(self, ui, ifSelectNode=False):
+        selectList = cmds.ls(sl=True)
+        if not selectList:
+            return
+        nodeList = thFindBlendShapeNodeF(selectList[0])
+        if not nodeList:
+            return
+        ui.setDataF(nodeList[0])
+        if ifSelectNode:
+            cmds.select(nodeList[0], r=True)
+
+
+class ThUiToolBoxBsToSkinWeight(ThUiToolBox, ThUiBsFunc):
+    def __init__(self, parenr=None, check=False):
+        super().__init__(
+            label=ThLanguage.tr('bs: bs 轉 skin 權重'), check=check)
+        self.topBotton.connShowOtherWinF(self.__class__)
+        self.topBotton.addDemoF('https://youtu.be/FWoaAidRTio')
+        parenr.addWidget(self)
+        #
+        grpBox = ThUiFrameGrp()
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('命名:*'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.addLabel = QtWidgets.QLineEdit()
+        self.addLabel.setText('')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.addLabel)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('輸出模型:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.inputMesh = ThUiLineBox(False)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.inputMesh)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('輸出節點:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.inputNode = ThUiLineBox(False)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.inputNode)
+        self.inputMesh.inputButton.clicked.connect(lambda: self.sbsInBsNodeF(self.inputNode, True))
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('輸出屬性列表:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.attrList = ThUiLineBoxAttrList(False)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.attrList)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('主要骨骼:*'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.mainJoint = ThUiLineBox(False)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.mainJoint)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button.clicked.connect(self.applyF)
+        layout1.addWidget(button)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def applyF(self):
+        ThBsToSkinWeight(
+            mesh=self.inputMesh.getDataF(), bsAttrList=self.attrList.getDataF(),
+            mainJoint=self.mainJoint.getDataF(), jointName=self.addLabel.text(),
+            bsNode=self.inputNode.getDataF())
+
+
+class ThUiToolBoxCtrlBlendShape(ThUiToolBox, ThUiBsFunc):
+    def __init__(self, parent=None, check=False):
+        super().__init__(
+            label='bs: edit blend shape ctrl', check=check)
+        self.topBotton.connShowOtherWinF(self.__class__)
+        self.topBotton.addDemoF('https://youtu.be/qE89YIhwRcg')
+        parent.addWidget(self)
+        #
+        grpBox = ThUiFrameGrp()
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('輸出模型:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.inputMesh = ThUiLineBox(False)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.inputMesh)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('輸出節點:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.inputNode = ThUiLineBox(False)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.inputNode)
+        self.inputMesh.inputButton.clicked.connect(lambda: self.sbsInBsNodeF(self.inputNode))
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('輸出屬性:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.getAttrModeList = [['add shape', 'addShape'], ['from shape editor', 'fromAttr']]
+        self.getAttrMode = ThUiRadioButtonBox(
+            [n[0] for n in self.getAttrModeList], 1, 'V')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.getAttrMode)
+        #
+        fIndex += 1
+        self.inputAttr = ThUiLineBox(ifShowHideButton=False, ifShowSelectButton=False)
+        self.inputAttr.setDataF = self.setDataF
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.inputAttr)
+        #
+        fIndex += 1
+        line = ThUiSeparationLine('H')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
+        #
+        label = ThUiLabelAnnotation(ThLanguage.tr('* 選擇控制器執行'))
+        self.topBotton.addHelpTextF(label)
+        layout1.addWidget(label)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('上左'))
+        button.clicked.connect(lambda: self.applyF('upLeft'))
+        layout2.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('上'))
+        button.clicked.connect(lambda: self.applyF('up'))
+        layout2.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('上右'))
+        button.clicked.connect(lambda: self.applyF('upRight'))
+        layout2.addWidget(button)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('左'))
+        button.clicked.connect(lambda: self.applyF('left'))
+        layout2.addWidget(button)
+        #
+        widget = QtWidgets.QWidget()
+        layout2.addWidget(widget)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('右'))
+        button.clicked.connect(lambda: self.applyF('right'))
+        layout2.addWidget(button)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('下左'))
+        button.clicked.connect(lambda: self.applyF('dnLeft'))
+        layout2.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('下'))
+        button.clicked.connect(lambda: self.applyF('dn'))
+        layout2.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('下右'))
+        button.clicked.connect(lambda: self.applyF('dnRight'))
+        layout2.addWidget(button)
+
+    def setDataF(self):
+        mode = self.getAttrModeList[self.getAttrMode.isCheckedIdF()][1]
+        if mode == 'addShape':
+            selectList = cmds.ls(sl=True)
+            if not selectList:
+                return
+            sel = selectList[0]
+        else:
+            sel = ThEditBlendShape.findSelectListIdAttrOneF()
+            if not sel:
+                return
+        self.inputAttr.lineEdit.setText(sel)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def applyF(self, mode):
+        sel = cmds.ls(sl=True)
+        if not sel:
+            return
+        ThEditBlendShape.ctrlF(
+            self.inputNode.getDataF(), self.inputMesh.getDataF(), self.inputAttr.lineEdit.text(),
+            sel[0], mode, self.getAttrModeList[self.getAttrMode.isCheckedIdF()][1])
+
+
+class ThUiCtrlColor(QtWidgets.QWidget, ThUiEditCtrlColorData):
+    colorIndex = QtCore.Signal(int)
+
+    def __init__(self):
+        super().__init__()
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(0, 0, 0, 0)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        self.setLayout(layout1)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        self.colorList1 = self.colorDataList[:10]
+        for n in self.colorList1:
+            button = ThUiPushButton()
+            button.setStyleSheet(f'min-width: {5 * ThUiConfig.pxSize}px;background: rgb{n[0]};')
+            button.clicked.connect(partial(self.setColorF, n[1]))
+            layout2.addWidget(button)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        self.colorList2 = self.colorDataList[10:]
+        for n in self.colorList2:
+            button = ThUiPushButton()
+            button.setStyleSheet(f'min-width: {5 * ThUiConfig.pxSize}px;background: rgb{n[0]};')
+            button.clicked.connect(partial(self.setColorF, n[1]))
+            layout2.addWidget(button)
+
+    def setColorF(self, value):
+        self.colorIndex.emit(value)
+
+
+class ThUiToolBoxCtrlToObject(ThUiToolBox):
+    def __init__(self, parent=None, check=False):
+        super().__init__(
+            label='ctrl objects', check=check)
+        self.topBotton.connShowOtherWinF(self.__class__)
+        self.topBotton.addDemoF('https://youtu.be/mLYLTTS_FQo')
+        parent.addWidget(self)
+        #
+        global TH_TOOLS_FILE_PATH
+        #
+        grpBox = ThUiFrameGrp()
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('命名:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.addLabel = QtWidgets.QLineEdit()
+        self.addLabel.setText('object')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.addLabel)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('後綴:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.suffix = QtWidgets.QLineEdit()
+        self.suffix.setText('_ctrl')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.suffix)
+        #
+        fIndex += 1
+        self.ifUseObjectName = QtWidgets.QCheckBox(ThLanguage.tr('使用物件名稱做命名'))
+        self.ifUseObjectName.setChecked(False)
+        self.ifUseObjectName.stateChanged.connect(self.setUseObjectNameUiF)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifUseObjectName)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('替換字符:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.replaceStr = QtWidgets.QLineEdit()
+        self.replaceStr.setEnabled(False)
+        self.replaceStr.setText('_joint')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.replaceStr)
+        #
+        fIndex += 1
+        line = ThUiSeparationLine('H')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('控制器造型:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.ctrlStyle = ThUiComboBox()
+        for label in ThUiCtrlStyleListData.getCtrlStyleListF():
+            self.ctrlStyle.addItem(QtGui.QIcon(f"{TH_TOOLS_FILE_PATH}/files/icons/ctrl_{label[1]}.png"), label[0])
+        self.ctrlStyle.setInputMaxWidthF()
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ctrlStyle)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('控制器方向:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.ctrlAxialList = [['x', 'x'], ['y', 'y'], ['z', 'z']]
+        self.ctrlAxial = ThUiRadioButtonBox([n[0] for n in self.ctrlAxialList], 0, 'H')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ctrlAxial)
+        #
+        fIndex += 1
+        line = ThUiSeparationLine('H')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('控制模式:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.conMode = ThUiComboBox()
+        self.conModeList = [['constrain', 'constrain'], ['connect', 'connect'],
+            ['parent', 'parent'], ['not', 'not']]
+        for label in self.conModeList:
+            self.conMode.addItem(label[0])
+        self.conMode.setInputMaxWidthF()
+        self.conMode.activated.connect(self.setConModeUiF)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.conMode)
+        #
+        fIndex += 1
+        self.conModeWidgetList = []
+        label = QtWidgets.QLabel(ThLanguage.tr('控制屬性:'))
+        self.conModeWidgetList.append(label)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.conAttr = ThUiCheckBox(
+            ['translate', 'rotate', 'scale'], [True, True, True], 'V')
+        self.conModeWidgetList.append(self.conAttr)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.conAttr)
+        #
+        fIndex += 1
+        self.ifConScaleAttr = QtWidgets.QCheckBox('constrain scale attr')
+        self.conModeWidgetList.append(self.ifConScaleAttr)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifConScaleAttr)
+        #
+        fIndex += 1
+        line = ThUiSeparationLine('H')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('鎖定屬性:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.lockAttr = ThUiCheckBox(
+            ['translate', 'rotate', 'scale', 'visibility'], [False, False, False, True], 'V')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.lockAttr)
+        #
+        fIndex += 1
+        line = ThUiSeparationLine('H')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
+        #
+        fIndex += 1
+        self.ifMainGrp = QtWidgets.QCheckBox(ThLanguage.tr('創建主要 group'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifMainGrp)
+        #
+        fIndex += 1
+        self.ifCtrlFollowObj = QtWidgets.QCheckBox(ThLanguage.tr('控制器軸向與物件對齊'))
+        self.ifCtrlFollowObj.setChecked(True)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifCtrlFollowObj)
+        #
+        fIndex += 1
+        self.ifParent = QtWidgets.QCheckBox(ThLanguage.tr('建立 parent'))
+        self.ifParent.setChecked(False)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifParent)
+        #
+        fIndex += 1
+        self.ifWeight = QtWidgets.QCheckBox(ThLanguage.tr('創建權重控制'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifWeight)
+        #
+        fIndex += 1
+        line = ThUiSeparationLine('H')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('控制器大小:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.ctrlSize = ThUiDoubleSpinBox(value_=1)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ctrlSize)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('新增群組數量:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.ctrlGrp = ThUiSpinBox(value_=3)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ctrlGrp)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('控制器顏色:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        self.ctrlColor = ThUiSpinBox(value_=18)
+        layout3.addWidget(self.ctrlColor, 40)
+        #
+        self.ctrlColorButton = ThUiAppPushButton(ThLanguage.tr('顏色選擇器'))
+        layout3.addWidget(self.ctrlColorButton, 60)
+        #
+        fIndex += 1
+        self.colorWidget = ThUiCtrlColor()
+        self.colorWidget.colorIndex.connect(self.ctrlColor.setValue)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, self.colorWidget)
+        self.ctrlColorButton.clicked.connect(self.setCtrlColorButtonF)
+        #
+        line = ThUiSeparationLine('H')
+        layout1.addWidget(line)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('創建於選擇物件'))
+        button.clicked.connect(lambda: self.applyF('one'))
+        layout1.addWidget(button)
+        #
+        line = ThUiSeparationLine('H')
+        layout1.addWidget(line)
+        #
+        label = ThUiLabelAnnotation(ThLanguage.tr('* 創建於選擇物件的層級以下'))
+        layout1.addWidget(label)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        self.isExcludeLastBone = QtWidgets.QCheckBox(ThLanguage.tr('排除最後一根骨骼'))
+        self.isExcludeLastBone.setChecked(False)
+        layout2.addWidget(self.isExcludeLastBone, 65)
+        #
+        line = ThUiSeparationLine('V')
+        layout2.addWidget(line)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button.clicked.connect(lambda: self.applyF('batch'))
+        layout2.addWidget(button, 35)
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('{ 編輯當前創建內容 }'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('選擇:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('物件'))
+        button.clicked.connect(self.selectObjF)
+        layout3.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('控制器'))
+        button.clicked.connect(self.selectCtrlF)
+        layout3.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('轉換為頂點'))
+        button.clicked.connect(self.toVtxF)
+        layout3.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('建立 parent(直接執行)'))
+        button.clicked.connect(self.parentCtrlF)
+        layout1.addWidget(button)
+
+    def toVtxF(self):
+        mel.eval('selectCurveCV("all")')
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def selectObjF(self):
+        try:
+            cmds.select(self.tcto.objList, r=True)
+        except:
+            pass
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def selectCtrlF(self):
+        try:
+            cmds.select(self.tcto.newCtrlList, r=True)
+        except:
+            pass
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def parentCtrlF(self):
+        self.tcto.ctrlParentF()
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def applyF(self, mode):
+        selectList = cmds.ls(sl=True)
+        if not selectList:
+            return
+        #
+        kwargs = {
+            'objList': selectList,
+            'name': self.addLabel.text(),
+            'ctrlStyle': ThUiCtrlStyleListData.getCtrlStyleListF()[self.ctrlStyle.currentIndex()][1],
+            'ctrlAxial': self.ctrlAxialList[self.ctrlAxial.isCheckedIdF()][1],
+            'ctrlMethod': self.conModeList[self.conMode.currentIndex()][1],
+            'rigTRS': self.conAttr.isCheckedListF(),
+            'ifUseConstrainScale': self.ifConScaleAttr.isChecked(),
+            'lockHideAttr': self.lockAttr.isCheckedListF(),
+            'ctrlSize': self.ctrlSize.value(),
+            'ctrlColor': self.ctrlColor.value(),
+            'grpLayout': self.ctrlGrp.value(),
+            'ifCreateMainGrp': self.ifMainGrp.isChecked(),
+            'adsorptionMode': 'tr' if self.ifCtrlFollowObj.isChecked() else 't',
+            'ifParent': self.ifParent.isChecked(),
+            'ifUseObjName': self.ifUseObjectName.isChecked(),
+            'replaceStr': self.replaceStr.text().strip(),
+            'suffix': self.suffix.text(),
+            'ifWeight': self.ifWeight.isChecked(),
+        }
+        #
+        if mode == 'one':
+            self.tcto = ThCtrlToObject(**kwargs)
+            self.tcto.createF()
+            cmds.select(self.tcto.newCtrlList, r=True)
+        else:
+            ThCtrlToObject.batchCreateF(
+                selectList,
+                self.isExcludeLastBone.isChecked(),
+                **kwargs)
+
+    def setCtrlColorButtonF(self):
+        self.colorWidget.setHidden(not self.colorWidget.isHidden())
+
+    def setConModeUiF(self):
+        conMode = self.conModeList[self.conMode.currentIndex()][1]
+        if conMode == 'constrain':
+            self.ifConScaleAttr.setEnabled(True)
+        elif conMode == 'connect':
+            self.ifConScaleAttr.setEnabled(False)
+            self.ifConScaleAttr.setChecked(False)
+        if conMode == 'constrain' or conMode == 'connect':
+            for n in self.conModeWidgetList:
+                n.show()
+        else:
+            for n in self.conModeWidgetList:
+                n.hide()
+
+    def setUseObjectNameUiF(self):
+        app = self.ifUseObjectName.isChecked()
+        self.replaceStr.setEnabled(app)
+        self.addLabel.setEnabled(not app)
+
+
+class ThUiToolBoxObjToCtrl(ThUiToolBox):
+    def __init__(self, parent=None, check=False):
+        super().__init__(
+            label='objects ctrl', check=check)
+        self.topBotton.connShowOtherWinF(self.__class__)
+        self.topBotton.addDemoF('https://youtu.be/dB40xHv2kgc')
+        parent.addWidget(self)
+        #
+        global TH_TOOLS_FILE_PATH
+        #
+        grpBox = ThUiFrameGrp()
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('命名:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.addLabel = QtWidgets.QLineEdit()
+        self.addLabel.setText('object')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.addLabel)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('定位器:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.locator = ThUiLineBoxList(ifShowHideButton=False, flatten=True)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.locator)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('旋轉控制器:*'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.rotateCtrl = ThUiLineBox(False)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.rotateCtrl)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('創建模式:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.createMode = ThUiComboBox()
+        self.createModeList = [[ThLanguage.tr('控制器'), 'ctrl'],
+            [ThLanguage.tr('鎖定位移的控制器'), 'ctrl follow'],
+            [ThLanguage.tr('只有定位器'), 'not']]
+        for label in self.createModeList:
+            self.createMode.addItem(label[0])
+        self.createMode.setInputMaxWidthF()
+        self.createMode.activated.connect(self.setCreateModeUiF)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.createMode)
+        #
+        fIndex += 1
+        self.createModeWidgets = ThUiFrameGrp()
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, self.createModeWidgets)
+        #
+        fIndex_1 = -1
+        layout2_1 = ThUiFormLayout()
+        layout2_1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout2_1.setSpacing(2 * ThUiConfig.pxSize)
+        self.createModeWidgets.setLayout(layout2_1)
+        #
+        fIndex_1 += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('控制器造型:'))
+        layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
+        # w
+        self.ctrlStyle = ThUiComboBox()
+        for label in ThUiCtrlStyleListData.getCtrlStyleListF():
+            self.ctrlStyle.addItem(QtGui.QIcon(f"{TH_TOOLS_FILE_PATH}/files/icons/ctrl_{label[1]}.png"), label[0])
+        self.ctrlStyle.setInputMaxWidthF()
+        layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.ctrlStyle)
+        #
+        fIndex_1 += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('控制器方向:'))
+        layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.ctrlAxialList = [['x', 'x'], ['y', 'y'], ['z', 'z']]
+        self.ctrlAxial = ThUiRadioButtonBox([n[0] for n in self.ctrlAxialList], 2, 'H')
+        layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.ctrlAxial)
+        #
+        fIndex_1 += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('控制器大小:'))
+        layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.ctrlSize = ThUiDoubleSpinBox(value_=1)
+        layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.ctrlSize)
+        #
+        fIndex_1 += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('控制器層級數:'))
+        layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.ctrlGrpLayrt = ThUiSpinBox(value_=3)
+        layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.ctrlGrpLayrt)
+        #
+        fIndex_1 += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('控制器顏色:'))
+        layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3_1 = QtWidgets.QHBoxLayout()
+        layout3_1.setContentsMargins(0, 0, 0, 0)
+        layout3_1.setSpacing(2 * ThUiConfig.pxSize)
+        layout2_1.setLayout(fIndex_1, QtWidgets.QFormLayout.FieldRole, layout3_1)
+        #
+        self.ctrlColor = ThUiSpinBox(value_=18)
+        layout3_1.addWidget(self.ctrlColor, 40)
+        #
+        self.ctrlColorButton = ThUiAppPushButton(ThLanguage.tr('顏色選擇器'))
+        layout3_1.addWidget(self.ctrlColorButton, 60)
+        #
+        fIndex_1 += 1
+        self.colorWidget = ThUiCtrlColor()
+        self.colorWidget.colorIndex.connect(self.ctrlColor.setValue)
+        layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.SpanningRole, self.colorWidget)
+        self.ctrlColorButton.clicked.connect(self.setCtrlColorButtonF)
+        #
+        fIndex += 1
+        self.ifMeshLoc = QtWidgets.QCheckBox(ThLanguage.tr('創建三角模型定位器'))
+        self.ifMeshLoc.setChecked(True)
+        self.ifMeshLoc.stateChanged.connect(lambda n: self.ifMeshLocWidgets.setHidden(not n))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifMeshLoc)
+        #
+        self.ifMeshLocWidgets = ThUiFrameGrp()
+        layout1.addWidget(self.ifMeshLocWidgets)
+        #
+        fIndex_1 = -1
+        layout2_1 = ThUiFormLayout()
+        layout2_1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout2_1.setSpacing(2 * ThUiConfig.pxSize)
+        self.ifMeshLocWidgets.setLayout(layout2_1)
+        #
+        fIndex_1 += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('控制模式:'))
+        layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.meshLocConMode = ThUiComboBox()
+        self.meshLocConModeList = [['skin', 'skin'], ['wrap', 'wrap'], ['proximityWrap', 'proximityWrap'],
+            ['not', 'not']]
+        for label in self.meshLocConModeList:
+            self.meshLocConMode.addItem(label[0])
+        self.meshLocConMode.setInputMaxWidthF()
+        layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.meshLocConMode)
+        #
+        fIndex_1 += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('控制輸入:*'))
+        layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.meshLocFollowOut = ThUiLineBox(False)
+        layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.meshLocFollowOut)
+        #
+        fIndex_1 += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('定位器方向:'))
+        layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.meshLocAxialList = [['x', 'x'], ['y', 'y'], ['z', 'z']]
+        self.meshLocAxial = ThUiRadioButtonBox([n[0] for n in self.meshLocAxialList], 1, 'H')
+        layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.meshLocAxial)
+        #
+        fIndex_1 += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('定位器大小:'))
+        layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.meshLocSize = ThUiDoubleSpinBox(value_=1)
+        layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.meshLocSize)
+        #
+        fIndex_1 += 1
+        self.testLocSizeBtn = ThUiAppPushButton(ThLanguage.tr('測試定位器大小'))
+        self.testLocSizeBtn.clicked.connect(self.testLocSizeF)
+        layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.testLocSizeBtn)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button.clicked.connect(self.applyF)
+        layout2.addWidget(button)
+        #
+        line = ThUiSeparationLine('V')
+        layout2.addWidget(line)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('contrain'))
+        button.clicked.connect(self.applyContrainF)
+        layout2.addWidget(button)
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('{ 編輯當前創建內容 }'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('選擇:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        button = ThUiAppPushButton('follicle')
+        button.clicked.connect(self.selectFollicleF)
+        layout3.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('控制器'))
+        button.clicked.connect(self.selectCtrlF)
+        layout3.addWidget(button)
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('{ 統一權重 }'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('選擇三角定位器執行'))
+        button.clicked.connect(thDoUndoF(thGetSysMessageF(lambda: ThVtxLocator().uniteWightF(cmds.ls(sl=True)))))
+        layout1.addWidget(button)
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('{ 重新設定 UV 座標 }'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel('follicle list:')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.rePosFollicleList = ThUiLineBoxList()
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.rePosFollicleList)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('選擇三角定位器執行'))
+        button.clicked.connect(self.rePosApplyF)
+        layout1.addWidget(button)
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('{ Create Vl Scale Cluster }'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('選擇 vl 模型執行'))
+        button.clicked.connect(self.vlScaleClusterF)
+        layout1.addWidget(button)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def vlScaleClusterF(self):
+        thCreateVlScaleClusterF()
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def testLocSizeF(self):
+        sData = ThVtxLocator().testCreateVlF()
+        if sData:
+            self.testLocSizeBtn.setText(ThLanguage.tr('測試定位器大小'))
+            self.meshLocSize.setValue(sData)
+        else:
+            self.testLocSizeBtn.setText(ThLanguage.tr('return'))
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def rePosApplyF(self):
+        selectList = cmds.ls(sl=True)
+        if not selectList:
+            return
+        ThVtxLocator().resetUvPosF(
+            self.rePosFollicleList.getDataF(), selectList[0])
+
+    def selectFollicleF(self):
+        cmds.select(self.vl.follicleList, r=True)
+
+    def selectCtrlF(self):
+        cmds.select(self.vl.newCtrlList, r=True)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def applyContrainF(self):
+        if self.vl:
+            for f, o in zip(self.vl.follicleList, self.vl.objs):
+                cmds.parentConstraint([f, o], mo=True, weight=1)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def applyF(self):
+        self.vl = ThVtxLocator(
+            objs=self.locator.getDataF(),
+            name=self.addLabel.text(),
+            ifVl=self.ifMeshLoc.isChecked(),
+            vlAim=self.meshLocAxialList[self.meshLocAxial.isCheckedIdF()][1],
+            vlSize=self.meshLocSize.value(),
+            controlVlMode=self.meshLocConModeList[self.meshLocConMode.currentIndex()][1],
+            controlObj=self.meshLocFollowOut.getDataF(),
+            rotateObj=self.rotateCtrl.getDataF(),
+            ctrlStyle=ThUiCtrlStyleListData.getCtrlStyleListF()[self.ctrlStyle.currentIndex()][1],
+            ctrlAxial=self.ctrlAxialList[self.ctrlAxial.isCheckedIdF()][1],
+            ctrlSize=self.ctrlSize.value(),
+            ctrlMode=self.createModeList[self.createMode.currentIndex()][1],
+            ctrlColor=self.ctrlColor.value(),
+            ctrlGrpLayer=self.ctrlGrpLayrt.value())
+        self.vl.createVlAndFollicleF()
+
+    def setCreateModeUiF(self):
+        mode = self.createModeList[self.createMode.currentIndex()][1]
+        ifHide = True if mode == 'not' or mode == 'loc joint' else False
+        self.createModeWidgets.setHidden(ifHide)
+
+    def setCtrlColorButtonF(self):
+        self.colorWidget.setHidden(not self.colorWidget.isHidden())
+
+
+class ThUiToolBoxDrivenKeySys(ThUiToolBox):
+    def __init__(self, parent=None, check=False):
+        super().__init__(
+            label='driven key system', check=check)
+        self.topBotton.connShowOtherWinF(self.__class__)
+        self.topBotton.addDemoF('https://youtu.be/eYs1j_OLWXU?t=712')
+        parent.addWidget(self)
+        #
+        grpBox = ThUiFrameGrp()
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('控制器與屬性:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.ctrlAttr = ThUiLineBoxObjAttr(True)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ctrlAttr)
+        self.ctrlAttr.inputButton.clicked.connect(self.getSysF)
+        #
+        fIndex += 1
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        button = ThUiAppPushButton('-1')
+        button.clicked.connect(lambda: self.setAttrApplyF(-1))
+        layout3.addWidget(button)
+        #
+        button = ThUiAppPushButton('-0.5')
+        button.clicked.connect(lambda: self.setAttrApplyF(-0.5))
+        layout3.addWidget(button)
+        #
+        button = ThUiAppPushButton('0')
+        button.clicked.connect(lambda: self.setAttrApplyF(0))
+        layout3.addWidget(button)
+        #
+        button = ThUiAppPushButton('0.5')
+        button.clicked.connect(lambda: self.setAttrApplyF(0.5))
+        layout3.addWidget(button)
+        #
+        button = ThUiAppPushButton('1')
+        button.clicked.connect(lambda: self.setAttrApplyF(1))
+        layout3.addWidget(button)
+        #
+        fIndex += 1
+        self.isAutoReadData = QtWidgets.QCheckBox(ThLanguage.tr('auto read data'))
+        self.isAutoReadData.setChecked(True)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.isAutoReadData)
+        #
+        fIndex += 1
+        line = ThUiSeparationLine('H')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('輸出列表:*'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.inpList = ThUiLineBoxList(False)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.inpList)
+        #
+        fIndex += 1
+        button = ThUiAppPushButton(ThLanguage.tr('讀取存檔'))
+        button.clicked.connect(self.getSysF)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, button)
+        #
+        fIndex += 1
+        line = ThUiSeparationLine('H')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('輸出屬性列表:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.attrList = ThUiLineBoxAttrList(False)
+        self.attrList.setDataF(['tx', 'ty', 'tz', 'rx', 'ry', 'rz', 'sx', 'sy', 'sz'])
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.attrList)
+        #
+        fIndex += 1
+        line = ThUiSeparationLine('H')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
+        #
+        fIndex += 1
+        self.ifGrp = QtWidgets.QCheckBox(ThLanguage.tr('創建 group'))
+        self.ifGrp.setChecked(True)
+        self.ifGrp.stateChanged.connect(self.setIfReGrpF)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifGrp)
+        #
+        fIndex += 1
+        self.ifReGrp = QtWidgets.QCheckBox(ThLanguage.tr('以控制器名稱做前綴'))
+        self.ifReGrp.setChecked(True)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifReGrp)
+        #
+        fIndex += 1
+        line = ThUiSeparationLine('H')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button.clicked.connect(self.applyF)
+        layout1.addWidget(button)
+        #
+        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('{ 編輯系統 }'))
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('選擇:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('輸出列表的 group'))
+        button.clicked.connect(self.selGrpF)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, button)
+        #
+        fIndex += 1
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('全部 ctrl'))
+        button.clicked.connect(self.selCtrlAllF)
+        layout3.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('全部 group'))
+        button.clicked.connect(self.selGrpAllF)
+        layout3.addWidget(button)
+        #
+        fIndex += 1
+        line = ThUiSeparationLine('H')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('縮放值/ 列表:*'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        self.scaleValue = ThUiDoubleSpinBox(value_=.5)
+        layout3.addWidget(self.scaleValue)
+        #
+        self.scaleList = ThUiLineBoxList(False)
+        layout3.addWidget(self.scaleList)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('編輯 KEY:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        self.editTime = ThUiSpinBox(value_=10)
+        layout3.addWidget(self.editTime, 20)
+        #
+        button = ThUiAppPushButton('to frame')
+        button.clicked.connect(self.toCtrlF)
+        layout3.addWidget(button, 40)
+        #
+        line = ThUiSeparationLine('V')
+        layout3.addWidget(line)
+        #
+        button = ThUiAppPushButton('to group')
+        button.clicked.connect(self.toGrpF)
+        layout3.addWidget(button, 40)
+        #
+        fIndex += 1
+        line = ThUiSeparationLine('H')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('重命名控制器:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
+        #
+        self.editRename = QtWidgets.QLineEdit()
+        layout3.addWidget(self.editRename, 80)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button.clicked.connect(self.renameF)
+        layout3.addWidget(button, 20)
+        #
+        fIndex += 1
+        line = ThUiSeparationLine('H')
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('刪除:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('選擇物件執行'))
+        button.clicked.connect(self.deleteF)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, button)
+        #
+        line = ThUiSeparationLine('H')
+        layout1.addWidget(line)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('選擇系統節點'))
+        button.clicked.connect(self.selSysF)
+        layout2.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('刪除工具'))
+        button.clicked.connect(self.deleteToolF)
+        layout2.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('更新數據'))
+        button.clicked.connect(lambda: ThDrivenKeySystem().reDataF())
+        layout2.addWidget(button)
+        #
+        line = ThUiSeparationLine('H')
+        layout1.addWidget(line)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('優先選擇\n手柄工具'))
+        button.clicked.connect(self.handlesF)
+        layout2.addWidget(button, 30)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('動畫曲線\n編輯器'))
+        button.clicked.connect(cmds.GraphEditor)
+        layout2.addWidget(button, 30)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('刪除\n靜態的 key'))
+        button.clicked.connect(self.delUnitlessF)
+        layout2.addWidget(button, 40)
+        #
+        line = ThUiSeparationLine('H')
+        layout1.addWidget(line)
+        #
+        layout2 = QtWidgets.QHBoxLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        self.filePath = None
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('存檔'))
+        button.clicked.connect(self.saveF)
+        layout2.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('加載'))
+        button.clicked.connect(self.loadF)
+        layout2.addWidget(button)
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('打開路徑'))
+        button.clicked.connect(self.openPathF)
+        layout2.addWidget(button)
+
+    def deleteToolF(self):
+        self.otherWin = ThUiOther(ThUiToolBoxDeleteDvKey, False, 500, 500, parent=self)
+        self.otherWin.show()
+
+    def openPathF(self):
+        if self.filePath:
+            os.startfile(os.path.dirname(self.filePath))
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def loadF(self):
+        filePath, filterType = QtWidgets.QFileDialog.getOpenFileName(
+            self, caption='Open File', filter='JSON (*.json)')
+        #
+        if not filePath:
+            return
+        #
+        with open(filePath, 'r') as f:
+            data = json.load(f)
+            if data:
+                ThDrivenKeySystem.setDrivenKeyDataF(data)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def saveF(self):
+        filePath, filterType = QtWidgets.QFileDialog.getSaveFileName(
+            self, caption='Save File', filter='JSON (*.json)')
+        #
+        if not filePath:
+            return
+        #
+        self.filePath = filePath
+        #
+        data = ThDrivenKeySystem.getDrivenKeyDataF()
+        if not data:
+            return
+        #
+        with open(filePath, 'w') as f:
+            json.dump(data, f, indent=4)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def setAttrApplyF(self, value):
+        ctrlAttr = self.ctrlAttr.getDataF()
+        cmds.setAttr(ctrlAttr, value)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def delUnitlessF(self):
+        ThDrivenKeySystem().delNotKeyF()
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def handlesF(self):
+        ThTransformDisplay(self.getCtrlGrpListF()[1], 'handles')
+
+    def selSysF(self):
+        cmds.select('drivenKeySystem_data', r=True)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def deleteF(self):
+        sel = cmds.ls(sl=True)
+        ctrlAttr = self.ctrlAttr.getDataF()
+        dks = ThDrivenKeySystem()
+        if sel:
+            dks.deleteF([ctrlAttr], sel)
+        else:
+            dks.deleteF([ctrlAttr])
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def renameF(self):
+        ctrlAttr = self.ctrlAttr.getDataF()
+        newName = self.editRename.text()
+        data = eval(cmds.getAttr('drivenKeySystem_data.notes'))
+        name = ctrlAttr.split('.')
+        #
+        if cmds.objExists(name[0]):
+            newName = cmds.rename(name[0], newName + '#')
+        #
+        for key in data.keys():
+            dataName = key.split('.')
+            if dataName[0] == name[0]:
+                newKey = '{}.{}'.format(newName, dataName[1])
+                newDict = {newKey: data.pop(key)}
+                data.update(newDict)
+        cmds.setAttr('drivenKeySystem_data.notes', data, type='string')
+        #
+        self.ctrlAttr.setDataF('{}.{}'.format(newName, name[1]))
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def selGrpF(self):
+        cmds.select(self.getCtrlGrpListF()[1], r=True)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def selCtrlAllF(self):
+        data = eval(cmds.getAttr('drivenKeySystem_data.notes'))
+        ctrlAttr = self.ctrlAttr.getDataF()
+        cmds.select(data[ctrlAttr]['obj'], r=True)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def selGrpAllF(self):
+        data = eval(cmds.getAttr('drivenKeySystem_data.notes'))
+        ctrlAttr = self.ctrlAttr.getDataF()
+        cmds.select(data[ctrlAttr]['grp'], r=True)
+
+    def getCtrlGrpListF(self):
+        """獲取 sys ctrl grp 列表"""
+        data = eval(cmds.getAttr('drivenKeySystem_data.notes'))
+        ctrlAttr = self.ctrlAttr.getDataF()
+        sysObjList = data[ctrlAttr]['obj']
+        sysGrpList = data[ctrlAttr]['grp']
+        inpList = self.inpList.getDataF()
+        grpList = [sysGrpList[sysObjList.index(n)] for n in inpList]
+        return [inpList, grpList]
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def toGrpF(self):
+        # 獲取列表
+        ctrlGrpList = self.getCtrlGrpListF()
+        # 數值傳遞
+        thDataTransferF(
+            refList=ctrlGrpList[0], newList=ctrlGrpList[1], clear=False,
+            scaleList=self.scaleList.getDataF(), scaleValue=self.scaleValue.value())
+        # driven key
+        self.applyF()
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def toCtrlF(self):
+        if not cmds.objExists('drivenKeySystem_data'):
+            return
+        # 獲取列表
+        ctrlGrpList = self.getCtrlGrpListF()
+        # default
+        thCtrlDefaultPoseF(ctrlGrpList[0])
+        # key
+        cmds.setKeyframe(
+            ctrlGrpList[0], breakdown=0, hierarchy='none', controlPoints=0, shape=0, t=1)
+        # 數值傳遞
+        thDataTransferF(
+            refList=ctrlGrpList[1], newList=ctrlGrpList[0], clear=False, addUp=True)
+        # key
+        cmds.setKeyframe(
+            ctrlGrpList[0], breakdown=0, hierarchy='none', controlPoints=0, shape=0,
+            t=self.editTime.value())  # cmds.currentTime(self.editTime.value())
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def applyF(self):
+        tdks = ThDrivenKeySystem(
+            ctrlAttr=self.ctrlAttr.getDataF(), objects=self.inpList.getDataF(),
+            attrList=self.attrList.getDataF(), isPrefix=self.ifReGrp.isChecked(),
+            isGrp=self.ifGrp.isChecked())
+        tdks.appF()
+
+    def getSysF(self):
+        """讀取系統"""
+        if not cmds.objExists('drivenKeySystem_data'):
+            self.inpList.setDataF([])
+            return
+        #
+        if self.isAutoReadData.isChecked():
+            ctrlAttr = self.ctrlAttr.getDataF()
+            if not ctrlAttr:
+                return
+            data = eval(cmds.getAttr('drivenKeySystem_data.notes'))
+            # 導回列表
+            if ctrlAttr in data:
+                self.inpList.setDataF(data[ctrlAttr]['obj'])
+            else:
+                self.inpList.setDataF([])
+            # set key
+            self.applyF()
+
+    def setIfReGrpF(self):
+        ifGrp = self.ifGrp.isChecked()
+        if not ifGrp:
+            self.ifReGrp.setChecked(False)
+            self.ifReGrp.setEnabled(False)
+        else:
+            self.ifReGrp.setEnabled(True)
+
+
+class ThUiToolBoxAnimToDrivenKey(ThUiToolBox):
+    def __init__(self, parent=None, check=False):
+        super().__init__(
+            label='animation to driven key', check=check)
+        self.topBotton.connShowOtherWinF(self.__class__)
+        self.topBotton.addDemoF('https://youtu.be/2EVNNU3_Zv0')
+        parent.addWidget(self)
+        #
+        grpBox = ThUiFrameGrp()
+        self.layout.addWidget(grpBox)
+        #
+        layout1 = QtWidgets.QVBoxLayout()
+        layout1.setContentsMargins(
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        grpBox.setLayout(layout1)
+        #
+        fIndex = -1
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('控制器與屬性:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.ctrlAttr = ThUiLineBoxObjAttr()
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ctrlAttr)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('輸出列表:'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.objList = ThUiLineBoxList(False)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.objList)
+        #
+        fIndex += 1
+        label = QtWidgets.QLabel(ThLanguage.tr('輸出屬性列表:*'))
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
+        #
+        self.objAttrList = ThUiLineBoxAttrList(False)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.objAttrList)
+        #
+        fIndex += 1
+        self.ifMyRange = QtWidgets.QCheckBox(ThLanguage.tr('自訂時間範圍'))
+        self.ifMyRange.setChecked(True)
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifMyRange)
+        #
+        fIndex += 1
+        self.timeRange = ThUiTimeRangeBox()
+        layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.timeRange)
+        self.ifMyRange.stateChanged.connect(lambda n: self.timeRange.setHidden(not n))
+        #
+        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button.clicked.connect(self.applyF)
+        layout1.addWidget(button)
+
+    @thDoUndoF
+    @thGetSysMessageF
+    def applyF(self):
+        start = int(cmds.playbackOptions(q=True, min=True))
+        end = int(cmds.playbackOptions(q=True, max=True))
+        if self.ifMyRange.isChecked():
+            start, end = self.timeRange.getDataF()
+        #
+        akct = ThAnimKeyChangeType(
+            objs=self.objList.getDataF(), mainCtrlAttr=self.ctrlAttr.getDataF(), startTime=start,
+            endTime=end, keyAttrs=self.objAttrList.getDataF())
+        akct.toDrivenKeyF()
+
+
+

@@ -1,0 +1,111 @@
+# TH_Maya_Tools
+
+Maya 綁定（rig）與臉部工具集。整包是純 Python，不需要編譯、不需要額外套件，
+把資料夾放到任何位置，執行對應的安裝檔就會在主 shelf 上長出按鈕。
+
+## 這是什麼
+
+| 工具 | 進入點 | 做什麼 |
+| --- | --- | --- |
+| **ThRigTools 主工具** | `install(free).py` → `ThUiMain` | 綁定工作總視窗：選擇集、蒙皮關節／複製權重、改名鏡射、控制器編輯、IK 與曲線關節、blendShape／wrap／動力學、動畫工具（對齊 key、時間轉換、ARKit）等，分成六個 toolbox。 |
+| **DD（DivenKey 系統）** | `install_DD.py` → `DdUiMain` | 臉部 driven key 的整套流程：臉部控制器與關節、ARKit／MetaHuman 形態鍵、動態捕捉資料整理、FBX 匯出、對稱與鏡射面板。 |
+| **REMOVED_TOOL** | `install_REMOVED_TOOL.py` → `REMOVED_TOOLUiMain` | 匯出與整批處理：namespace 整理、Alembic 匯出、把動力學模擬 bake 回控制器。 |
+| **fk_select** | 直接 import，無 UI | 選兩顆 FK 控制器，沿 FK 層級把同方向的控制器一次選起來（吃 DAG、parentConstraint、offsetParentMatrix）。 |
+| **Tentacle Spring** | `install_tentacleSpring.py` | 觸手跟隨模擬：拖根控制器，下游關節延遲跟隨；可 bake 成關鍵影格。 |
+| **Tentacle Wave** | `install_tentacleWave.py` | 觸手波動：用表達式驅動整條鏈的擺動，可指定軸、振幅、相位，可 bake。 |
+| **_other 小工具** | 單檔執行 | `thCopyToDesktopF`（複製工具到桌面）、`removeScriptNodeF`（清 scene 內的 scriptNode）、`startMcp`、`ThQtTranslationManager`（UI 翻譯）。 |
+| **removed_tool** | 單檔執行 | 動畫檔案清單／批次處理的獨立小工具。 |
+
+## 環境需求
+
+- **Maya 2021–2027**（本 repo 以 Maya 2027 驗證；2021 以前的 Qt／Python 版本沒有測）。
+- **PySide2 或 PySide6**：Maya 2024 及以前是 PySide2，Maya 2025 起是 PySide6。
+  程式在 `ThRigTools/thRigToolsFiles/rig/_boot.py` 自動偵測，不需要改設定。
+- **Python**：跟著 Maya 走（Maya 2027 是 3.13）。不要用系統 Python 跑工具本體，
+  需要 Maya 模組的程式一律用 `mayapy`。
+- **Windows**：安裝檔用 `maya.mel` 操作 shelf，只在 Windows 的 Maya 上驗證過。
+
+## 安裝
+
+1. 把整個 repo 放到要用的電腦上，路徑不拘（不要放在會被同步工具鎖住的網路磁碟）。
+2. 打開 Maya，把要用的安裝檔**拖進視窗**，或開 Script Editor 執行
+   `exec(open(r"<repo>\ThRigTools\install_DD.py", encoding="utf-8").read())`。
+3. 目前 shelf 分頁會多一顆按鈕，按下去就開工具。重複安裝不會疊按鈕，會換成最新版。
+4. 安裝檔只動 shelf，不動場景；場景端的安裝（屬性、節點）是工具視窗裡的按鈕負責。
+
+| 安裝檔 | shelf 按鈕 | 開的視窗 |
+| --- | --- | --- |
+| `ThRigTools/install(free).py` | 圖示 `icon.png`（annotation `TH RIG TOOLS`） | `ThUiMain`（另有啟動 logo 視窗） |
+| `ThRigTools/install_DD.py` | 圖示 `dd_icon.png` | `DdUiMain` |
+| `ThRigTools/install_REMOVED_TOOL.py` | `REMOVED_TOOL`（annotation `REMOVED_TOOL TOOLS`） | `REMOVED_TOOLUiMain` |
+| `ThRigTools/install_tentacleSpring.py` | `TS`（annotation `Tentacle Spring`） | 觸手跟隨模擬 |
+| `ThRigTools/install_tentacleWave.py` | `TW`（annotation `Tentacle Wave`） | 觸手波動 |
+
+移除 shelf 按鈕（觸手兩支為例）：
+
+```python
+import sys
+sys.path.insert(0, r"<repo>\ThRigTools")
+import install_tentacleSpring as inst
+inst.thRemoveMenusF()
+```
+
+`ThRigTools/install_demo.mp4` 是安裝與操作的螢幕錄影。
+
+## repo 結構
+
+```
+Th_Maya_Tools/
+  ThRigTools/
+    install(free).py            主工具安裝檔
+    install_DD.py               DD 安裝檔
+    install_REMOVED_TOOL.py              REMOVED_TOOL 安裝檔
+    install_tentacleSpring.py   Tentacle Spring 安裝檔
+    install_tentacleWave.py     Tentacle Wave 安裝檔
+    tests/                      測試（mayapy + unittest）
+    thRigToolsFiles/
+      rig/                      主工具（core_* 功能模組 + ui/toolboxes_1~6）
+      dd/                       DD（臉部／ARKit／mocap／FBX／匯出面板）
+      removed_tool/                      REMOVED_TOOL（namespace／Alembic／bake）
+      fk_select.py              FK 鏈選取
+      fk_select_cases.py        測試場景產生器
+      thTentacleSpring.py       Tentacle Spring 核心
+      thTentacleSpringUI.py     Tentacle Spring UI
+      thTentacleWave.py         Tentacle Wave 核心
+      thTentacleWaveUI.py       Tentacle Wave UI
+      files/                    圖示、json 設定、.ma 範例場景、翻譯檔、字型
+  _other/                       獨立小工具
+  removed_tool/                 動畫檔案清單工具
+  docs/                         開發文件（導覽、規格、驗收紀錄）
+  docs/tools/                   開發輔助腳本（索引產生器、smoke 腳本）
+```
+
+## 測試
+
+測試要用 Maya 內建的 Python（`mayapy`），因為 `rig`／`dd`／`removed_tool` 匯入時就會載入
+`maya.cmds`。在 repo 根目錄執行：
+
+```powershell
+$env:MAYA_SKIP_USERSETUP_PY="1"
+& "C:\Program Files\Autodesk\Maya2027\bin\mayapy.exe" ThRigTools\tests\run_tests.py
+```
+
+- 全部 322 項（契約測試＋行為測試＋UI 版面契約）在 mayapy 下跑完約 10 秒，不需要開 GUI。
+- `--evidence-dir <資料夾>`：額外寫 `manifest.json`（檔案 sha256、時間、版本），
+  預設不寫；約定放 `.smoke-evidence/`（已 gitignore）。
+- `--mutate {behavior,contract,dd_contract,removed_tool_contract}`：故意把某個函數改成錯的，
+  確認測試會轉紅（驗證測試真的有效）。mutation 只改記憶體，不動檔案。
+- 需要真的點 UI 才能確認的項目（視窗排版、shelf 按鈕、拖曳安裝）不在這套測試裡，
+  要人工開 Maya 看；`docs/tools/` 有 smoke 腳本可以半自動截圖。
+
+## 已知限制
+
+- `fk_select` 沒有 UI，只能 import 後呼叫（整合進主視窗還沒做）。
+- Tentacle Spring／Wave 依賴 Qt 計時器；在 `mayapy` 這種沒有事件迴圈的地方只能由
+  呼叫端手動推進模擬，看不到即時效果。
+- 臉部／mocap 相關面板需要對應的節點與命名規範（ARKit、MetaHuman 形態鍵），
+  空場景按下去只會得到提示訊息。
+- 工具沒有 CI，也沒有自動化 GUI 測試；改版請照 `docs/WORKFLOW.md` 的驗收流程跑。
+- `thRigToolsFiles/files/font/NotoSansTC-VF.ttf` 約 11 MB，是 UI 用的中文字型，
+  授權見 `LICENSE-NotoSansTC.txt`；不需要中文介面時可以自行移除，但 UI 會退回系統字型。
+- 部分文件（`docs/`）是開發過程的紀錄，裡面的行號與 commit 參照的是當時的版本。

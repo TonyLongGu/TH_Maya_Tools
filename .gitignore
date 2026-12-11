@@ -1,0 +1,21 @@
+# Python 快取
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# 測試／截圖證據輸出（run_tests.py --evidence-dir、docs/tools 的 smoke 腳本）
+.smoke-evidence/
+.l3-evidence/
+
+# 打包產物
+build/
+dist/
+*.spec
+
+# 環境與 IDE
+.venv/
+.idea/
+
+# Maya 版本戳記（本機用）
+.maya-version

@@ -1,0 +1,122 @@
+# -*- coding:utf-8 -*-
+"""契約測試：rig 套件的對外介面不能悄悄變形。
+
+鎖的三件事：
+1. mayapy + maya.standalone 之後能 import thRigToolsFiles.rig。
+2. 對外名稱數（394 非 dunder）與頂層符號數（353）固定。
+3. 12 個常用公開函數的簽名逐字固定（含預設值）。
+
+拆 Class 段（階段 2）時這些數字不該變；變了就是這裡紅。
+"""
+import ast
+import inspect
+import os
+import re
+import unittest
+
+import thRigToolsFiles.rig as rig
+
+TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
+TH_TOOLS_DIR = os.path.dirname(TESTS_DIR)
+RIG_DIR = os.path.join(TH_TOOLS_DIR, 'thRigToolsFiles', 'rig')
+REPO_DIR = os.path.dirname(TH_TOOLS_DIR)
+NAV_DOC = os.path.join(REPO_DIR, 'docs', 'RIG_PY_NAVIGATION.md')
+
+EXPECTED_PUBLIC_NAMES = 394          # dir(rig) 非 dunder，階段 1 驗收值（ThUiFieldLabel 只給 ui 內部用，不進公開名單）
+EXPECTED_TOP_LEVEL_SYMBOLS = 353     # 241 class + 112 頂層函數（原 240＋112，加 ThUiFieldLabel）
+
+EXPECTED_SIGNATURES = {
+    'thListToMelF': '(list_)',
+    'thTimeToFrameF': '(hour=0, minute=0, second=0, frame=0, fps=30, addFrame=0)',
+    'thFilterNameListF': "(list_, str_, mode='yes')",
+    'thAverageDataF': '(dataList, max_=1.0)',
+    'thScaleValueRangeF': '(list_, max_)',
+    'thRemoveStrNumF': '(str_, isClearHyphen=True)',
+    'thGetFullNamespaceF': '(objName)',
+    'thDefToBlendShapeF': '(meshList=None, **kwargs)',
+    '_thVlScalePointInTriF': '(point, tri, eps=1e-06)',
+    'thGetVtxDataF': "(mesh, doRound=0, space='object')",
+    'thFindSkinJointF': '(objs)',
+    'thCopyAndAlignF': '(objs, main, ifAgainst=False)',
+}
+
+
+def rig_python_files():
+    files = []
+    for base, _dirs, names in os.walk(RIG_DIR):
+        for n in sorted(names):
+            if n.endswith('.py'):
+                files.append(os.path.join(base, n))
+    return files
+
+
+def count_top_level_symbols():
+    classes = funcs = 0
+    per_file = {}
+    for p in rig_python_files():
+        src = open(p, 'rb').read().decode('utf-8')
+        tree = ast.parse(src, p)
+        c = sum(1 for n in tree.body if isinstance(n, ast.ClassDef))
+        f = sum(1 for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)))
+        per_file[os.path.relpath(p, RIG_DIR)] = (c, f)
+        classes += c
+        funcs += f
+    return classes, funcs, per_file
+
+
+class TestImportContract(unittest.TestCase):
+    def test_import_succeeded(self):
+        self.assertTrue(rig.__file__.replace('\\', '/').endswith('rig/__init__.py'),
+                        'rig 的 __file__ 應指向 rig/__init__.py，實際：%s' % rig.__file__)
+
+    def test_public_name_count(self):
+        got = len([n for n in dir(rig) if not n.startswith('__')])
+        self.assertEqual(got, EXPECTED_PUBLIC_NAMES,
+                         'dir(rig) 非 dunder 名稱數變了（階段 1 為 %d）' % EXPECTED_PUBLIC_NAMES)
+
+    def test_key_entry_points_exist(self):
+        for name in ('ThLanguage', 'ThUiConfig', 'ThUiMain', 'ThUiProgressBar', 'ThInitUi'):
+            self.assertTrue(hasattr(rig, name), '缺少對外名稱 %s' % name)
+
+    def test_ast_top_level_symbol_count(self):
+        classes, funcs, per_file = count_top_level_symbols()
+        self.assertEqual(classes + funcs, EXPECTED_TOP_LEVEL_SYMBOLS,
+                         'rig/ 頂層符號總數變了：%d class + %d func = %d，預期 %d'
+                         % (classes, funcs, classes + funcs, EXPECTED_TOP_LEVEL_SYMBOLS))
+        self.assertEqual((classes, funcs), (241, 112),
+                         'class／func 組成變了，逐檔：%s' % per_file)
+
+    def test_navigation_doc_agrees(self):
+        """導覽文件用「### 檔名」分段，段內是 | `symbol` | 行號 |；總列數應等於 AST 的 352。"""
+        self.assertTrue(os.path.isfile(NAV_DOC), '找不到導覽文件：%s' % NAV_DOC)
+        sec = re.compile(r'^###\s*`([A-Za-z_0-9./]+\.py)`')
+        row = re.compile(r'^\|\s*`([^`]+)`\s*\|\s*(\d+)\s*\|\s*$')
+        current, rows, sections = None, [], []
+        with open(NAV_DOC, 'rb') as f:
+            for line in f.read().decode('utf-8').splitlines():
+                m = sec.match(line)
+                if m:
+                    current = m.group(1)
+                    sections.append(current)
+                    continue
+                m = row.match(line)
+                if m and current:
+                    rows.append((current, m.group(1), int(m.group(2))))
+        self.assertEqual(len(rows), EXPECTED_TOP_LEVEL_SYMBOLS,
+                         '導覽文件列出的符號數 %d，與 AST 的 %d 不一致（分段：%s）'
+                         % (len(rows), EXPECTED_TOP_LEVEL_SYMBOLS, sections))
+        names = [r[1] for r in rows]
+        self.assertEqual(len(set(names)), len(names), '導覽文件有重複符號')
+
+
+class TestSignatures(unittest.TestCase):
+    def test_signatures_unchanged(self):
+        for name, expected in EXPECTED_SIGNATURES.items():
+            with self.subTest(func=name):
+                self.assertTrue(hasattr(rig, name), '缺少函數 %s' % name)
+                got = str(inspect.signature(getattr(rig, name)))
+                self.assertEqual(got, expected, '%s 簽名變了' % name)
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)
