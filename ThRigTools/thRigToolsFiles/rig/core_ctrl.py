@@ -137,8 +137,10 @@ class ThDrivenKeySystem:
         self.attrList = attrList
         self.isGrp = isGrp
         self.isPrefix = isPrefix
+        self.prefix = ''
 
     def appF(self):
+        self._checkF()
         # 創建紀錄用 grp
         self._sysF()
         # 創建 group
@@ -148,20 +150,64 @@ class ThDrivenKeySystem:
         # select
         cmds.select(self.selectObj, r=True)
 
+    def _checkF(self):
+        """檢查必要參數；UI 傳空值時給明確錯誤，不要讓前綴組裝炸 AttributeError。"""
+        if not self.ctrlAttr or '.' not in self.ctrlAttr:
+            raise ValueError('ctrlAttr 需要「物件.屬性」：{!r}'.format(self.ctrlAttr))
+
+    @staticmethod
+    def loadSysDataF():
+        """讀取資料節點的 notes；節點不存在、空字串或不是純 literal 時回傳 {}。
+
+        notes 內容只用 str／list／float 等 literal（舊版即為 str(dict)），
+        所以用 ast.literal_eval；讀壞資料時回空字典，不讓 UI 因 eval 崩潰。
+        """
+        if not cmds.objExists(ThDrivenKeySystem.sys):
+            return {}
+        note = cmds.getAttr(ThDrivenKeySystem.sys + '.notes')
+        if not note:
+            return {}
+        import ast  # 區域 import：避免多一個公開名稱進 rig namespace
+        try:
+            data = ast.literal_eval(note)
+        except (ValueError, SyntaxError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    @staticmethod
+    def saveSysDataF(data):
+        """把系統資料寫回 notes；格式與舊版 str(dict) 相同。"""
+        cmds.setAttr(ThDrivenKeySystem.sys + '.notes', str(data), type='string')
+
+    @staticmethod
+    def getDrivenKeyGrpF(data, ctrlAttr, obj):
+        """從系統資料找 obj 對應的 grp；找不到回傳 None。"""
+        ctrlData = (data or {}).get(ctrlAttr) or {}
+        objList = ctrlData.get('obj') or []
+        grpList = ctrlData.get('grp') or []
+        if obj not in objList:
+            return None
+        index = objList.index(obj)
+        return grpList[index] if index < len(grpList) else None
+
     def reDataF(self):
         """刷新數據"""
-        data = eval(cmds.getAttr(self.sys + '.notes'))
+        if not cmds.objExists(self.sys):
+            return
+        data = self.loadSysDataF()
         for k, v in data.items():
             # 移除失效 grp
-            objList = copy.copy(v['obj'])
-            grpList = copy.copy(v['grp'])
-            for g in v['grp']:
+            objList = copy.copy(v.get('obj') or [])
+            grpList = copy.copy(v.get('grp') or [])
+            for g in list(grpList):
                 if not cmds.objExists(g):
-                    objList.pop(grpList.index(g))
+                    index = grpList.index(g)
                     grpList.remove(g)
+                    if index < len(objList):
+                        objList.pop(index)
             data[k]['obj'] = objList
             data[k]['grp'] = grpList
-        cmds.setAttr(self.sys + '.notes', str(data), type='string')
+        self.saveSysDataF(data)
         sys.stdout.write(ThLanguage.tr('更新完成!'))
 
     def _sysF(self):
@@ -170,7 +216,7 @@ class ThDrivenKeySystem:
             cmds.group(em=True, n=self.sys)
             cmds.addAttr(self.sys, sn='nts', ln='notes', dt='string')
             cmds.setAttr(self.sys + '.notes', '{}', type='string')
-        self.sysDict = eval(cmds.getAttr(self.sys + '.notes'))
+        self.sysDict = self.loadSysDataF()
 
     def _grpF(self):
         """創建 group"""
@@ -179,12 +225,13 @@ class ThDrivenKeySystem:
         sysObj = []  # 已執行的 物件
         sysGrp = []  # 已執行的 grp
         # 如果標籤存在字典，就從執行物件中，篩選出未執行過的物件
-        if self.ctrlAttr in self.sysDict:
+        ctrlData = self.sysDict.get(self.ctrlAttr) or {}
+        if ctrlData:
             newObj = []
             newGrp = []
             # 系統紀錄的 objs
-            sysObj = self.sysDict[self.ctrlAttr]['obj']
-            sysGrp = self.sysDict[self.ctrlAttr]['grp']
+            sysObj = ctrlData.get('obj') or []
+            sysGrp = ctrlData.get('grp') or []
             for obj in self.objects:
                 if not obj in sysObj:
                     newObj.append(obj)
@@ -198,19 +245,21 @@ class ThDrivenKeySystem:
             if self.isPrefix:
                 newGrp = [cmds.rename(n, self.prefix + n) for n in newGrp]
         # 保存物件列表
-        if self.ctrlAttr in self.sysDict:
-            self.sysDict[self.ctrlAttr]['obj'] = sysObj + newObj
-            self.sysDict[self.ctrlAttr]['grp'] = sysGrp + newGrp
+        if ctrlData:
+            ctrlData['obj'] = sysObj + newObj
+            ctrlData['grp'] = sysGrp + newGrp
+            self.sysDict[self.ctrlAttr] = ctrlData
         else:
             self.sysDict[self.ctrlAttr] = {'obj': sysObj + newObj, 'grp': sysGrp + newGrp}
-        cmds.setAttr(self.sys + '.notes', self.sysDict, type='string')
+        self.saveSysDataF(self.sysDict)
 
     def _keyF(self):
         """設置 key"""
         self.selectObj = []
         for obj in self.objects:
-            index = self.sysDict[self.ctrlAttr]['obj'].index(obj)
-            grp = self.sysDict[self.ctrlAttr]['grp'][index]
+            grp = self.getDrivenKeyGrpF(self.sysDict, self.ctrlAttr, obj)
+            if not grp:
+                continue
             self.selectObj.append(grp)
             for attr in self.attrList:
                 try:
@@ -224,23 +273,32 @@ class ThDrivenKeySystem:
         if not keyValue in valueList:
             valueList.append(keyValue)
             self.sysDict[self.ctrlAttr]['value'] = valueList
-            cmds.setAttr(self.sys + '.notes', self.sysDict, type='string')
+            self.saveSysDataF(self.sysDict)
 
     def deleteF(self, ctrlAttrs, objs=None):
+        # 沒有資料節點就沒有東西可刪，也不要順手建一個
+        if not cmds.objExists(self.sys):
+            return
         # 讀取系統資料
         self._sysF()
         if objs:
             # 移除字典
             for ctrlAttr in ctrlAttrs:
+                if ctrlAttr not in self.sysDict:
+                    continue
                 for obj in objs:
                     if obj in self.sysDict[ctrlAttr]['obj']:
                         # 找 index
                         index = self.sysDict[ctrlAttr]['obj'].index(obj)
                         # 刪除 grp
+                        grp = self.sysDict[ctrlAttr]['grp'][index]
                         try:
-                            cmds.ungroup(self.sysDict[ctrlAttr]['grp'][index])
-                        except:
-                            thDeleteDrivenKeyF([self.sysDict[ctrlAttr]['grp'][index]])
+                            cmds.ungroup(grp)
+                        except Exception:
+                            try:
+                                thDeleteDrivenKeyF([grp])
+                            except Exception:
+                                pass
                         # 移出列表
                         self.sysDict[ctrlAttr]['obj'].pop(index)
                         self.sysDict[ctrlAttr]['grp'].pop(index)
@@ -249,11 +307,13 @@ class ThDrivenKeySystem:
                     del (self.sysDict[ctrlAttr])
         else:
             for ctrlAttr in ctrlAttrs:
+                if ctrlAttr not in self.sysDict:
+                    continue
                 # 如果刪除 grp 沒報出錯誤
                 try:
                     cmds.ungroup(self.sysDict[ctrlAttr]['grp'])
                 # 否則刪除 driven key
-                except:
+                except Exception:
                     thDeleteDrivenKeyF(self.sysDict[ctrlAttr]['grp'])
                 # 刪除字典
                 del (self.sysDict[ctrlAttr])
@@ -262,14 +322,13 @@ class ThDrivenKeySystem:
             cmds.delete(self.sys)
         # 否則寫入資料
         else:
-            sysStr = str(self.sysDict)
-            cmds.setAttr(self.sys + '.notes', sysStr, type='string')
+            self.saveSysDataF(self.sysDict)
 
     def delNotKeyF(self):
         if not cmds.objExists(self.sys):
             return
         groupList = []
-        data = eval(cmds.getAttr(self.sys + '.notes'))
+        data = self.loadSysDataF()
         valueList = data.values()
         for objGrp in valueList:
             groupList.extend(objGrp['grp'])
@@ -296,6 +355,8 @@ class ThDrivenKeySystem:
                 # 獲取動畫曲線的輸出屬性（被驅動的屬性）
                 drivenAttrs = cmds.listConnections(
                     animCurve + '.output', source=False, destination=True, plugs=True) or []
+                if not drivenAttrs:
+                    continue
                 drivenAttrName = drivenAttrs[0].split('.')[-1]
                 # 獲取設置的值
                 keyTimes = cmds.keyframe(animCurve, query=True, floatChange=True) or []
@@ -313,16 +374,16 @@ class ThDrivenKeySystem:
 
     @staticmethod
     def getDrivenKeyDataF():
-        if not cmds.objExists(__class__.sys):
+        if not cmds.objExists(ThDrivenKeySystem.sys):
             return
         #
-        sysDict = eval(cmds.getAttr(__class__.sys + '.notes'))
+        sysDict = ThDrivenKeySystem.loadSysDataF()
         #
         data = {}
         for ctrlAttr, _data in sysDict.items():
             data1 = {}
-            for _obj, _grp in zip(_data['obj'], _data['grp']):
-                grpData = __class__.getDrivenKeyAttributesF(_grp)
+            for _obj, _grp in zip(_data.get('obj') or [], _data.get('grp') or []):
+                grpData = ThDrivenKeySystem.getDrivenKeyAttributesF(_grp)
                 data1[_obj] = grpData
             #
             data[ctrlAttr] = data1
@@ -353,8 +414,8 @@ class ThDrivenKeySystem:
             #
             try:
                 ctrlAttrValue = cmds.getAttr(ctrlAttr)
-            except:
-                print(f'unable set: {ctrlAttrValue}')
+            except Exception:
+                print(f'unable set: {ctrlAttr}')
                 continue
             #
             for obj, attrData in objData.items():
@@ -363,7 +424,7 @@ class ThDrivenKeySystem:
                     continue
                 #
                 for attr, valueData in attrData.items():
-                    cls = __class__(ctrlAttr=ctrlAttr, objects=[obj], attrList=[attr], isGrp=True, isPrefix=True)
+                    cls = ThDrivenKeySystem(ctrlAttr=ctrlAttr, objects=[obj], attrList=[attr], isGrp=True, isPrefix=True)
                     # 創建紀錄用 grp
                     cls._sysF()
                     # 創建 group
@@ -372,16 +433,22 @@ class ThDrivenKeySystem:
                     for time, value in valueData.items():
                         try:
                             cmds.setAttr(ctrlAttr, float(time))
-                        except:
+                        except Exception:
                             print(f'unable set: {ctrlAttr} = {time}')
                             continue
                         #
-                        grp = cls.sysDict[ctrlAttr]['grp'][cls.sysDict[ctrlAttr]['obj'].index(obj)]
-                        cmds.setAttr(grp + '.' + attr, value)
+                        grp = cls.getDrivenKeyGrpF(cls.sysDict, ctrlAttr, obj)
+                        if not grp:
+                            continue
+                        try:
+                            cmds.setAttr(grp + '.' + attr, value)
+                        except Exception:
+                            print(f'not found attr: {grp}.{attr}')
+                            continue
                         # 設置 key
                         cls._keyF()
             #
             try:
                 cmds.setAttr(ctrlAttr, ctrlAttrValue)
-            except:
+            except Exception:
                 pass

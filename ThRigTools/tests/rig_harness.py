@@ -531,6 +531,46 @@ def assertBlendShapeWeightsF(node, expected, delta=1e-6, message=''):
                                  .format(message, node, alias, got[alias], value))
 
 
+def drivenKeyCtrlF(name='test_ctrl', attr='test'):
+    """建立可 key 的自訂屬性 ctrl（locator），回傳 ctrl 短名。"""
+    ctrl = cmds.spaceLocator(name=name)[0]
+    cmds.addAttr(ctrl, ln=attr, at='double', k=True)
+    return ctrl
+
+
+def drivenKeySystemF(ctrlAttr, objects, attrList=('ty',), isGrp=True, isPrefix=True):
+    """建立 ThDrivenKeySystem 並執行 appF；回傳該實例。"""
+    import thRigToolsFiles.rig as rig
+    dks = rig.ThDrivenKeySystem(
+        ctrlAttr=ctrlAttr, objects=list(objects), attrList=list(attrList),
+        isGrp=isGrp, isPrefix=isPrefix)
+    dks.appF()
+    return dks
+
+
+def drivenKeyNotesF():
+    """回傳 drivenKeySystem_data.notes 原始字串；資料節點不存在時 None。"""
+    if not cmds.objExists('drivenKeySystem_data'):
+        return None
+    return cmds.getAttr('drivenKeySystem_data.notes')
+
+
+def drivenKeyCurveF(obj, attr='translateY'):
+    """回傳 obj.attr 的 driven key animCurve 節點；沒有時 None。"""
+    curves = cmds.listConnections(
+        '{}.{}'.format(obj, attr), type='animCurve', source=True, destination=False) or []
+    return curves[0] if curves else None
+
+
+def drivenKeyTimesValuesF(curve):
+    """回傳 animCurve 的 (key 時間 list, key 值 list)。
+
+    driven key 的「時間」其實是驅動屬性值，Maya 用 floatChange 查。
+    """
+    return (cmds.keyframe(curve, query=True, floatChange=True),
+            cmds.keyframe(curve, query=True, valueChange=True))
+
+
 @contextlib.contextmanager
 def undoChunkF():
     """把區塊內所有 cmds 操作收進同一個 undo chunk（等同 thDoUndoF）。"""

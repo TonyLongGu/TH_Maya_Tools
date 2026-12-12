@@ -809,7 +809,7 @@ class ThUiToolBoxDeleteDvKey(ThUiToolBox):
         if not cmds.objExists('drivenKeySystem_data'):
             return
         #
-        self.sysDict = ThGrpSaveData('drivenKeySystem_data').getF()
+        self.sysDict = ThDrivenKeySystem.loadSysDataF()
         #
         ctrlAttr = list(self.sysDict.keys())
         ctrlAttr.sort()

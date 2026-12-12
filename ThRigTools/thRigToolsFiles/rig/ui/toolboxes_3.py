@@ -2269,19 +2269,18 @@ class ThUiToolBoxDrivenKeySys(ThUiToolBox):
     def renameF(self):
         ctrlAttr = self.ctrlAttr.getDataF()
         newName = self.editRename.text()
-        data = eval(cmds.getAttr('drivenKeySystem_data.notes'))
+        data = ThDrivenKeySystem.loadSysDataF()
         name = ctrlAttr.split('.')
         #
         if cmds.objExists(name[0]):
             newName = cmds.rename(name[0], newName + '#')
         #
-        for key in data.keys():
+        for key in list(data.keys()):
             dataName = key.split('.')
             if dataName[0] == name[0]:
                 newKey = '{}.{}'.format(newName, dataName[1])
-                newDict = {newKey: data.pop(key)}
-                data.update(newDict)
-        cmds.setAttr('drivenKeySystem_data.notes', data, type='string')
+                data[newKey] = data.pop(key)
+        ThDrivenKeySystem.saveSysDataF(data)
         #
         self.ctrlAttr.setDataF('{}.{}'.format(newName, name[1]))
 
@@ -2293,25 +2292,23 @@ class ThUiToolBoxDrivenKeySys(ThUiToolBox):
     @thDoUndoF
     @thGetSysMessageF
     def selCtrlAllF(self):
-        data = eval(cmds.getAttr('drivenKeySystem_data.notes'))
+        data = ThDrivenKeySystem.loadSysDataF()
         ctrlAttr = self.ctrlAttr.getDataF()
         cmds.select(data[ctrlAttr]['obj'], r=True)
 
     @thDoUndoF
     @thGetSysMessageF
     def selGrpAllF(self):
-        data = eval(cmds.getAttr('drivenKeySystem_data.notes'))
+        data = ThDrivenKeySystem.loadSysDataF()
         ctrlAttr = self.ctrlAttr.getDataF()
         cmds.select(data[ctrlAttr]['grp'], r=True)
 
     def getCtrlGrpListF(self):
         """獲取 sys ctrl grp 列表"""
-        data = eval(cmds.getAttr('drivenKeySystem_data.notes'))
+        data = ThDrivenKeySystem.loadSysDataF()
         ctrlAttr = self.ctrlAttr.getDataF()
-        sysObjList = data[ctrlAttr]['obj']
-        sysGrpList = data[ctrlAttr]['grp']
         inpList = self.inpList.getDataF()
-        grpList = [sysGrpList[sysObjList.index(n)] for n in inpList]
+        grpList = [ThDrivenKeySystem.getDrivenKeyGrpF(data, ctrlAttr, n) for n in inpList]
         return [inpList, grpList]
 
     @thDoUndoF
@@ -2365,7 +2362,7 @@ class ThUiToolBoxDrivenKeySys(ThUiToolBox):
             ctrlAttr = self.ctrlAttr.getDataF()
             if not ctrlAttr:
                 return
-            data = eval(cmds.getAttr('drivenKeySystem_data.notes'))
+            data = ThDrivenKeySystem.loadSysDataF()
             # 導回列表
             if ctrlAttr in data:
                 self.inpList.setDataF(data[ctrlAttr]['obj'])
