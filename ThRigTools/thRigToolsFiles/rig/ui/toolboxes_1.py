@@ -891,17 +891,7 @@ class ThUiToolBoxSelectType(ThUiToolBox):
         self.topBotton.addDemoF('https://youtu.be/bg4VfXbZYtw')
         parent.addWidget(self)
         #
-        grpBox = ThUiFrameGrp()
-        self.layout.addWidget(grpBox)
-        #
-        layout1 = QtWidgets.QVBoxLayout()
-        layout1.setContentsMargins(
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize)
-        layout1.setSpacing(2 * ThUiConfig.pxSize)
-        grpBox.setLayout(layout1)
+        grpBox, layout1 = thUiSectionF(self.layout)
         #
         fIndex = -1
         layout2 = ThUiFormLayout()
@@ -928,13 +918,8 @@ class ThUiToolBoxSelectType(ThUiToolBox):
         self.customType = QtWidgets.QLineEdit()
         layout3.addWidget(self.customType, 55)
         #
-        button = ThUiAppPushButton('<')
-        button.clicked.connect(self.getObjTypeF)
-        layout3.addWidget(button, 20)
-        #
-        button = ThUiAppPushButton(ThLanguage.tr('重置'))
-        button.clicked.connect(self.reObjTypeF)
-        layout3.addWidget(button, 25)
+        thUiButtonF(layout3, '<', self.getObjTypeF, 20)
+        thUiButtonF(layout3, ThLanguage.tr('重置'), self.reObjTypeF, 25)
         #
         fIndex += 1
         self.typeLabel = QtWidgets.QLabel(ThLanguage.tr('選擇類別:'))
@@ -969,29 +954,16 @@ class ThUiToolBoxSelectType(ThUiToolBox):
         line = ThUiSeparationLine('H')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
-        button.clicked.connect(self.applyF)
-        layout1.addWidget(button)
+        thUiButtonF(layout1, ThLanguage.tr('執行'), self.applyF)
         # 附屬功能
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('{ 附屬功能 }'))
-        self.layout.addWidget(grpBox)
+        grpBox, layout1 = thUiSectionF(
+            self.layout, ThLanguage.tr('{ 附屬功能 }'), QtWidgets.QHBoxLayout)
         #
-        layout1 = QtWidgets.QHBoxLayout()
-        layout1.setContentsMargins(
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize)
-        layout1.setSpacing(2 * ThUiConfig.pxSize)
-        grpBox.setLayout(layout1)
+        thUiButtonF(layout1, ThLanguage.tr('向上選擇'),
+                    lambda: cmds.pickWalk(d='up'))
         #
-        button = ThUiAppPushButton(ThLanguage.tr('向上選擇'))
-        button.clicked.connect(lambda: cmds.pickWalk(d='up'))
-        layout1.addWidget(button)
-        #
-        button = ThUiAppPushButton(ThLanguage.tr('向下選擇'))
-        button.clicked.connect(lambda: cmds.pickWalk(d='down'))
-        layout1.addWidget(button)
+        thUiButtonF(layout1, ThLanguage.tr('向下選擇'),
+                    lambda: cmds.pickWalk(d='down'))
 
     @thDoUndoF
     @thGetSysMessageF
@@ -1717,17 +1689,8 @@ class ThUiToolBoxCopyWeight(ThUiToolBox):
         self.topBotton.addDemoF('https://youtu.be/6Z0SCRwL4BA')
         parent.addWidget(self)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('複製權重(方法一)'))
-        self.layout.addWidget(grpBox)
-        #
-        layout1 = QtWidgets.QVBoxLayout()
-        layout1.setContentsMargins(
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize)
-        layout1.setSpacing(2 * ThUiConfig.pxSize)
-        grpBox.setLayout(layout1)
+        grpBox, layout1 = thUiSectionF(
+            self.layout, ThLanguage.tr('複製權重(方法一)'))
         #
         label = ThUiLabelAnnotation(ThLanguage.tr('* 內建自動蒙皮'))
         self.topBotton.addHelpTextF(label)
@@ -1770,26 +1733,12 @@ class ThUiToolBoxCopyWeight(ThUiToolBox):
         self.setCwCopyModeF()
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.cwCopyMode)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
-        button.clicked.connect(self.copyWeight1F)
-        layout1.addWidget(button)
+        thUiButtonF(layout1, ThLanguage.tr('執行'), self.copyWeight1F)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('複製權重(方法二)'))
-        self.layout.addWidget(grpBox)
+        grpBox, layout1 = thUiSectionF(
+            self.layout, ThLanguage.tr('複製權重(方法二)'))
         #
-        layout1 = QtWidgets.QVBoxLayout()
-        layout1.setContentsMargins(
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize)
-        layout1.setSpacing(2 * ThUiConfig.pxSize)
-        grpBox.setLayout(layout1)
-        #
-        layout2 = QtWidgets.QHBoxLayout()
-        layout2.setContentsMargins(0, 0, 0, 0)
-        layout2.setSpacing(2 * ThUiConfig.pxSize)
-        layout1.addLayout(layout2)
+        layout2 = thUiRowF(layout1)
         #
         self.autoSkinCheckBox = QtWidgets.QCheckBox(ThLanguage.tr('自動蒙皮'))
         self.autoSkinCheckBox.setChecked(True)
@@ -1799,30 +1748,12 @@ class ThUiToolBoxCopyWeight(ThUiToolBox):
         self.copyWeightCheckBox.setChecked(True)
         layout2.addWidget(self.copyWeightCheckBox)
         #
-        layout2 = QtWidgets.QHBoxLayout()
-        layout2.setContentsMargins(0, 0, 0, 0)
-        layout2.setSpacing(2 * ThUiConfig.pxSize)
-        layout1.addLayout(layout2)
+        thUiButtonRowF(layout1, [
+            (ThLanguage.tr('執行\n(加選輸入)'), self.copyWeight2F),
+            (ThLanguage.tr('交互複製\n(加選輸入)'), self.copyWeight2_1F)])
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行\n(加選輸入)'))
-        button.clicked.connect(self.copyWeight2F)
-        layout2.addWidget(button)
-        #
-        button = ThUiAppPushButton(ThLanguage.tr('交互複製\n(加選輸入)'))
-        button.clicked.connect(self.copyWeight2_1F)
-        layout2.addWidget(button)
-        #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('複製權重(方法三)(!undo)'))
-        self.layout.addWidget(grpBox)
-        #
-        layout1 = QtWidgets.QVBoxLayout()
-        layout1.setContentsMargins(
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize)
-        layout1.setSpacing(2 * ThUiConfig.pxSize)
-        grpBox.setLayout(layout1)
+        grpBox, layout1 = thUiSectionF(
+            self.layout, ThLanguage.tr('複製權重(方法三)(!undo)'))
         #
         label = ThUiLabelAnnotation(
             ThLanguage.tr(
@@ -1830,9 +1761,7 @@ class ThUiToolBoxCopyWeight(ThUiToolBox):
         self.topBotton.addHelpTextF(label)
         layout1.addWidget(label)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行(加選輸入)'))
-        button.clicked.connect(self.copyWeight3F)
-        layout1.addWidget(button)
+        thUiButtonF(layout1, ThLanguage.tr('執行(加選輸入)'), self.copyWeight3F)
 
     def setCwCopyModeF(self):
         self.cwCopyModeList = [['closestJoint', 'closestJoint'], ['oneToOne', 'oneToOne'],
@@ -2319,17 +2248,7 @@ class ThUiToolBoxSmoothWeight(ThUiToolBox):
         self.topBotton.addDemoF('https://youtu.be/45fuC7OrgTo')
         parent.addWidget(self)
         #
-        grpBox = ThUiFrameGrp()
-        self.layout.addWidget(grpBox)
-        #
-        layout1 = QtWidgets.QVBoxLayout()
-        layout1.setContentsMargins(
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize)
-        layout1.setSpacing(2 * ThUiConfig.pxSize)
-        grpBox.setLayout(layout1)
+        grpBox, layout1 = thUiSectionF(self.layout)
         #
         fIndex = -1
         layout2 = ThUiFormLayout()
@@ -2364,9 +2283,7 @@ class ThUiToolBoxSmoothWeight(ThUiToolBox):
         self.smoothRang.setChecked(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.smoothRang)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('選擇物件執行'))
-        button.clicked.connect(self.smoothApplyF)
-        layout1.addWidget(button)
+        thUiButtonF(layout1, ThLanguage.tr('選擇物件執行'), self.smoothApplyF)
 
     @thDoUndoF
     @thGetSysMessageF
@@ -2384,17 +2301,7 @@ class ThUiToolBoxSoftToSkinWeight(ThUiToolBox):
         self.topBotton.addDemoF('https://youtu.be/cCS1Xmnq9NQ')
         parent.addWidget(self)
         #
-        grpBox = ThUiFrameGrp()
-        self.layout.addWidget(grpBox)
-        #
-        layout1 = QtWidgets.QVBoxLayout()
-        layout1.setContentsMargins(
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize)
-        layout1.setSpacing(2 * ThUiConfig.pxSize)
-        grpBox.setLayout(layout1)
+        grpBox, layout1 = thUiSectionF(self.layout)
         #
         fIndex = -1
         layout2 = ThUiFormLayout()
@@ -2426,9 +2333,7 @@ class ThUiToolBoxSoftToSkinWeight(ThUiToolBox):
         self.stkUseOm2.setChecked(True)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.stkUseOm2)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('選擇頂點執行'))
-        button.clicked.connect(self.softToSkinF)
-        layout1.addWidget(button)
+        thUiButtonF(layout1, ThLanguage.tr('選擇頂點執行'), self.softToSkinF)
 
     @thDoUndoF
     @thGetSysMessageF

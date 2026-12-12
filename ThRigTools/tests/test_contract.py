@@ -3,7 +3,7 @@
 
 鎖的三件事：
 1. mayapy + maya.standalone 之後能 import thRigToolsFiles.rig。
-2. 對外名稱數（396 非 dunder）與頂層符號數（355）固定。
+2. 對外名稱數（400 非 dunder）與頂層符號數（359）固定。
 3. 12 個常用公開函數的簽名逐字固定（含預設值）。
 
 拆 Class 段（階段 2）時這些數字不該變；變了就是這裡紅。
@@ -22,8 +22,8 @@ RIG_DIR = os.path.join(TH_TOOLS_DIR, 'thRigToolsFiles', 'rig')
 REPO_DIR = os.path.dirname(TH_TOOLS_DIR)
 NAV_DOC = os.path.join(REPO_DIR, 'docs', 'RIG_PY_NAVIGATION.md')
 
-EXPECTED_PUBLIC_NAMES = 396          # dir(rig) 非 dunder；Slice 15 新增 readNotesF／writeNotesF
-EXPECTED_TOP_LEVEL_SYMBOLS = 355     # 241 class + 114 頂層函數（Slice 15 新增 core_data 兩個函數）
+EXPECTED_PUBLIC_NAMES = 400          # dir(rig) 非 dunder；Slice 16 新增 4 個 ui builder
+EXPECTED_TOP_LEVEL_SYMBOLS = 359     # 241 class + 118 頂層函數（Slice 16 widgets 新增 4 個 builder）
 
 EXPECTED_SIGNATURES = {
     'thListToMelF': '(list_)',
@@ -83,7 +83,7 @@ class TestImportContract(unittest.TestCase):
         self.assertEqual(classes + funcs, EXPECTED_TOP_LEVEL_SYMBOLS,
                          'rig/ 頂層符號總數變了：%d class + %d func = %d，預期 %d'
                          % (classes, funcs, classes + funcs, EXPECTED_TOP_LEVEL_SYMBOLS))
-        self.assertEqual((classes, funcs), (241, 114),
+        self.assertEqual((classes, funcs), (241, 118),
                          'class／func 組成變了，逐檔：%s' % per_file)
 
     def test_navigation_doc_agrees(self):

@@ -494,6 +494,54 @@ class ThUiSeparationLine(QtWidgets.QFrame):
         self.setPalette(pal)
 
 
+# ————————————————————————————————————————————————————————————————————————————————
+# 面板版型 builder：只封裝 toolboxes 裡最固定的幾種形狀，不做額外抽象。
+
+def thUiSectionF(parent, title=None, layoutCls=QtWidgets.QVBoxLayout,
+                 spacing=2, margins=4):
+    """建立標題 group box（title=None 時用 ThUiFrameGrp）並掛進 parent。
+
+    內距與間距沿用面板既有數值（預設 4px／2px），回傳 (grpBox, layout)。
+    """
+    grpBox = ThUiFrameGrp() if title is None else QtWidgets.QGroupBox(title)
+    parent.addWidget(grpBox)
+    layout = layoutCls()
+    margin = margins * ThUiConfig.pxSize
+    layout.setContentsMargins(margin, margin, margin, margin)
+    layout.setSpacing(spacing * ThUiConfig.pxSize)
+    grpBox.setLayout(layout)
+    return grpBox, layout
+
+
+def thUiRowF(parent, spacing=2, margins=0):
+    """建立 QHBoxLayout（預設無內距）並掛進 parent；回傳 layout。"""
+    layout = QtWidgets.QHBoxLayout()
+    margin = margins * ThUiConfig.pxSize
+    layout.setContentsMargins(margin, margin, margin, margin)
+    layout.setSpacing(spacing * ThUiConfig.pxSize)
+    parent.addLayout(layout)
+    return layout
+
+
+def thUiButtonF(parent, text, slot=None, stretch=None):
+    """建立 ThUiAppPushButton、接 slot、掛進 parent；回傳按鈕本體。"""
+    button = ThUiAppPushButton(text)
+    if slot is not None:
+        button.clicked.connect(slot)
+    if stretch is None:
+        parent.addWidget(button)
+    else:
+        parent.addWidget(button, stretch)
+    return button
+
+
+def thUiButtonRowF(parent, specs):
+    """一行按鈕：specs 為 (text, slot[, stretch]) 序列；回傳 (layout, buttons)。"""
+    layout = thUiRowF(parent)
+    buttons = [thUiButtonF(layout, *spec) for spec in specs]
+    return layout, buttons
+
+
 class ThUiFontComboBox(QtWidgets.QFontComboBox):
     """字形選擇下拉式選單"""
 

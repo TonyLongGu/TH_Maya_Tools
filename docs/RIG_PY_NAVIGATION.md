@@ -38,13 +38,13 @@
 | `ui/__init__.py` | 52 | 0 | 0 | ui      子套件入口：依基底類別順序載入 widgets → toolboxes → main → progress |
 | `ui/main.py` | 865 | 11 | 0 | ui       ThUiMain 主視窗外殼（原「GUI (選擇性)」段開頭） |
 | `ui/progress.py` | 112 | 1 | 0 | ui       ThUiProgressBar（單獨成檔：方法內引用 ThUiMain） |
-| `ui/toolboxes_1.py` | 2442 | 9 | 0 | ui       工具箱分頁 1 |
+| `ui/toolboxes_1.py` | 2354 | 9 | 0 | ui       工具箱分頁 1 |
 | `ui/toolboxes_2.py` | 2306 | 11 | 0 | ui       工具箱分頁 2 |
 | `ui/toolboxes_3.py` | 2427 | 13 | 0 | ui       工具箱分頁 3 |
 | `ui/toolboxes_4.py` | 2554 | 15 | 0 | ui       工具箱分頁 4 |
 | `ui/toolboxes_5.py` | 2335 | 13 | 0 | ui       工具箱分頁 5 |
 | `ui/toolboxes_6.py` | 2502 | 16 | 0 | ui       工具箱分頁 6 |
-| `ui/widgets.py` | 1033 | 26 | 0 | ui       GUI 通用性元件（原「GUI (通用性)」段） |
+| `ui/widgets.py` | 1081 | 26 | 4 | ui       GUI 通用性元件（原「GUI (通用性)」段） |
 
 命名統計：頂層函數 **112** 個，其中嚴格符合 `th*F` 的 **103** 個（例外 9 個：`thSetRendAttr`、`copyCurveShapeF`、`thGetObjAnimRangeF__old`、6 個 `_thVlScale*` 私有函數）；類別 **241** 個（`ThUi*` 115、非 UI 126）。
 
@@ -415,7 +415,7 @@ ui       ThUiProgressBar（單獨成檔：方法內引用 ThUiMain）
 | `ThUiProgressBar` | 11 |
 
 
-### `ui/toolboxes_1.py`（2442 行）
+### `ui/toolboxes_1.py`（2354 行）
 
 ui       工具箱分頁 1
 
@@ -423,13 +423,13 @@ ui       工具箱分頁 1
 |---|---|
 | `ThUiToolBoxCommonBox` | 10 |
 | `ThUiToolBoxSelectSet` | 416 |
-| `ThUiToolBoxSelectType` | 879 |
-| `ThUiToolBoxCommonSkinTools` | 1063 |
-| `ThUiToolBoxSkinJoint` | 1405 |
-| `ThUiToolBoxCopyWeight` | 1705 |
-| `ThUiToolBoxSkinWeight` | 1898 |
-| `ThUiToolBoxSmoothWeight` | 2307 |
-| `ThUiToolBoxSoftToSkinWeight` | 2372 |
+| `ThUiToolBoxSelectType` | 886 |
+| `ThUiToolBoxCommonSkinTools` | 1042 |
+| `ThUiToolBoxSkinJoint` | 1384 |
+| `ThUiToolBoxCopyWeight` | 1684 |
+| `ThUiToolBoxSkinWeight` | 1834 |
+| `ThUiToolBoxSmoothWeight` | 2243 |
+| `ThUiToolBoxSoftToSkinWeight` | 2296 |
 
 
 ### `ui/toolboxes_2.py`（2306 行）
@@ -540,7 +540,7 @@ ui       工具箱分頁 6
 | `ThUiToolBoxVlSys` | 2424 |
 
 
-### `ui/widgets.py`（1033 行）
+### `ui/widgets.py`（1081 行）
 
 ui       GUI 通用性元件（原「GUI (通用性)」段）
 
@@ -560,18 +560,22 @@ ui       GUI 通用性元件（原「GUI (通用性)」段）
 | `ThUiAppPushButton` | 391 |
 | `ThUiFrameGrp` | 465 |
 | `ThUiSeparationLine` | 478 |
-| `ThUiFontComboBox` | 497 |
-| `ThUiListWidget` | 507 |
-| `ThUiDoubleSpinBox` | 535 |
-| `ThUiSpinBox` | 550 |
-| `ThUiComboBox` | 564 |
-| `ThUiSlider` | 601 |
-| `ThUiCheckBox` | 639 |
-| `ThUiRadioButtonBox` | 671 |
-| `ThUiToolBoxTopBtn` | 698 |
-| `ThUiToolBox` | 774 |
-| `ThUiModifyClassData` | 821 |
-| `ThUiOther` | 950 |
+| `thUiSectionF` | 500 |
+| `thUiRowF` | 516 |
+| `thUiButtonF` | 526 |
+| `thUiButtonRowF` | 538 |
+| `ThUiFontComboBox` | 545 |
+| `ThUiListWidget` | 555 |
+| `ThUiDoubleSpinBox` | 583 |
+| `ThUiSpinBox` | 598 |
+| `ThUiComboBox` | 612 |
+| `ThUiSlider` | 649 |
+| `ThUiCheckBox` | 687 |
+| `ThUiRadioButtonBox` | 719 |
+| `ThUiToolBoxTopBtn` | 746 |
+| `ThUiToolBox` | 822 |
+| `ThUiModifyClassData` | 869 |
+| `ThUiOther` | 998 |
 
 ## 產生器
 
