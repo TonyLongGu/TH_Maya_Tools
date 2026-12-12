@@ -571,6 +571,40 @@ def drivenKeyTimesValuesF(curve):
             cmds.keyframe(curve, query=True, valueChange=True))
 
 
+DYN_CTRL_FONT = 'Noto Sans TC'
+
+
+def dynCtrlF(type_, quantity=1, font=DYN_CTRL_FONT):
+    """建立 ThDynamicsCtrl（ctrlF＋childrenCtrlF）；回傳實例。"""
+    import thRigToolsFiles.rig as rig
+    ctrl = rig.ThDynamicsCtrl(type_, font).createF(quantity)
+    return ctrl
+
+
+def nClothF(name='clothMesh'):
+    """polyCube＋createNCloth；回傳 (mesh transform, nCloth shape)。"""
+    import maya.mel as mel
+    mesh = polyCubeF(name)
+    cmds.select(mesh)
+    mel.eval('createNCloth 0')
+    node = [n for n in cmds.listHistory(mesh) or [] if cmds.nodeType(n) == 'nCloth']
+    if not node:
+        raise RuntimeError('createNCloth 沒有建立 nCloth 節點：%s' % mesh)
+    return mesh, node[0]
+
+
+def nucleusF(name='nucleus'):
+    """空 transform＋nucleus shape；回傳 (transform, shape)。"""
+    transform = cmds.createNode('transform', name=name)
+    return transform, cmds.createNode('nucleus', name=name + 'Shape', parent=transform)
+
+
+def hairSystemF(name='hair'):
+    """空 transform＋hairSystem shape；回傳 (transform, shape)。"""
+    transform = cmds.createNode('transform', name=name)
+    return transform, cmds.createNode('hairSystem', name=name + 'Shape', parent=transform)
+
+
 @contextlib.contextmanager
 def undoChunkF():
     """把區塊內所有 cmds 操作收進同一個 undo chunk（等同 thDoUndoF）。"""

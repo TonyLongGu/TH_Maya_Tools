@@ -1352,6 +1352,21 @@ class ThDynamicsCtrl:
         # add
         self.mainCtrl = 'dyn_{}_main_ctrl'.format(self.type)
 
+    def createF(self, quantity):
+        """建立主 ctrl 與指定數量的子 ctrl；UI 只呼叫這一個入口。"""
+        self.ctrlF()
+        self.childrenCtrlF(quantity)
+        return self
+
+    @staticmethod
+    def selectTypeF(type):
+        """選取目前選擇層級下指定型別的所有節點，不改場景。"""
+        selectList = cmds.ls(sl=True)
+        if not selectList:
+            return
+        list_ = cmds.listRelatives(selectList, ad=True, typ=type, f=True)
+        cmds.select(list_, r=True)
+
     def ctrlF(self):
         if not cmds.objExists(self.mainCtrl):
             # 創建控制器
@@ -1397,7 +1412,12 @@ class ThDynamicsCtrl:
         cmds.select('dyn_{}_mainCtrl_grp'.format(self.type), r=True)
 
     def _addAttrF(self, obj):
-        if self.type == 'cloth':
+        self.addAttrF(obj, self.type)
+
+    @classmethod
+    def addAttrF(cls, obj, type):
+        """建立 ctrl 自訂屬性（名稱／型別／預設值／範圍不變）。"""
+        if type == 'cloth':
             cmds.addAttr(obj, k=True, ln='isDynamic', at='long', min=0, max=1, dv=0)
             cmds.setAttr(obj + '.isDynamic', e=True, channelBox=True)
             cmds.addAttr(obj, k=True, ln='collisions_', at='enum', en='------:------:')
@@ -1433,7 +1453,7 @@ class ThDynamicsCtrl:
             cmds.addAttr(obj, k=True, ln='damp', at='double', min=0, dv=0)
             cmds.addAttr(obj, k=True, ln='stretchDamp', at='double', min=0, dv=5)
             cmds.addAttr(obj, k=True, ln='scalingRelation', at='long', min=0, max=2, dv=1)
-        elif self.type == 'collider':
+        elif type == 'collider':
             cmds.addAttr(obj, k=True, ln='collisions_', at='enum', en='------:------:')
             cmds.setAttr(obj + '.collisions_', e=True, channelBox=True)
             cmds.addAttr(obj, k=True, ln='isDynamic', at='long', min=0, max=1, dv=0)
@@ -1442,7 +1462,7 @@ class ThDynamicsCtrl:
             cmds.addAttr(obj, k=True, ln='bounce', at='double', min=0, dv=0)
             cmds.addAttr(obj, k=True, ln='friction', at='double', min=0, dv=0.1)
             cmds.addAttr(obj, k=True, ln='stickiness', at='double', min=0, dv=0)
-        elif self.type == 'hair':
+        elif type == 'hair':
             cmds.addAttr(obj, k=True, ln='enable', at='long', min=0, max=1, dv=1)
             cmds.setAttr(obj + '.enable', e=True, channelBox=True)
             cmds.addAttr(obj, k=True, ln='collisions_', at='enum', en='------:------:')
@@ -1479,7 +1499,7 @@ class ThDynamicsCtrl:
             cmds.addAttr(obj, k=True, ln='turbulenceStrength', at='double', min=0, dv=0)
             cmds.addAttr(obj, k=True, ln='turbulenceFrequency', at='double', min=0, dv=0)
             cmds.addAttr(obj, k=True, ln='turbulenceSpeed', at='double', min=0, dv=0)
-        elif self.type == 'nucleus':
+        elif type == 'nucleus':
             cmds.addAttr(obj, k=True, ln='time_attributes', at='enum', en='------:------:')
             cmds.setAttr(obj + '.time_attributes', e=True, channelBox=True)
             cmds.addAttr(obj, k=True, ln='startFrame', at='double', dv=0)
@@ -1524,29 +1544,75 @@ class ThConnDynNode:
                 'maxCollisionIterations'], 23],
         'collider': [['isDynamic', 'collide', 'thickness', 'bounce', 'friction', 'stickiness']]}
 
+    @classmethod
+    def findDynNodeF(cls, obj):
+        """回傳 (動力學型別或 None, 實際要連接的 shape／節點)。
+
+        outliner 常選到 transform；這裡把它換成底下同型別的 shape，
+        避免把 ctrl 屬性接到 transform 而失敗。
+        """
+        type_ = thTypeF([obj])[0]
+        if type_ not in cls.attrList:
+            return None, obj
+        for shape in cmds.listRelatives(obj, s=True, f=True) or []:
+            if cmds.nodeType(shape) == type_:
+                return type_, shape
+        return type_, obj
+
+    @classmethod
+    def splitObjsF(cls, objs):
+        """把選擇分成 (型別, 動力學節點 list, 控制器)；順序不影響結果。"""
+        typeMap = {}
+        ctrl = None
+        for obj in objs or []:
+            if not isinstance(obj, str) or not cmds.objExists(obj):
+                raise ValueError('物件不存在：{!r}'.format(obj))
+            type_, node = cls.findDynNodeF(obj)
+            if type_ is None:
+                if ctrl is not None:
+                    raise ValueError(
+                        '一次只能指定一個控制器：{} / {}'.format(ctrl, obj))
+                ctrl = obj
+                continue
+            typeMap.setdefault(type_, []).append(node)
+        if not typeMap:
+            raise ValueError(
+                '沒有可連接的動力學節點（nCloth／hairSystem／nucleus／nRigid）')
+        if len(typeMap) > 1:
+            raise ValueError(
+                '一次只能連接一種動力學節點：{}'.format('、'.join(sorted(typeMap))))
+        if ctrl is None:
+            raise ValueError('缺少控制器；請把控制器一起選取')
+        type_ = list(typeMap)[0]
+        return type_, typeMap[type_], ctrl
+
     def __init__(self, objs):
         self.objs = objs
-        # app
-        ctrl = self.objs[-1]
-        objList = self.objs[:-1]
-        type = thTypeF([objList[0]])[0]
-        # connect
-        cmds.delete(objList, channels=True, hierarchy='none', controlPoints=0, shape=1)
-        for obj in objList:
-            for attr in self.attrList[type][0]:
-                cmds.connectAttr(ctrl + '.' + attr, obj + '.' + attr, f=True)
-            if type == 'hairSystem':
-                cmds.setAttr(ctrl + '.enable', 0)
-                cmds.setAttr(obj + '.simulationMethod', 0)
-                cmds.setDrivenKeyframe(
-                    obj + '.simulationMethod', cd=ctrl + '.enable', itt='linear', ott='linear')
-                cmds.setAttr(ctrl + '.enable', 1)
-                cmds.setAttr(obj + '.simulationMethod', 3)
-                cmds.setDrivenKeyframe(
-                    obj + '.simulationMethod', cd=ctrl + '.enable', itt='linear', ott='linear')
-        # color
-        thSetCtrlColorF([ctrl], self.attrList[type][1])
-        cmds.select(ctrl, r=True)
+        self.type, self.objList, self.ctrl = self.splitObjsF(objs)
+        self.connectF()
+
+    def connectF(self):
+        """先清掉目標節點原有 channels，再逐屬性接到 ctrl。"""
+        cmds.delete(self.objList, channels=True, hierarchy='none', controlPoints=0, shape=1)
+        for obj in self.objList:
+            for attr in self.attrList[self.type][0]:
+                cmds.connectAttr(
+                    self.ctrl + '.' + attr, obj + '.' + attr, f=True)
+            if self.type == 'hairSystem':
+                self._hairSwitchF(obj)
+        thSetCtrlColorF([self.ctrl], self.attrList[self.type][1])
+        cmds.select(self.ctrl, r=True)
+
+    def _hairSwitchF(self, obj):
+        """hairSystem 的 simulationMethod 由 ctrl.enable 驅動（0→0、1→3）。"""
+        cmds.setAttr(self.ctrl + '.enable', 0)
+        cmds.setAttr(obj + '.simulationMethod', 0)
+        cmds.setDrivenKeyframe(
+            obj + '.simulationMethod', cd=self.ctrl + '.enable', itt='linear', ott='linear')
+        cmds.setAttr(self.ctrl + '.enable', 1)
+        cmds.setAttr(obj + '.simulationMethod', 3)
+        cmds.setDrivenKeyframe(
+            obj + '.simulationMethod', cd=self.ctrl + '.enable', itt='linear', ott='linear')
 
 
 class ThExtrudeJoint:

@@ -1967,44 +1967,56 @@ def thDeleteDrivenKeyF(objs):
 
 def thDynOutlinerF(objs, main, rename=True):
     """歸納力學物件"""
-    if main:
-        # 獲取標籤名
-        label = main.replace('_dyn_grp', '')
-        # 獲取物件類別列表
-        objTypes = thTypeF(objs)
-        # 定義列表
-        types = [['hairSystem'], ['nCloth'], ['nucleus'], ['nRigid'], ['mesh'],
-            ['airField', 'dragField', 'gravityField', 'newtonField', 'radialField',
-                'turbulenceField', 'uniformField', 'vortexField']]
-        tx = ['hairSystem', 'nCloth', 'nucleus', 'nRigid', 'mesh', 'field']
-        # 創建基本 grp
-        if not cmds.objExists('dyn'):
-            cmds.group(em=True, n='dyn')
-        if not cmds.objExists(label + '_dyn_grp'):
-            cmds.group(em=True, n=label + '_dyn_grp')
-            cmds.parent(label + '_dyn_grp', 'dyn')
-        # 進入物件循環
-        for i, obj in enumerate(objs):
-            # 物件屬於 types 列表中的多少索引直
-            inbex = None
-            for ii, type0 in enumerate(types):
-                for type1 in type0:
-                    if objTypes[i] == type1:
-                        inbex = ii
-                        break
-            # 如果找不到索引值就定義為 'other' 類別
-            typ = 'other' if inbex is None else tx[inbex]
-            grp = '{}_dyn_{}_grp'.format(label, typ)
-            # 創建 grp
-            if not cmds.objExists(grp):
-                cmds.group(em=True, n=grp)
-                cmds.parent(grp, label + '_dyn_grp')
-            # rename and parent
-            nName = obj
-            if rename:
-                nName = cmds.rename(
-                    obj, '{}_dyn_{}#'.format(label, objTypes[i]))
-            cmds.parent(nName, grp)
+    if not objs or not main:
+        return
+    # 獲取標籤名
+    label = main.replace('_dyn_grp', '')
+    # 獲取物件類別列表
+    objTypes = thTypeF(objs)
+    # 定義列表
+    types = [['hairSystem'], ['nCloth'], ['nucleus'], ['nRigid'], ['mesh'],
+        ['airField', 'dragField', 'gravityField', 'newtonField', 'radialField',
+            'turbulenceField', 'uniformField', 'vortexField']]
+    tx = ['hairSystem', 'nCloth', 'nucleus', 'nRigid', 'mesh', 'field']
+
+    def _typeIndexF(objType):
+        """物件類別 → types 的索引；不認得就回 None（歸到 other）。"""
+        for i, typeList in enumerate(types):
+            if objType in typeList:
+                return i
+        return None
+
+    def _parentF(obj, grp):
+        """已在同一個 grp 下就跳過，重跑不會因 parent 到自己人而報錯。"""
+        parents = cmds.listRelatives(obj, parent=True, fullPath=True) or []
+        grpLong = cmds.ls(grp, long=True)
+        if parents and grpLong and parents[0] == grpLong[0]:
+            return
+        cmds.parent(obj, grp)
+
+    # 創建基本 grp
+    if not cmds.objExists('dyn'):
+        cmds.group(em=True, n='dyn')
+    if not cmds.objExists(label + '_dyn_grp'):
+        cmds.group(em=True, n=label + '_dyn_grp')
+        cmds.parent(label + '_dyn_grp', 'dyn')
+    # 進入物件循環
+    for i, obj in enumerate(objs):
+        # 物件屬於 types 列表中的多少索引直
+        inbex = _typeIndexF(objTypes[i])
+        # 如果找不到索引值就定義為 'other' 類別
+        typ = 'other' if inbex is None else tx[inbex]
+        grp = '{}_dyn_{}_grp'.format(label, typ)
+        # 創建 grp
+        if not cmds.objExists(grp):
+            cmds.group(em=True, n=grp)
+            cmds.parent(grp, label + '_dyn_grp')
+        # rename and parent
+        nName = obj
+        if rename:
+            nName = cmds.rename(
+                obj, '{}_dyn_{}#'.format(label, objTypes[i]))
+        _parentF(nName, grp)
 
 
 def thFieldTurbulenceF(meshList, ctrl, dynNode, name='object'):

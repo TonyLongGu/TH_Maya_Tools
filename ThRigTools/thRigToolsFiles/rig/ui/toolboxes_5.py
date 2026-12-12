@@ -111,11 +111,7 @@ class ThUiToolBoxDynCtrl(ThUiToolBox):
     @thDoUndoF
     @thGetSysMessageF
     def selTypApplyF(self, type):
-        selectList = cmds.ls(sl=True)
-        if not selectList:
-            return
-        list_ = cmds.listRelatives(selectList, ad=True, typ=type, f=True)
-        cmds.select(list_, r=True)
+        ThDynamicsCtrl.selectTypeF(type)
 
     @thDoUndoF
     @thGetSysMessageF
@@ -128,8 +124,7 @@ class ThUiToolBoxDynCtrl(ThUiToolBox):
         dynCtrl = ThDynamicsCtrl(
             self.objTypeList[self.objType.isCheckedIdF()][1],
             self.fontComboBox.currentFont().family())
-        dynCtrl.ctrlF()
-        dynCtrl.childrenCtrlF(self.quantity.value())
+        dynCtrl.createF(self.quantity.value())
 
 
 class ThUiToolBoxRand(ThUiToolBox):
