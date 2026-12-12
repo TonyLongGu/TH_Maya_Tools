@@ -8,7 +8,6 @@ undo 相關 helper 會在單一 undo chunk 內執行動作，等同 UI 的 thDoU
 """
 import contextlib
 import os
-import sys
 import tempfile
 
 import maya.cmds as cmds
@@ -322,26 +321,37 @@ def childNamesF(obj):
 
 
 @contextlib.contextmanager
-def captureMayaStderrF():
-    """擷取 Maya C++ 端寫到 stderr 的 warning（Python redirect 抓不到）。
+def captureMayaOutputF():
+    """擷取 Maya 命令／warning 的共用出口（mayapy 與 GUI 都是 cmdFileOutput）。
 
-    用法：with captureMayaStderrF() as cap: ...；離開區塊後讀 cap['text']。
+    GUI 的 C++ warning 不會進 Python 的 stdout/stderr 重導；cmdFileOutput 是
+    Maya 兩邊都支援的 Script Editor 輸出入出口，才不用在 GUI 下 skip。
+    用法：with captureMayaOutputF() as cap: ...；離開區塊後讀 cap['text']。
     """
     result = {}
-    tmp = tempfile.TemporaryFile(mode='w+b')
-    sys.stdout.flush()
-    sys.stderr.flush()
-    saved = os.dup(2)
-    os.dup2(tmp.fileno(), 2)
+    fd, path = tempfile.mkstemp(prefix='thrig_cmdout_', suffix='.txt')
+    os.close(fd)
+    wasOpen = cmds.cmdFileOutput(q=True, open=True)
+    opened = wasOpen == -1
+    if opened:
+        cmds.cmdFileOutput(open=path)
     try:
         yield result
     finally:
-        sys.stderr.flush()
-        os.dup2(saved, 2)
-        os.close(saved)
-        tmp.seek(0)
-        result['text'] = tmp.read().decode('utf-8', 'replace')
-        tmp.close()
+        if opened:
+            cmds.cmdFileOutput(close=True)
+        try:
+            if os.path.isfile(path):
+                with open(path, 'r', encoding='utf-8', errors='replace') as f:
+                    result['text'] = f.read()
+                os.remove(path)
+            else:
+                result['text'] = ''
+        except OSError:
+            result['text'] = ''
+    if not opened:
+        # 已經有別的輸出導向，不能搶；讓呼叫端明確知道沒有抓到。
+        result.setdefault('text', '')
 
 
 def blendShapeNodeF(mesh):

@@ -248,7 +248,7 @@ class TestResetBlendShape(unittest.TestCase):
         base, target, bs = self.sceneF()
         before = h.sceneSnapshotF()
         basePoints, targetPoints = h.meshPointsF(base), h.meshPointsF(target)
-        with h.captureMayaStderrF() as cap:
+        with h.captureMayaOutputF() as cap:
             with h.undoChunkF():
                 rig.ThResetBlendShape().resetF([base])
         self.assertIn('originalGeometry', cap['text'])
