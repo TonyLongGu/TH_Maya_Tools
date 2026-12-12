@@ -445,11 +445,33 @@ class ThPtInpObjChangeEx:
 
 class ThEditBlendShape:
     @staticmethod
+    def _weightAttrListF(node):
+        """回傳 blendShape 所有 target 的顯示名（w 的 alias 清單）。"""
+        return cmds.listAttr('{}.w'.format(node), m=True) or []
+
+    @staticmethod
+    def _findBlendShapeNodeF(mesh):
+        """找 mesh 歷史上的第一個 blendShape 節點；沒有時回傳 None。"""
+        nodeList = thFindBlendShapeNodeF([mesh])
+        return nodeList[0] if nodeList else None
+
+    @staticmethod
+    def _targetIndexF(node, attr):
+        """找 attr 對應的 target 索引（int）；找不到回傳 None。"""
+        id_ = __class__.findIdAttrF(node, attr)
+        return int(id_[7:-1]) if id_ else None
+
+    @staticmethod
+    def _duplicateMeshF(mesh):
+        """複製模型（全工具統一的 duplicate 參數）。"""
+        return cmds.duplicate(mesh, rr=True, rc=True)[0]
+
+    @staticmethod
     def delAttrF(node, attr):
         """刪除屬性"""
-        if cmds.attributeQuery(attr, node=node, exists=True):
-            id_ = __class__.findIdAttrF(node, attr)
-            mel.eval('blendShapeDeleteTargetGroup("{}", "{}")'.format(node, id_[7:-1]))
+        index = __class__._targetIndexF(node, attr)
+        if index is not None:
+            mel.eval('blendShapeDeleteTargetGroup("{}", "{}")'.format(node, index))
 
     @staticmethod
     def scaleWeightF(mesh, bsNode, scale, attrList):
@@ -466,16 +488,16 @@ class ThEditBlendShape:
             value = cmds.getAttr(nodeAttr)
             cmds.setAttr(nodeAttr, scale)
             # 複製模型
-            newMesh = cmds.duplicate(mesh, rr=True)[0]
+            newMesh = __class__._duplicateMeshF(mesh)
             # 設定值
             cmds.setAttr(nodeAttr, 1)
             # 開啟編輯
-            bsAttrId = __class__.findIdAttrF(bsNode, attr)
-            cmds.sculptTarget(bsNode, e=True, target=int(bsAttrId[7:-1]))
+            bsAttrId = __class__._targetIndexF(bsNode, attr)
+            cmds.sculptTarget(bsNode, e=True, target=bsAttrId)
             # 頂點數值傳遞
             ThSetMeshPoint().applyF(newMesh, mesh)
             # 關閉編輯
-            cmds.sculptTarget(bsNode, e=True, target=int(bsAttrId[7:-1]))
+            cmds.sculptTarget(bsNode, e=True, target=bsAttrId)
             # 回復原數據
             cmds.setAttr(nodeAttr, value)
             # 刪除複製模型
@@ -487,14 +509,14 @@ class ThEditBlendShape:
     @staticmethod
     def isSkinWeightCreateJointF(node, mesh):
         """依據 skin 權重設定 blend(創建 joint)"""
-        attrList = cmds.listAttr('{}.w'.format(node), m=True)
+        attrList = __class__._weightAttrListF(node)
         moveTy = 0
         jointList = []
         for attr in attrList:
             joint = thSelCreateJointF(mesh)
             sysName = 'SW_{}'.format(attr)
             if cmds.objExists(sysName):
-                cmds.select(joint, r=True)
+                cmds.delete(joint)  # 清掉剛建的 joint，不留殘骸
                 cmds.warning(
                     ThLanguage.tr(
                         '場景中有該規範名稱，請先進行清理後再次執行!'))
@@ -512,7 +534,7 @@ class ThEditBlendShape:
         cwa.getWeightDataF(mesh, True)
         for joint, weightList in cwa.dataDict.items():
             joint = joint.replace('SW_', '')
-            bsId = __class__.findIdAttrF(node, joint)[7:-1]
+            bsId = __class__._targetIndexF(node, joint)
             for vtx, weight in enumerate(weightList):
                 cmds.setAttr(
                     '{}.inputTarget[0].inputTargetGroup[{}].targetWeights[{}]'.format(
@@ -549,7 +571,7 @@ class ThEditBlendShape:
             defList = cmds.ls(his, type=typeList)
             for n in defList:
                 cmds.setAttr(n + '.envelope', 0)
-            newMesh = cmds.duplicate(mesh, rr=True, rc=True)[0]
+            newMesh = __class__._duplicateMeshF(mesh)
             newMeshList.append(newMesh)
             for n in defList:
                 cmds.setAttr(n + '.envelope', 1)
@@ -572,7 +594,7 @@ class ThEditBlendShape:
         # 數值傳遞
         ThSetMeshPoint().applyF(changeMesh, skinMesh)
         # 複製
-        newShape = cmds.duplicate(baseMesh, rr=True, rc=True)[0]
+        newShape = __class__._duplicateMeshF(baseMesh)
         # 刪除
         cmds.delete(shapeNode)
         return newShape
@@ -585,7 +607,7 @@ class ThEditBlendShape:
         cmds.setAttr(node + '.w[1]', -1)
         new = None
         if ifCopy:
-            new = cmds.duplicate(baseMesh, rr=True, rc=True)[0]
+            new = __class__._duplicateMeshF(baseMesh)
             cmds.delete(node)
         else:
             new = baseMesh
@@ -659,11 +681,16 @@ class ThEditBlendShape:
     @staticmethod
     def findSelectListIdF():
         sel = cmds.optionVar(q='blendShapeEditorTreeViewSelection')
+        # 沒開過 blendShape 編輯器時 optionVar 回 0，空選取回 ''
+        if not isinstance(sel, (list, tuple)) or not sel:
+            return []
         sel = list(set(sel))
         while '' in sel:
             sel.remove('')
         while '0' in sel:
             sel.remove('0')
+        if not sel:
+            return []
         sel = sel[0].split('/')
         while '' in sel:
             sel.remove('')
@@ -671,7 +698,10 @@ class ThEditBlendShape:
 
     @staticmethod
     def findSelectListIdAttrOneF():
-        sel = __class__.findSelectListIdF()[0]
+        selList = __class__.findSelectListIdF()
+        if not selList:
+            return
+        sel = selList[0]
         node, id_ = sel.split('.')
         attrID = 'weight[{}]'.format(id_)
         #
@@ -726,7 +756,9 @@ class ThEditBlendShape:
             doMesh = selects[1]
         else:
             doMesh = mesh
-        doBsNode = bsNode if bsNode else thFindBlendShapeNodeF([doMesh])[0]
+        doBsNode = bsNode if bsNode else __class__._findBlendShapeNodeF(doMesh)
+        if not doBsNode:
+            return
         doAttrs = attrs if attrs else thGetMainChannelBoxF()
         # 斷開屬性連接
         dc = ThDisconnectConnect('ThDisconnectConnectData_getSelectAttrF')
@@ -741,7 +773,7 @@ class ThEditBlendShape:
                 cmds.setAttr('{}.{}'.format(doBsNode, doAttrs[i - 1]), 0)
             cmds.setAttr('{}.{}'.format(doBsNode, attr), 1)
             # 複製模型
-            copyMesh = cmds.duplicate(doMesh, rr=True, rc=True)[0]
+            copyMesh = __class__._duplicateMeshF(doMesh)
             newBsMeshList.append(cmds.rename(copyMesh, attr))
         else:
             cmds.setAttr('{}.{}'.format(doBsNode, attr), 0)
@@ -755,12 +787,15 @@ class ThEditBlendShape:
         """替換造型"""
         if not cmds.attributeQuery(attr, node=node, exists=True):
             return
-        id_ = int(__class__.findIdAttrF(node, attr)[7:-1])
+        id_ = __class__._targetIndexF(node, attr)
+        if id_ is None:
+            return
         shape = cmds.listRelatives(target, f=True, s=True)[0]
         if mode == 'connect':
             cmds.connectAttr(
                 f'{shape}.worldMesh[0]',
-                f'{node}.inputTarget[0].inputTargetGroup[{id_}].inputTargetItem[6000].inputGeomTarget')
+                f'{node}.inputTarget[0].inputTargetGroup[{id_}].inputTargetItem[6000].inputGeomTarget',
+                force=True)
         else:
             cmds.blendShape(node, e=True, t=[mesh, id_, target, 1])  # 屬姓名會被改變，暫時不使用
 
@@ -768,21 +803,16 @@ class ThEditBlendShape:
     def resetBlendShapeF(mesh, bsNode=None, deleteNode=True, newObj=None, attrList=None):
         """重建 BS"""
         # 獲取模型 BS 節點
-        if bsNode:
-            doBsNode = bsNode
-        else:
-            doBsNodeList = thFindBlendShapeNodeF([mesh])
-            if doBsNodeList:
-                doBsNode = doBsNodeList[0]
-            else:
-                return
+        doBsNode = bsNode if bsNode else __class__._findBlendShapeNodeF(mesh)
+        if not doBsNode:
+            return
         # 斷開屬性連接
         dc = ThDisconnectConnect('ThDisconnectConnectData_resetBlendShapeF')
         dc.switchF([doBsNode])
         # 解開 lock
         alm = ThAttrLockManager([doBsNode])
         # 關閉所有 attr
-        doAttrList = attrList if attrList else cmds.listAttr(f'{doBsNode}.w', m=True)
+        doAttrList = attrList if attrList else __class__._weightAttrListF(doBsNode)
         # 如果要傳給新物件，跳過值不為 0 的 shapes(因應 wrap 工具)
         if newObj:
             doAttrList = [x for x in doAttrList if round(cmds.getAttr(f'{doBsNode}.{x}'), 3) == 0]
@@ -793,7 +823,7 @@ class ThEditBlendShape:
         newBsMeshList = []
         for i, attr in enumerate(doAttrList):
             cmds.setAttr(f'{doBsNode}.{attr}', 1)
-            newBsMeshList.append(cmds.duplicate(mesh, rr=True, rc=True)[0])  # 複製模型
+            newBsMeshList.append(__class__._duplicateMeshF(mesh))  # 複製模型
             cmds.setAttr(f'{doBsNode}.{attr}', 0)
         # 是否刪除 BS node
         doNewObj = newObj if newObj else mesh
@@ -802,12 +832,11 @@ class ThEditBlendShape:
             newBsNode = cmds.blendShape(doNewObj, automatic=True, n=doBsNode)[0]  # 創建 BS 節點
             isCreateBsNode = True
         else:
-            newBsNodeList = thFindBlendShapeNodeF(doNewObj)  # 找 BS 節點
-            if not newBsNodeList:
+            newBsNode = __class__._findBlendShapeNodeF(doNewObj)  # 找 BS 節點
+            if not newBsNode:
                 newBsNode = cmds.blendShape(doNewObj, automatic=True)[0]  # 創建 BS 節點
                 isCreateBsNode = True
             else:
-                newBsNode = newBsNodeList[0]
                 isCreateBsNode = False
         #
         if isCreateBsNode:  # 是否是新創建的 BS

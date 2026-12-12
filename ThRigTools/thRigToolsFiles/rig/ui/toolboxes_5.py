@@ -526,7 +526,7 @@ class ThUiToolBoxEditBlendShape(ThUiToolBox, ThUiBsFunc):
     @thGetSysMessageF
     def differenceApplyF(self):
         selectList = cmds.ls(sl=True)
-        if not selectList:
+        if len(selectList) < 3:
             return
         ThEditBlendShape.differenceF(
             selectList[0], selectList[1], selectList[2], self.difIfCopy.isChecked())
