@@ -6,7 +6,9 @@
   mayapy ThRigTools\\tests\\run_tests.py --evidence-dir .smoke-evidence\\c_tests_...
   mayapy ThRigTools\\tests\\run_tests.py --mutate behavior --stdout-file .smoke-evidence\\...\\mutation_stdout.txt
 
-預設：跑 tests 內所有 test_*.py，印出逐項結果，並在 --evidence-dir 寫 manifest.json。
+預設：自動發現並跑 tests 內所有 test_*.py，印出逐項結果，並在 --evidence-dir 寫 manifest.json。
+新測試檔只要命名為 test_*.py 就會被收集，不需要在 runner 登記；
+rig_harness.py 是 helper（不叫 test_*），不會被當成測試執行。
 --mutate behavior：把 thListToMelF 換成錯的實作（行為測試應轉紅）。
 --mutate contract：把 thAverageDataF 換成錯的簽名（契約測試應轉紅）。
 mutation 只在 process 記憶體裡 patch／刪除屬性，不動 repo 檔案。
