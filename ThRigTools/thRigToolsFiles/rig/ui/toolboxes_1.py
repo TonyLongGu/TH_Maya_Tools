@@ -622,30 +622,34 @@ class ThUiToolBoxSelectSet(ThUiToolBox):
         if not self.list_:
             return
         #
-        attrList = self.attrList.getDataF()
-        #
-        listAttrs = [cmds.listAttr(x, k=True) for x in self.list_]
-        for a in attrList:
-            for l in self.list_:
-                #
-                objAttr = f'{l}.{a}'
+        errorList = self.scaleObjsAttrsF(
+            self.list_, self.attrList.getDataF(), value)
+        if errorList:
+            cmds.warning('無法縮放下列屬性: {}'.format(errorList))
+
+    @staticmethod
+    def scaleObjsAttrsF(objs, attrList, value):
+        """縮放屬性值（scale 用 (原始值-1)*value+1，只縮一次）；回傳失敗清單。"""
+        errorList = []
+        scaleAttrs = ('sx', 'sy', 'sz')
+        for attr in attrList:
+            if attr in scaleAttrs:
+                continue
+            for obj in objs:
+                nodeAttr = '{}.{}'.format(obj, attr)
                 try:
-                    data = cmds.getAttr(objAttr)
-                    if a in ['sx', 'sy', 'sz']:
-                        cmds.setAttr(objAttr, ((data - 1) * value) + 1)
-                    else:
-                        cmds.setAttr(objAttr, data * value)
-                except:
-                    pass
-        #
-        attrList = ['sx', 'sy', 'sz']
-        for a in attrList:
-            for l in self.list_:
+                    cmds.setAttr(nodeAttr, cmds.getAttr(nodeAttr) * value)
+                except (RuntimeError, ValueError):
+                    errorList.append([obj, attr])
+        for attr in scaleAttrs:
+            for obj in objs:
+                nodeAttr = '{}.{}'.format(obj, attr)
                 try:
-                    objAttr = f'{l}.{a}'
-                    cmds.setAttr(objAttr, ((cmds.getAttr(objAttr) - 1) * value) + 1)
-                except:
-                    pass
+                    cmds.setAttr(
+                        nodeAttr, ((cmds.getAttr(nodeAttr) - 1) * value) + 1)
+                except (RuntimeError, ValueError):
+                    errorList.append([obj, attr])
+        return errorList
 
     def inpSysF(self):
         selectList = cmds.ls(sl=True)
@@ -654,36 +658,27 @@ class ThUiToolBoxSelectSet(ThUiToolBox):
     def clearSetsWidgeAllF(self):
         for ui in self.setWidgetList:
             ui.close()
-        del self.setsSystemData
-        del self.setWidgetList
         self.setsSystemData = {}
         self.setWidgetList = []
 
     def getSetsDataF(self):
         sys = self.system.text()
         self.clearSetsWidgeAllF()
-        if not cmds.objExists(sys):
-            return
-        #
-        self.setsSystemData = eval(cmds.getAttr('{}.notes'.format(sys)))
+        self.setsSystemData = ThSaveObjsAttrData.loadFromNodeF(sys)
         for id, uiData in self.setsSystemData.items():
             self.addItemWidgetF(id, uiData[0], uiData[1])
 
     @thDoUndoF
     @thGetSysMessageF
     def saveSetsDataF(self):
-        sys = self.system.text()
-        if not cmds.objExists(sys):
-            cmds.group(em=True, n=sys)
-            cmds.addAttr(sys, sn='nts', ln='notes', dt='string')
-        cmds.setAttr(sys + '.notes', self.setsSystemData, type='string')
+        ThSaveObjsAttrData.saveToNodeF(self.system.text(), self.setsSystemData)
 
     def _findSetIdF(self):
         key_ = list(self.setsSystemData.keys())
         len_ = len(key_)
         id_ = len_ + 1
         for i in range(1, len_ + 1):
-            if not i in key_:
+            if i not in key_:
                 id_ = i
                 break
         return id_
@@ -713,14 +708,22 @@ class ThUiToolBoxSelectSet(ThUiToolBox):
     def removeListF(self):
         """移出列表工具"""
         sel = cmds.ls(sl=True, fl=True)
-        list_ = list(set(self.list_) - set(sel))
-        self.addToListWidgetF(list_)
+        self.addToListWidgetF(self.removeObjsFromListF(self.list_, sel))
 
     def addListF(self):
         """添加列表工具"""
         sel = cmds.ls(sl=True, fl=True)
-        list_ = list(set(self.list_) | set(sel))
-        self.addToListWidgetF(list_)
+        self.addToListWidgetF(self.addObjsToListF(self.list_, sel))
+
+    @staticmethod
+    def addObjsToListF(list_, objs):
+        """列表工具加入物件；沿用 set 去重，不保證加入順序（現況）。"""
+        return list(set(list_) | set(objs))
+
+    @staticmethod
+    def removeObjsFromListF(list_, objs):
+        """列表工具移出物件；沿用 set 去重，不保證剩餘順序（現況）。"""
+        return list(set(list_) - set(objs))
 
     def resetListF(self):
         """更新列表工具"""
@@ -771,8 +774,10 @@ class ThUiToolBoxSelectSet(ThUiToolBox):
         self.setsSystemData[id_][1] = ui.text()
 
     def addItemWidgetF(self, id_, saveData, text):
+        # 正規化資料（新舊格式都轉成 list），UI 只處理 list
+        dataList = ThSaveObjsAttrData.toDataListF(saveData)
         # 獲取列表與值
-        key_ = list(saveData.keys()) if type(saveData) is dict else [n[0] for n in saveData]
+        key_ = [n[0] for n in dataList]
         #
         widget = QtWidgets.QWidget()
         self.setLayout.addWidget(widget)
@@ -834,7 +839,7 @@ class ThUiToolBoxSelectSet(ThUiToolBox):
         else:
             defaultButton.setEnabled(False)
         # 判斷數據有無
-        value_ = saveData.values() if type(saveData) is dict else [n[1] for n in saveData]
+        value_ = [n[1] for n in dataList]
         ifData = False
         for v in value_:
             if not v is None:
@@ -842,7 +847,7 @@ class ThUiToolBoxSelectSet(ThUiToolBox):
                 break
         if ifData:
             saveButton.clicked.connect(
-                thDoUndoF(thGetSysMessageF(lambda: ThSaveObjsAttrData(data=saveData).redoSaveF())))
+                thDoUndoF(thGetSysMessageF(lambda: ThSaveObjsAttrData(data=dataList).redoSaveF())))
         else:
             saveButton.setEnabled(False)
         #
@@ -856,18 +861,20 @@ class ThUiToolBoxSelectSet(ThUiToolBox):
     @thDoUndoF
     @thGetSysMessageF
     def selectF(self, list_, mode='r'):
-        errorList = []
-        newList = []
-        for n in list_:
-            if cmds.objExists(n):
-                newList.append(n)
-            else:
-                errorList.append(n)
-        appMode = {
-            'r': 'cmds.select(newList, r=True)', 'add': 'cmds.select(newList, add=True)'}
-        eval(appMode[mode])
-        if errorList:
-            cmds.warning('找不到下列物件: {}'.format(errorList))
+        self.selectObjsF(list_, mode)
+
+    @staticmethod
+    def selectObjsF(list_, mode='r'):
+        """選取清單中存在的物件，找不到的統一 warning；回傳找不到的清單。"""
+        found = [n for n in list_ if cmds.objExists(n)]
+        missing = [n for n in list_ if not cmds.objExists(n)]
+        if mode == 'add':
+            cmds.select(found, add=True)
+        else:
+            cmds.select(found, r=True)
+        if missing:
+            cmds.warning('找不到下列物件: {}'.format(missing))
+        return missing
 
     def deleteItemWidgetF(self, ui, id_):
         ui.close()

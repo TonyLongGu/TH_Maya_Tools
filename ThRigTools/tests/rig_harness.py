@@ -50,6 +50,29 @@ def namesF(objs):
     return out
 
 
+def assertAttrsF(objs, attrs, expected, delta=1e-6, message=''):
+    """斷言 obj.attr 的值等於 expected；數字用 delta，其餘用 ==。"""
+    pairs = [(o, a) for o in objs for a in attrs]
+    got = []
+    for obj, attr in pairs:
+        try:
+            got.append(cmds.getAttr('{}.{}'.format(obj, attr)))
+        except (RuntimeError, ValueError):
+            got.append(None)
+    if len(got) != len(expected):
+        raise AssertionError('{}筆數不符：got={} expected={}'
+                             .format(message, got, expected))
+    for (obj, attr), g, e in zip(pairs, got, expected):
+        if isinstance(g, (int, float)) and isinstance(e, (int, float)):
+            if abs(g - e) > delta:
+                raise AssertionError('{}{}.{} 值不符：got={} expected={}'
+                                     .format(message, obj, attr, g, e))
+        elif g != e:
+            raise AssertionError('{}{}.{} 值不符：got={!r} expected={!r}'
+                                 .format(message, obj, attr, g, e))
+    return got
+
+
 def snapshotNamesF(objs=None):
     """回傳排序後的 long name 清單；objs 為 None 時取全場景 transform。
 

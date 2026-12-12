@@ -4970,7 +4970,7 @@ class ThSaveObjsAttrData:
         self.objs = objs
         self.attrList = attrList if attrList else []
         self.data = data if data else []
-        # 如果輸入的 data 是 dict 就轉為 list
+        # 如果輸入的 data 是 dict 就轉為 list（舊版資料格式）
         if type(data) is dict:
             dataList = []
             for key, values in data.items():
@@ -4994,25 +4994,101 @@ class ThSaveObjsAttrData:
             # 循環屬性列表
             dataAttr = []
             for attr in doAttrList:
-                # 某些屬性無法 getAttr
+                # message 等沒有資料值的屬性（或物件已不存在）無法 getAttr，跳過
                 try:
                     value = cmds.getAttr('{}.{}'.format(obj, attr))
-                    dataAttr.append([attr, value])
-                except:
+                except (RuntimeError, ValueError):
                     continue
+                dataAttr.append([attr, value])
             dataAttr = dataAttr if dataAttr else None
             self.data.append([obj, dataAttr])
 
     def redoSaveF(self):
-        """回到保存數據"""
+        """回到保存數據；回傳無法還原的 [[obj, attr, 原因], ...]。"""
+        errorList = []
         for obj, attrValue in self.data:
             if attrValue is None:
                 continue
             for attr, value in attrValue:
                 try:
-                    cmds.setAttr('{}.{}'.format(obj, attr), value)
-                except RuntimeError:
-                    continue
+                    self._setAttrF(obj, attr, value)
+                except RuntimeError as err:
+                    errorList.append([obj, attr, str(err)])
+        if errorList:
+            cmds.warning('無法還原下列屬性: {}'.format(errorList))
+        return errorList
+
+    @staticmethod
+    def _setAttrF(obj, attr, value):
+        """str 用 type='string'；compound 攤平成多參數，其餘直接設定。"""
+        nodeAttr = '{}.{}'.format(obj, attr)
+        if isinstance(value, str):
+            cmds.setAttr(nodeAttr, value, type='string')
+        elif (isinstance(value, (list, tuple)) and value
+                and isinstance(value[0], (list, tuple))):
+            cmds.setAttr(nodeAttr, *value[0])
+        else:
+            cmds.setAttr(nodeAttr, value)
+
+    @staticmethod
+    def toNotesF(data):
+        """選擇集資料（dict）轉 notes 字串；與舊版 str(dict) 逐字相同。"""
+        return str(data)
+
+    @staticmethod
+    def toDataListF(saveData):
+        """單一選擇集存檔資料正規化為 list；支援舊版 dict 形狀。"""
+        if isinstance(saveData, dict):
+            return [[obj, [[attr, value] for attr, value in (values or {}).items()]]
+                    for obj, values in saveData.items()]
+        if not isinstance(saveData, (list, tuple)):
+            raise ValueError('選擇集資料格式錯誤（應為 list 或 dict）：{!r}'.format(saveData))
+        dataList = []
+        for item in saveData:
+            if not isinstance(item, (list, tuple)) or len(item) != 2:
+                raise ValueError('選擇集單筆資料格式錯誤（應為 [物件, 屬性]）：{!r}'.format(item))
+            dataList.append([item[0], item[1]])
+        return dataList
+
+    @staticmethod
+    def fromNotesF(notesText):
+        """notes 字串轉回選擇集 dict；只接受 Python literal，並相容舊格式。"""
+        import ast
+        if notesText is None or not str(notesText).strip():
+            return {}
+        try:
+            data = ast.literal_eval(notesText)
+        except (ValueError, SyntaxError) as err:
+            raise ValueError('選擇集資料無法解析（不是 Python literal）：{}'.format(err))
+        if not isinstance(data, dict):
+            raise ValueError('選擇集資料格式錯誤（應為 dict）：{!r}'.format(data))
+        setsData = {}
+        for key, value in data.items():
+            if isinstance(key, bool) or not isinstance(key, int):
+                raise ValueError('選擇集 ID 格式錯誤（應為 int）：{!r}'.format(key))
+            if not isinstance(value, (list, tuple)) or len(value) != 2:
+                raise ValueError('選擇集資料格式錯誤（應為 [資料, 標籤]）：{!r}'.format(value))
+            setsData[key] = [ThSaveObjsAttrData.toDataListF(value[0]), value[1]]
+        return setsData
+
+    @staticmethod
+    def saveToNodeF(sysName, data):
+        """把選擇集資料寫入 sysName.notes；節點或 notes 屬性不存在時建立。"""
+        if not cmds.objExists(sysName):
+            cmds.group(em=True, n=sysName)
+        if not cmds.attributeQuery('notes', node=sysName, exists=True):
+            cmds.addAttr(sysName, sn='nts', ln='notes', dt='string')
+        cmds.setAttr(
+            sysName + '.notes', ThSaveObjsAttrData.toNotesF(data), type='string')
+
+    @staticmethod
+    def loadFromNodeF(sysName):
+        """讀回 sysName.notes 的選擇集資料；節點或屬性不存在時回傳 {}。"""
+        if not sysName or not cmds.objExists(sysName):
+            return {}
+        if not cmds.attributeQuery('notes', node=sysName, exists=True):
+            return {}
+        return ThSaveObjsAttrData.fromNotesF(cmds.getAttr(sysName + '.notes'))
 
 
 class ThDistanceSoftLocator:
