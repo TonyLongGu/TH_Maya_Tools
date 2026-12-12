@@ -110,8 +110,7 @@ def _alignFieldLabelsF(self):
 
 * 清單（`ThUiListWidget`）的高度滑桿一律放在清單**下方**（2026-11-13 使用者定案，
   原本主工具在上、觸手波動在下，統一成下方）：`rig/ui/toolboxes_1.py` 的
-  「列表工具/ 選擇集」、`toolboxes_4.py` 的標籤列表、`dd/ui/tb_export.py`、
-  `thTentacleWaveUI` 的「鏈」、`removed_tool.py` 的動畫檔案列表都照這個排。
+  「列表工具/ 選擇集」、`toolboxes_4.py` 的標籤列表、`thTentacleWaveUI` 的「鏈」都照這個排。
 * 點清單的一節＝在場景選取那個節點（`cmds.select(node, r=True)`）；清單顯示短名，
   完整節點名存在 item 的 `UserRole`，選取要用完整名字。
 * **鏈的三顆按鈕也放在滑桿下方**（2026-11-14 使用者定案）：順序固定
@@ -247,8 +246,8 @@ combo.addItem(ThLanguage.tr(LAYER_COUNT_TEXT) % value, value)
   `QLabel#fieldLabel:disabled`（id 選擇器權重較高，沒補就還是奶油色）。
   `ThUiAppPushButton` 自己 `setStyleSheet`，另加 `DISABLED_QSS`。
 * 2026-11-13 版面統一：`thTentacleWaveUI` 的列表高度滑桿改到清單**下方**（同日
-  使用者定案：全專案統一下方，主工具「列表工具/ 選擇集」、標籤列表、DD 匯出面板、
-  `removed_tool` 一起改，測試在 `tests/test_ui_layout.py`）；「軸向」「軸模式」改成
+  使用者定案：全專案統一下方，主工具「列表工具/ 選擇集」、標籤列表一起改，
+  測試在 `tests/test_ui_layout.py`）；「軸向」「軸模式」改成
   整列停用，未掛載時標籤也變灰（QSS 早就有了，缺的是把標籤一起停用）；鏈清單點一下
   ＝在場景選取那一節；觸手波動的「主彎曲軸」移到「根控制器」正下方。
   翻譯：新增 3 條（897 條），`en.qm`／`zh_CN.qm` 用 lrelease 6.10.3 重出。

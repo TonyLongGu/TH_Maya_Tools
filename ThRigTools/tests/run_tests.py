@@ -9,8 +9,6 @@
 預設：跑 tests 內所有 test_*.py，印出逐項結果，並在 --evidence-dir 寫 manifest.json。
 --mutate behavior：把 thListToMelF 換成錯的實作（行為測試應轉紅）。
 --mutate contract：把 thAverageDataF 換成錯的簽名（契約測試應轉紅）。
---mutate dd_contract：刪掉 dd.ThExpoerFbx（dd 契約測試應轉紅）。
---mutate removed_tool_contract：刪掉 removed_tool.REMOVED_TOOLUiMain（removed_tool 契約測試應轉紅）。
 mutation 只在 process 記憶體裡 patch／刪除屬性，不動 repo 檔案。
 """
 import argparse
@@ -59,10 +57,6 @@ MUTATIONS = {
     'contract': {'module': 'rig', 'target': 'thAverageDataF',
                  'replacement': lambda dataList: dataList,
                  'desc': '簽名改成 (dataList)，缺 max_=1.0'},
-    'dd_contract': {'module': 'dd', 'target': 'ThExpoerFbx', 'delete': True,
-                    'desc': '刪掉 dd.ThExpoerFbx（模擬改名／星號匯出漏東西）'},
-    'removed_tool_contract': {'module': 'removed_tool', 'target': 'REMOVED_TOOLUiMain', 'delete': True,
-                     'desc': '刪掉 removed_tool.REMOVED_TOOLUiMain（install_REMOVED_TOOL.py 會取這個名字）'},
 }
 
 
@@ -175,31 +169,13 @@ def collect_files():
         p = os.path.join(TH_TOOLS_DIR, rel.replace('/', os.sep))
         if os.path.isfile(p):
             out[rel] = {'sha256': sha256(p), 'bytes': os.path.getsize(p)}
-    # dd／removed_tool：現在都是單檔；階段 B 之後 dd 會變套件，兩種都收
-    files_dir = os.path.join(TH_TOOLS_DIR, 'thRigToolsFiles')
-    for base in ('dd', 'removed_tool'):
-        single = os.path.join(files_dir, base + '.py')
-        if os.path.isfile(single):
-            out['thRigToolsFiles/%s.py' % base] = {'sha256': sha256(single),
-                                                   'bytes': os.path.getsize(single)}
-            continue
-        pkg = os.path.join(files_dir, base)
-        if os.path.isdir(pkg):
-            for root, dirs, names in os.walk(pkg):
-                dirs[:] = sorted(d for d in dirs if d != '__pycache__')
-                for n in sorted(names):
-                    if n.endswith('.py'):
-                        p = os.path.join(root, n)
-                        rel = os.path.relpath(p, TH_TOOLS_DIR).replace('\\', '/')
-                        out[rel] = {'sha256': sha256(p), 'bytes': os.path.getsize(p)}
     return out
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--evidence-dir', default=None)
-    ap.add_argument('--mutate', choices=['none', 'behavior', 'contract',
-                                        'dd_contract', 'removed_tool_contract'], default='none')
+    ap.add_argument('--mutate', choices=['none', 'behavior', 'contract'], default='none')
     ap.add_argument('--stdout-file', default=None, help='把 stdout 另存一份（預設依 --evidence-dir 決定）')
     ap.add_argument('--startup-seconds', type=float, default=None,
                     help='mayapy 啟動耗時（由外部 probe 量測後傳入）')

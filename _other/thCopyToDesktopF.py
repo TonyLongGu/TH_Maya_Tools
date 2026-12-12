@@ -112,22 +112,13 @@ if __name__ == "__main__":
     scriptDir = os.path.dirname(os.path.abspath(__file__))
     srcDir = os.path.normpath(os.path.join(scriptDir, "..", "ThRigTools")).replace('\\', '/')
     
-    # 定義排除資料夾清單
+    # 定義排除資料夾清單（_other 不隨工具複製）
     excludeFoldersList = [
         os.path.join(scriptDir),
-        # dd 已是套件（thRigToolsFiles/dd/）：付費工具，整個資料夾排除。
-        # 以前排的是 dd.py 單檔；變成資料夾後若只排檔案，免費版會夾帶部分付費碼。
-        os.path.join(srcDir, "thRigToolsFiles", "dd"),
-        # removed_tool 同樣已套件化（thRigToolsFiles/removed_tool/）：一樣整個資料夾排除，
-        # 只排 removed_tool.py 的話免費版會夾帶 namespace／bake／ui 等付費模組。
-        os.path.join(srcDir, "thRigToolsFiles", "removed_tool"),
     ]
-    
-    # 定義排除檔案清單
-    excludeFilesList = [
-        os.path.join(srcDir, "install_REMOVED_TOOL.py"),
-        os.path.join(srcDir, "install_DD.py"),
-    ]
+
+    # dd／removed_tool 等付費工具已從 repo 移除，不再需要額外排除
+    excludeFilesList = []
     
     # 執行複製功能並傳入排除名單
     thCopyToDesktopF(srcDir=srcDir, excludeFolders=excludeFoldersList, excludeFiles=excludeFilesList)

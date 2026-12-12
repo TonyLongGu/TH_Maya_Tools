@@ -1,5 +1,8 @@
 # TH_MAYA_TOOLS 後續優化計畫（ROADMAP）
 
+> 2026-12-12：dd／removed_tool／removed_tool 已從 repo 移除；以下相關段落保留為當時紀錄，
+> 需要舊版請 checkout tag `archive/pre-free-cleanup-20261212`。
+>
 > 建立 2026-11-09。**權威規則在頻道說明「Maya 工具開發」**，本檔只寫「接下來做什麼、怎麼算做完」。
 > 現況：2026-11-12 觸手波動 UI 已完成（commit `edeb4f7`），HEAD 以 `git log -1` 為準；階段 0（索引）、階段 1（GUI 拆檔）、階段 2（Class 段拆分）全部完成並 push；L3 自動驗證工具可用；可 import 工具：`fk_select`、`thTentacleWave`（另有 UI：`thTentacleWaveUI`）。
 

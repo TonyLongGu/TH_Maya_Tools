@@ -12,8 +12,6 @@ import unittest
 
 INSTALLERS = [
     "install(free).py",
-    "install_DD.py",
-    "install_REMOVED_TOOL.py",
     "install_tentacleWave.py",
     "install_tentacleSpring.py",
 ]
@@ -21,8 +19,6 @@ INSTALLERS = [
 #: 每支安裝檔「按鈕命令」要清掉的模組前綴（＝它會載入的程式）
 MODULE_PREFIXES = {
     "install(free).py": "thRigToolsFiles.rig",
-    "install_DD.py": "thRigToolsFiles.dd",
-    "install_REMOVED_TOOL.py": "thRigToolsFiles.removed_tool",
     "install_tentacleWave.py": "thRigToolsFiles.thTentacleWave",
     "install_tentacleSpring.py": "thRigToolsFiles.thTentacleSpring",
 }
@@ -54,7 +50,7 @@ class TestInstallers(unittest.TestCase):
             self.assertLess(deleteIndex, shelfIndex, name)
 
     def test_installer_dedupe_key_is_its_own_tool(self):
-        """去重要用「自己的模組名」當鍵，不能誤刪別支工具（三支主工具共用 annotation）。"""
+        """去重要用「自己的模組名」當鍵，不能誤刪別支工具（主工具與觸手共用 annotation）。"""
         for name, prefix in MODULE_PREFIXES.items():
             source = _readF(name)
             if name.startswith("install_tentacle"):
@@ -69,13 +65,8 @@ class TestInstallers(unittest.TestCase):
             self.assertIn("sys.modules.pop", source, name)
             self.assertIn(prefix, source, name)
 
-    def test_main_installers_reload_shared_rig(self):
-        """DD／REMOVED_TOOL 會用到共用 rig；主工具沒開時要把 rig 一起重載，否則共用 UI 仍是舊版。"""
-        for name in ("install_DD.py", "install_REMOVED_TOOL.py"):
-            source = _readF(name)
-            self.assertIn("_main_open", source, name)
-            self.assertIn("thRigToolsFiles.rig", source, name)
-            self.assertIn("已載入", source, name)
+    def test_main_installer_reloads_shared_rig(self):
+        """免費主工具按鈕要清掉 rig 模組快取，按一下才會載到最新程式。"""
         free = _readF("install(free).py")
         self.assertIn("startswith('thRigToolsFiles.rig')", free)
         self.assertIn("已載入", free)

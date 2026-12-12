@@ -1,5 +1,5 @@
 # -*- coding:utf-8 -*-
-"""免費版打包檢查：實際跑一次 _other/thCopyToDesktopF.py，確認付費工具沒被夾帶。
+"""免費版打包檢查：實際跑一次 _other/thCopyToDesktopF.py，確認已移除的付費工具不會被帶回。
 
 用法（mayapy 或任何 Python 3 皆可，不需要 Maya 環境）：
     mayapy docs\\tools\\free_pack_check.py                 # 打包到 %TEMP%\\opencode\\freepack_check_<時間>
@@ -8,6 +8,8 @@
 做法：把 thCopyToDesktopF.py 當 __main__ 執行（用它自己的排除清單，不是另抄一份），
 只把 USERPROFILE 指到指定目錄，所以打包結果落在 <root>\\Desktop\\ThRigTools_v21-26_<日期>，
 不會動到使用者真正的桌面。
+
+dd／removed_tool 已從 repo 移除；這個檢查留下來當保險，避免日後又把它們放回去。
 
 檢查項：
   1. thRigToolsFiles/dd/          不存在（付費工具 dd 整個資料夾）
