@@ -26,6 +26,29 @@ def polyCubeF(name='pCube', **kwargs):
     return cmds.polyCube(name=name, **kwargs)[0]
 
 
+def mirrorPairF(name='ctrl', translate=(0.0, 0.0, 0.0), rotate=(0.0, 0.0, 0.0),
+                scale=(1.0, 1.0, 1.0), axial='x'):
+    """建立互為軸向鏡像的一對 locator（鏡像工具的初始 pose fixture）。
+
+    right 位置只取負軸向、旋轉取負另外兩軸、scale 同 left；公式寫在這裡不呼叫 rig。
+    """
+    index = 'xyz'.index(axial)
+    left = cmds.spaceLocator(name=name + '_L')[0]
+    right = cmds.spaceLocator(name=name + '_R')[0]
+    rightT = list(translate)
+    rightT[index] = -rightT[index]
+    rightR = list(rotate)
+    for i in range(3):
+        if i != index:
+            rightR[i] = -rightR[i]
+    for obj, (t, r, s) in ((left, (translate, rotate, scale)),
+                           (right, (rightT, rightR, scale))):
+        cmds.setAttr(obj + '.t', *t)
+        cmds.setAttr(obj + '.r', *r)
+        cmds.setAttr(obj + '.s', *s)
+    return left, right
+
+
 def jointChainF(count=3, spacing=1.0, prefix='j'):
     """建立沿 +X 等距的 joint 鏈，回傳 [joint1, joint2, ...]。"""
     if count < 1:

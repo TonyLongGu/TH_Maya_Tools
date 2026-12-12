@@ -1,5 +1,7 @@
 # -*- coding:utf-8 -*-
 """rig naming：ThUVComparer／ThObjectSorter／ThSelectCustomizeObj／ThSetToMaterial／ThOffsetConnect／ThConversionMatrix／ThMoveSkinWeightToNewJoint／ThMirrorScaleData／ThRenameExchange／ThRenameClearLen／ThCopyWeightApi／ThCtrlMirrorData／ThTwoListTools／ThTwoObjWeightBlend／ThMoveSkinWeightOm2／ThMoveSkinWeight／ThSelectPointIndex／ThRemoveDuplicateNames（階段 2 批次搬移，原文逐位元搬入）。"""
+import ast as _ast
+
 from .core import *  # noqa: F401,F403
 
 
@@ -346,6 +348,7 @@ class ThMoveSkinWeightToNewJoint:
 
 class ThMirrorScaleData:
     _allAttrList = ["tx", "ty", "tz", "rx", "ry", "rz", "sx", "sy", "sz"]
+    _axes = ("x", "y", "z")
 
     def __init__(
         self,
@@ -370,27 +373,85 @@ class ThMirrorScaleData:
         self.commonList = []
         #
         if cmds.objExists(self.systemName):
-            self.data = ThGrpSaveData(self.systemName).getF()
-            self._syncFromDataF()
+            self.data = self.loadNotesF(self.systemName)
+            if self.data:
+                self._syncFromDataF()
         else:
-            if self.list1 and self.list2:
+            if self.list1 or self.list2:
+                self._checkListF()
                 self.commonList = list(set(self.list2) & set(self.list1))  # 篩選相同物件
-                sd = ThGrpSaveData(self.systemName)  # 創建群組
+                ThGrpSaveData(self.systemName)  # 創建群組
                 self._syncToDataF()
                 self._createLocF(False)  # 創建定位器
                 self._createLocF(True)  # 創建定位器
-                sd.setF(self.data)  # 存檔
+                self.saveNotesF(self.systemName, self.data)  # 存檔
+
+    def _checkListF(self):
+        """建立前檢查數量／物件／軸向；不合格丟 ValueError。"""
+        if not self.list1 or not self.list2 or len(self.list1) != len(self.list2):
+            raise ValueError('列表一與列表二要有相同數量的物件：{} vs {}'
+                             .format(len(self.list1), len(self.list2)))
+        missing = [n for n in self.list1 + self.list2 if not cmds.objExists(n)]
+        if missing:
+            raise ValueError('找不到物件：{}'.format(missing))
+        self.axisIndexF(self.axial)
+
+    @classmethod
+    def axisIndexF(cls, axial):
+        """'x'／'y'／'z' → 0／1／2；其他值丟 ValueError（純函式）。"""
+        if axial not in cls._axes:
+            raise ValueError('軸向只能是 x／y／z，收到 {!r}'.format(axial))
+        return cls._axes.index(axial)
+
+    @staticmethod
+    def mirrorTransformF(translate, rotate, scale, axial="x"):
+        """純函式：回傳軸向鏡像後的 (translate, rotate, scale)。
+
+        位置只把軸向分量取負、旋轉把另外兩個分量取負、scale 不變；這是 locator
+        系統在「初始 pose 左右對稱」時算出的值（實測三種軸向皆同）。
+        """
+        index = ThMirrorScaleData.axisIndexF(axial)
+        outT = list(translate)
+        outT[index] = -outT[index]
+        outR = list(rotate)
+        for i in range(len(outR)):
+            if i != index:
+                outR[i] = -outR[i]
+        return outT, outR, list(scale)
+
+    @staticmethod
+    def parseNotesF(notes):
+        """把 .notes 字串解析成 dict；只接受純 literal，空或壞掉回 {}。"""
+        if not notes:
+            return {}
+        try:
+            data = _ast.literal_eval(notes.strip())
+        except (ValueError, SyntaxError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    @classmethod
+    def loadNotesF(cls, system):
+        """讀取 system.notes → dict；節點不存在／格式壞掉都回 {}。"""
+        if not cmds.objExists(system):
+            return {}
+        return cls.parseNotesF(cmds.getAttr('{}.notes'.format(system)))
+
+    @classmethod
+    def saveNotesF(cls, system, data):
+        """寫回 system.notes；字串格式與舊版一致（str(dict)）。"""
+        cmds.setAttr('{}.notes'.format(system), str(data), type='string')
 
     def _syncFromDataF(self):
         """將 self.data 的內容同步回 instance 屬性"""
-        self.list1 = self.data["list1"]
-        self.list2 = self.data["list2"]
-        self.axial = self.data["axial"]
-        self.setAttrList = self.data["setAttrList"]
-        self.transferData = self.data["transferData"]
-        self.getLocList = self.data["getLocList"]
-        self.setLocList = self.data["setLocList"]
-        self.commonList = self.data["commonList"]
+        self.list1 = self.data.get("list1", [])
+        self.list2 = self.data.get("list2", [])
+        self.axial = self.data.get("axial", "x")
+        self.setAttrList = self.data.get("setAttrList", ())
+        self.transferData = self.data.get("transferData", True)
+        self.getLocList = self.data.get("getLocList") or {False: [], True: []}
+        self.setLocList = self.data.get("setLocList") or {False: [], True: []}
+        self.commonList = self.data.get("commonList", [])
 
     def _syncToDataF(self):
         """將 instance 屬性同步回 self.data"""
@@ -412,9 +473,9 @@ class ThMirrorScaleData:
         if isSwitch:
             data.update(self._getDataF(True))
         # 設置屬性值
-        for k, v in data.items():
+        for key, value in data.items():
             try:
-                cmds.setAttr(k, v)
+                cmds.setAttr(key, value)
             except:
                 pass
         # 是否傳遞自訂屬性數據
@@ -422,25 +483,31 @@ class ThMirrorScaleData:
             self._transferF()
 
     def _getDataF(self, isSwitch):
+        """回傳 {物件.屬性: 值}；有 locator 時以 locator（Maya 約束算出的值）為準。"""
         data = {}
-        doList = self.list1 if isSwitch else self.list2
-        for obj, loc in zip(doList, self.setLocList[isSwitch]):
+        targets = self.list1 if isSwitch else self.list2
+        sources = self.list2 if isSwitch else self.list1
+        locList = self.setLocList.get(isSwitch) or []
+        for index, obj in enumerate(targets):
             if isSwitch and obj in self.commonList:
                 continue
-            #
-            for attr in self.setAttrList:
-                data[f"{obj}.{attr}"] = cmds.getAttr(f"{loc}.{attr}")
+            loc = locList[index] if index < len(locList) else None
+            if loc and cmds.objExists(loc):
+                for attr in self.setAttrList:
+                    data[f"{obj}.{attr}"] = cmds.getAttr(f"{loc}.{attr}")
+                continue
+            source = sources[index] if index < len(sources) else None
+            if not source or not cmds.objExists(source):
+                continue
+            values = self.mirrorTransformF(
+                cmds.getAttr(f"{source}.t")[0],
+                cmds.getAttr(f"{source}.r")[0],
+                cmds.getAttr(f"{source}.s")[0], self.axial)
+            for attr, value in zip(self._allAttrList,
+                                   values[0] + values[1] + values[2]):
+                if attr in self.setAttrList:
+                    data[f"{obj}.{attr}"] = value
         return data
-
-    def _setAttrF(self):
-        """設置屬性"""
-        for obj, loc in zip(self.list2, self.setLocList):
-            for attr in self.setAttrList:
-                data = cmds.getAttr(f"{loc}.{attr}")
-                try:
-                    cmds.setAttr(f"{obj}.{attr}", data)
-                except:
-                    pass
 
     def _createLocF(self, isSwitch=False):
         """創建左右定位器並建立鏡像連結"""
@@ -969,6 +1036,16 @@ class ThCopyWeightApi:
 class ThCtrlMirrorData:
     system = 'customCtrlMirror_data'
 
+    @classmethod
+    def loadDataF(cls):
+        """讀取 .notes → {label: {'L': [...], 'R': [...]}}；空或壞掉回 {}。"""
+        return ThMirrorScaleData.loadNotesF(cls.system)
+
+    @classmethod
+    def saveDataF(cls, data):
+        """寫回 .notes（格式與舊版相同）。"""
+        ThMirrorScaleData.saveNotesF(cls.system, data)
+
     def __init__(self, label):
         self.label = label
         # 創建數據保存
@@ -977,29 +1054,34 @@ class ThCtrlMirrorData:
             cmds.addAttr(self.system, sn='nts', ln='notes', dt='string')
             cmds.setAttr(self.system + '.notes', '{}', type='string')
         # 添加名稱
-        dataDict = eval(cmds.getAttr(self.system + '.notes'))
-        if not self.label in dataDict:
+        dataDict = self.loadDataF()
+        if self.label not in dataDict:
             dataDict[self.label] = {'L': [], 'R': []}
-            cmds.setAttr(self.system + '.notes', dataDict, type='string')
+            self.saveDataF(dataDict)
 
     def addListF(self, sel, direction='L'):
-        dataDict = eval(cmds.getAttr(self.system + '.notes'))
+        dataDict = self.loadDataF()
+        if self.label not in dataDict:
+            dataDict[self.label] = {'L': [], 'R': []}
+        bucket = dataDict[self.label].setdefault(direction, [])
         for n in sel:
-            if not n in dataDict[self.label][direction]:
-                dataDict[self.label][direction].append(n)
-        cmds.setAttr(self.system + '.notes', dataDict, type='string')
-        return len(dataDict[self.label][direction])
+            if n not in bucket:
+                bucket.append(n)
+        self.saveDataF(dataDict)
+        return len(bucket)
 
     def clearListF(self):
-        dataDict = eval(cmds.getAttr(self.system + '.notes'))
+        dataDict = self.loadDataF()
         dataDict[self.label] = {'L': [], 'R': []}
-        cmds.setAttr(self.system + '.notes', dataDict, type='string')
+        self.saveDataF(dataDict)
 
     def clearLabelF(self):
-        dataDict = eval(cmds.getAttr(self.system + '.notes'))
+        dataDict = self.loadDataF()
+        if self.label not in dataDict:
+            return
         del (dataDict[self.label])
         if dataDict:
-            cmds.setAttr(self.system + '.notes', dataDict, type='string')
+            self.saveDataF(dataDict)
         else:
             cmds.delete(self.system)
 

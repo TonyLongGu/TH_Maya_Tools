@@ -1001,13 +1001,13 @@ class ThUiToolBoxMirrorTransform(ThUiToolBox):
             return
         # 找對象的 text
         selectItemTextList = [item.text() for item in selectItemList]
-        data = eval(cmds.getAttr('customCtrlMirror_data.notes'))
+        data = ThCtrlMirrorData.loadDataF()
         for selectItemText in selectItemTextList:
-            del (data[selectItemText])
+            data.pop(selectItemText, None)
         if data:
-            cmds.setAttr('customCtrlMirror_data.notes', data, type='string')
+            ThCtrlMirrorData.saveDataF(data)
         else:
-            cmds.delete('customCtrlMirror_data')
+            cmds.delete(ThCtrlMirrorData.system)
         self.getSystemF()
 
     def inputSystemLabelF(self):
@@ -1020,9 +1020,12 @@ class ThUiToolBoxMirrorTransform(ThUiToolBox):
         selectItemList = self.saveList.selectedItems()
         if not selectItemList:
             return
-        data = eval(cmds.getAttr('customCtrlMirror_data.notes'))
-        self.scList1.setDataF(data[selectItemList[0].text()]['L'])
-        self.scList2.setDataF(data[selectItemList[0].text()]['R'])
+        label = selectItemList[0].text()
+        data = ThCtrlMirrorData.loadDataF()
+        if label not in data:
+            return
+        self.scList1.setDataF(data[label]['L'])
+        self.scList2.setDataF(data[label]['R'])
 
     def saveSystrmF(self):
         label = self.saveLabel.text()
@@ -1039,8 +1042,8 @@ class ThUiToolBoxMirrorTransform(ThUiToolBox):
 
     def getSystemF(self):
         self.saveList.clear()
-        if cmds.objExists('customCtrlMirror_data'):
-            data = eval(cmds.getAttr('customCtrlMirror_data.notes'))
+        if cmds.objExists(ThCtrlMirrorData.system):
+            data = ThCtrlMirrorData.loadDataF()
             for label in data:
                 self.saveList.addItem(label)
     
