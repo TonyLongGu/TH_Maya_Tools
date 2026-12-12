@@ -141,7 +141,8 @@ if __name__ == "__main__":
     # 整個資料夾清除（recursive=True 可掃子資料夾）
     # cleanFolder(r"C:/your/scenes_folder", recursive=True)
 
-    # 範例測試
-    target = r"D:\example_project\REMOVED_TOOL\removed_tool_tool_test\Anim/__EP04_SH174_Ani_v02.ma"
-    result = removeScriptNodeF(target)
-    print(f"時間軸資訊: {result['time']}")
+    # 範例：換成自己的場景路徑後取消註解
+    # target = r"<你的場景資料夾>\example_ani_v01.ma"
+    # result = removeScriptNodeF(target)
+    # print(f"時間軸資訊: {result['time']}")
+    pass

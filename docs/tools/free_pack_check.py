@@ -9,13 +9,13 @@
 只把 USERPROFILE 指到指定目錄，所以打包結果落在 <root>\\Desktop\\ThRigTools_v21-26_<日期>，
 不會動到使用者真正的桌面。
 
-dd／removed_tool 已從 repo 移除；這個檢查留下來當保險，避免日後又把它們放回去。
+dd／m7s 已從 repo 移除；這個檢查留下來當保險，避免日後又把它們放回去。
 
 檢查項：
   1. thRigToolsFiles/dd/          不存在（付費工具 dd 整個資料夾）
-  2. thRigToolsFiles/removed_tool/         不存在（付費工具 removed_tool 整個資料夾）
-  3. thRigToolsFiles/removed_tool.py       不存在（舊單檔也不能殘留）
-  4. install_DD.py / install_REMOVED_TOOL.py 不存在
+  2. thRigToolsFiles/m7s/         不存在（付費工具 m7s 整個資料夾）
+  3. thRigToolsFiles/m7s.py       不存在（舊單檔也不能殘留）
+  4. install_DD.py / install_M7S.py 不存在
   5. thRigToolsFiles/rig/core.py  存在（證明複製真的有跑，不是空包）
 
 離開碼：0 = 全部通過；1 = 有檢查不過或打包失敗。
@@ -57,11 +57,11 @@ def main(argv):
 
     checks = [
         ('thRigToolsFiles/dd 不存在（付費工具）', not os.path.exists(os.path.join(files_dir, 'dd'))),
-        ('thRigToolsFiles/removed_tool 不存在（付費工具）', not os.path.exists(os.path.join(files_dir, 'removed_tool'))),
-        ('thRigToolsFiles/removed_tool.py 不存在（舊單檔）',
-         not os.path.exists(os.path.join(files_dir, 'removed_tool.py'))),
+        ('thRigToolsFiles/m7s 不存在（付費工具）', not os.path.exists(os.path.join(files_dir, 'm7s'))),
+        ('thRigToolsFiles/m7s.py 不存在（舊單檔）',
+         not os.path.exists(os.path.join(files_dir, 'm7s.py'))),
         ('install_DD.py 不存在', not os.path.isfile(os.path.join(dest, 'install_DD.py'))),
-        ('install_REMOVED_TOOL.py 不存在', not os.path.isfile(os.path.join(dest, 'install_REMOVED_TOOL.py'))),
+        ('install_M7S.py 不存在', not os.path.isfile(os.path.join(dest, 'install_M7S.py'))),
         ('rig/core.py 存在（複製有跑）', os.path.isfile(os.path.join(files_dir, 'rig', 'core.py'))),
     ]
     total = 0

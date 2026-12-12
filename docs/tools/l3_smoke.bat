@@ -5,10 +5,10 @@ rem  produce GUI evidence (PNG + manifest)
 rem
 rem  Usage:
 rem      l3_smoke.bat                      - output repo\.smoke-evidence\TIMESTAMP\
-rem      l3_smoke.bat D:\some\dir          - custom output directory
+rem      l3_smoke.bat %TEMP%\l3-out       - custom output directory
 rem      l3_smoke.bat --force-fail         - TEST HOOK: force status=FAIL
 rem                                          (only to verify the exit code path)
-rem      l3_smoke.bat D:\some\dir --force-fail
+rem      l3_smoke.bat %TEMP%\l3-out --force-fail
 rem
 rem  Exit code: 0 = manifest summary.status PASS, 1 = FAIL or manifest missing.
 rem  (Maya's own process exit code is unreliable, so this script reads the

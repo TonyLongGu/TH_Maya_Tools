@@ -101,7 +101,7 @@ $env:MAYA_SKIP_USERSETUP_PY="1"
 
 ## 為什麼放在這裡
 
-- **程式**：`thRigToolsFiles\` 是既有的單檔模組層（`dd.py`、`removed_tool.py` 同層），
+- **程式**：`thRigToolsFiles\` 是既有的單檔模組層（`fk_select.py` 與其他模組同層），
   Maya 的 `sys.path` 已含 `ThRigTools`，不必改三支安裝腳本、不必動 `ThUiMain`。
 - **案例產生器拆到 `fk_select_cases.py`**：14 組測試場景是驗證資產，不是功能，
   留在公開模組裡會讓工具多扛 700 行與 `json`／`os` 依賴。公開模組維持 328 行。

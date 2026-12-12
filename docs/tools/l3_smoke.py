@@ -3,7 +3,7 @@
 
 用法（兩種都支援）：
     docs\\tools\\l3_smoke.bat                  # 雙擊或命令列，預設輸出到 repo\\.smoke-evidence\\<時間>
-    docs\\tools\\l3_smoke.bat D:\\some\\dir     # 指定輸出目錄
+    docs\\tools\\l3_smoke.bat %TEMP%\\l3-out  # 指定輸出目錄
     docs\\tools\\l3_smoke.bat --force-fail     # 【測試鉤子】強制產出 status=FAIL 的 manifest
                                               #   只用來驗 bat 的失敗退出碼，不是正式用法
 

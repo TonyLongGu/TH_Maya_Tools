@@ -109,8 +109,8 @@ from .ui import *             # noqa: F401,F403  GUI
 # `from .core import *` 不會帶出底線開頭的名字，但原 rig.py 這 6 個
 # `_thVlScale*` 是模組層可直接存取的屬性（`thRigToolsFiles.rig._thVlScaleXxx`），
 # 拆檔後若不放回套件層就是行為差異。這裡明確逐一綁回；
-# **不列入 __all__**，所以 `from thRigToolsFiles.rig import *`（dd.py／removed_tool.py）
-# 拿到的名字與拆檔前完全相同。
+# **不列入 __all__**，所以 `from thRigToolsFiles.rig import *` 拿到的名字與拆檔前
+# 完全相同。
 # ---------------------------------------------------------------------------
 from .core import (_thVlScalePointInTriF, _thVlScaleLiveShapeF,  # noqa: F401
                    _thVlScaleVtxSetsF, _thVlScaleFaceDataF,
@@ -192,8 +192,8 @@ del _mod_name
 # UI 專用零件不進包裝層的公開名單
 #
 # ThUiFieldLabel 是屬性列標籤，只有 rig/ui 內部（與 thTentacleWaveUI）會用；
-# 放進 rig 的星號匯出會讓 dd／removed_tool 的公開名單各多一個名字（那兩邊的契約測試
-# 把名單鎖死）。要用的話直接 `from thRigToolsFiles.rig.ui.widgets import
+# 放進 rig 的星號匯出會讓對外公開名單多一個名字（公開名單已被測試鎖死）。
+# 要用的話直接 `from thRigToolsFiles.rig.ui.widgets import
 # ThUiFieldLabel`，跟 thTentacleWaveUI.py 一樣。
 # ---------------------------------------------------------------------------
 globals().pop('ThUiFieldLabel', None)

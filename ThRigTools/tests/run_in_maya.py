@@ -147,7 +147,7 @@ def purgeModulesF():
             continue
         if name == 'tests' or name.startswith('tests.'):
             # GUI 可能先載入了別份安裝的 tests 套件；留著會讓 discover 從錯的
-            # 目錄匯入 test 模組（實測 2027 GUI：D:\PJ\... 的 tests 卡住本 repo）。
+            # 目錄匯入 test 模組（實測 2027 GUI：其他路徑的 tests 會卡住本 repo）。
             path = getattr(module, '__file__', None)
             if not path or not _isUnderF(path, TESTS_DIR):
                 del sys.modules[name]

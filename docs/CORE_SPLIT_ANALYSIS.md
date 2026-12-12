@@ -1,7 +1,6 @@
 # core.py 分群量測（任務 A）
 
-> 2026-12-12：dd／removed_tool 已從 repo 移除；本文提到它們的呼叫端保留為當時量測紀錄，
-> 需要舊版請 checkout tag `archive/pre-free-cleanup-20261212`。
+> 2026-12-12：內部付費工具已從 repo 移除；本文提到它們的呼叫端保留為當時量測紀錄。
 >
 > 由 `docs/tools/core_split_analysis.py` 產生；唯讀，未改任何 `.py`。
 > 重跑：`python docs/tools/core_split_analysis.py --out docs/CORE_SPLIT_ANALYSIS.md`（mayapy 或任何 Python 3 皆可，只用標準庫）
@@ -560,7 +559,7 @@ Class 段歸屬清單（`core_orphan` 者留在 core 不動）：
 > **2026-11-09 更正（祕書實測）**：本節的「孤兒」只代表**沒有任何 toolbox 元件直接引用**（模組層 `Name`／`Attribute` 引用為 0），**不代表死碼**。
 > 這 24 類（含 `ThEditNormals`、`ThFreeParent`、`ThGetObjLayoutVis`、`ThDefToBlendShape` 這 4 個在 `core.py` 內仍有 1–4 次模組層引用者）是透過 **UI 選單的指令字串**呼叫的：`rig/ui/toolboxes_1.py:206-211` 逐一為 `funcList` 的項目建立按鈕，點擊時 `eval(button[1])`，指令字串就寫著 `ThBatchReference()`、`ThSwitchSkinAll("envelope")`、`ThMatrixSetPose.setF()` 等。
 > 逐類對應（檔案:行）：`ThMatrixSetPose` toolboxes_1:1363/1366、`ThDeformEdit` toolboxes_3:266/268、`ThAttrTypeConverter` toolboxes_3:262/264、`ThVlSysSkinDrivenConstraint` toolboxes_6:2478–2490、`ThSetDeltaMushWeight` toolboxes_1:1369/1372、`ThSnapVerticesToNearest` toolboxes_1:356、`ThCopyPointNormal` toolboxes_1:359、`ThSetTestPoseAnim` toolboxes_1:1360、`ThCreateInBetweenAttr` toolboxes_3:253/255、`ThJointLayoutGrp` toolboxes_1:1358、`ThSplitAttrData` toolboxes_3:249/251、`ThDelNoneConGrp` toolboxes_3:216、`ThSelectIsTypeCtrl` toolboxes_1:283、`ThDuplicateObjConGrpWeight` toolboxes_3:247、`ThSwitchSkinAll` toolboxes_1:1329/1331、`ThSetListAttrDataToSelect` toolboxes_3:208、`ThSetHIKAttr` toolboxes_5:1142、`ThBatchReference` toolboxes_1:327、`ThPrintSetMatrixData` toolboxes_1:301、`ThPrintSetAttrData` toolboxes_1:303–307。
-> 另外 4 個（`ThEditNormals`、`ThFreeParent`、`ThGetObjLayoutVis`、`ThDefToBlendShape`）由 `removed_tool.py`／`dd.py`／`core.py` 的模組層程式碼直接呼叫（19＋53＋128＋297＝497 行）。合計 842＋497＝**1,339 行**，與本節數字一致。
+> 另外 4 個（`ThEditNormals`、`ThFreeParent`、`ThGetObjLayoutVis`、`ThDefToBlendShape`）由內部工具與 `core.py` 的模組層程式碼直接呼叫（19＋53＋128＋297＝497 行）。合計 842＋497＝**1,339 行**，與本節數字一致。
 > **結論：不得以「孤兒」為由批次刪除；刪任何一類都會移除對應的 UI 按鈕或匯出功能。**
 
 函數層的代價（誠實揭露）：有 **9 個頂層函數**引用 Class 段的類別，共 10 次；這些函數留在 `core_base`，會形成 base→feature 的單向邊，需要在函式內 import 或把少數函數跟著類別搬。

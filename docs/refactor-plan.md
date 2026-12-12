@@ -5,11 +5,11 @@
 > 本次沒有修改任何程式碼；唯一寫入的檔案是本報告 `docs/refactor-plan.md`。
 > 本次沒有開 Maya GUI。基線測試是用 `mayapy` 跑既有 `ThRigTools/tests/run_tests.py`，結果見 §6。
 > 行號以目前 repo 的檔案內容為準。任務說明提到 `core.py` 4,880 行，本次 AST 實測是 **5,319 行**（應是版本差異）；本報告一律以實測值為準。
-> **2026-12-12 Slice 0 更新**：已合併 main `8fd4dd0`（移除 DD／REMOVED_TOOL／removed_tool），並重算基線。以下凡提到 dd／removed_tool 星號依賴、2021–2026 相容、322 項基線的段落均已改寫或標註。
+> **2026-12-12 Slice 0 更新**：已合併 main `8fd4dd0`（移除內部付費工具），並重算基線。以下凡提到內部工具星號依賴、2021–2026 相容、322 項基線的段落均已改寫或標註。
 
 ## 0. 先看這 9 件事
 
-1. **這包不是「20 個獨立模組」，而是一個大型 facade。** `rig/__init__.py` 對外提供 394 個非 dunder 名稱、`__all__` 388 個。DD／REMOVED_TOOL／removed_tool 已在 `8fd4dd0` 移除，現在只剩 rig 自己的 UI、安裝檔與測試依賴這些名字；約束降為「單一工具內自我一致即可」，但 `test_contract.py` 的符號數仍要重算（本次重算 394／388／353 未變）。
+1. **這包不是「20 個獨立模組」，而是一個大型 facade。** `rig/__init__.py` 對外提供 394 個非 dunder 名稱、`__all__` 388 個。內部付費工具已在 `8fd4dd0` 移除，現在只剩 rig 自己的 UI、安裝檔與測試依賴這些名字；約束降為「單一工具內自我一致即可」，但 `test_contract.py` 的符號數仍要重算（本次重算 394／388／353 未變）。
 2. **真正的耦合點是 `_boot.py` 的兩個裝飾器。** `thGetSysMessageF`（`_boot.py:79`）吃掉所有例外，只把 traceback 丟到 UI log；`thDoUndoF`（`_boot.py:132`）開 undo chunk 後沒有 `try/finally`。UI 約有 **219–221 個方法用 undo、226 個方法用 message**；core 幾乎不靠它們。
 3. **UI 的 6 個 toolbox 是複製貼上的面板骨架。** 77 個面板類別、約 463 個按鈕事件、112 個 `funcList` 指令；大量 `__init__` 是 100–350 行的線性 UI 建構。這是最值得抽共用層的地方，但必須先有回歸測試。
 4. **場景資料用 `eval()` 讀回。** `.notes` 屬性存 Python repr，再由 `eval(cmds.getAttr(...))` 還原；rig 內至少 40 處。這是安全、版本相容與錯誤處理的共同風險，不建議第一個切片就動。
@@ -36,10 +36,10 @@ rig/__init__.py ── star re-export ──► _boot.py
         │                              ui/*
         │
         └── tests/*.py            import thRigToolsFiles.rig as rig
-                                  （dd／removed_tool／removed_tool 已於 8fd4dd0 移除）
+                                  （內部付費工具已於 8fd4dd0 移除）
 ```
 
-- 原本的 dd／removed_tool 星號消費者已不存在；外部只剩安裝檔、rig 自身 UI 與測試。
+- 原本依賴內部工具的星號消費者已不存在；外部只剩安裝檔、rig 自身 UI 與測試。
 - `core_*.py` 全部 `from .core import *`；`core.py` `from ._boot import *`。
 - `ui/*.py` 全部 `from ..core import *` 與 `from .widgets import *`；彼此靠 `ui/__init__.py` 的 `setdefault` 注入補名字。
 - `rig/__init__.py` 再做三階段注入：feature→core、feature↔feature、ui→core/feature；順序不能換（註解在 `rig/__init__.py:59-72`）。
@@ -57,7 +57,7 @@ rig/__init__.py ── star re-export ──► _boot.py
 | `core_deform.py` | 2,064 | blendShape、變形器、動力學控制器、extrude joint、affect system、隨機選取 | `ThAttrLockManager`、`ThBlendShapeCleaner`、`ThReSkinAndBs`、`ThSmoothAnimCv`、`ThBackMocapRotate`、`ThPtInpObjChangeEx`、`ThEditBlendShape`、`ThEditBlendShapeWrap`、`ThSplitMeshPlane`、`ThShootAttrAnim`、`ThSetMeshPoint`、`ThSkinSplitBlendShape`、`ThDynamicsCtrl`、`ThConnDynNode`、`ThExtrudeJoint`、`ThAffectSystemList`、`ThAffectSystem`、`ThRandSelect` | `.core *` | `rig/__init__`、UI 透過注入 | `ThEditBlendShape` 408 行、21 個 static method（God class）；`ThAffectSystem` 320 行；17 個 `eval`；`ThShootAttrAnim` 背景執行緒直接呼叫 `cmds`；`extrude_data`／`affectSystem_data` 硬編碼 singleton |
 | `core_anim.py` | 2,146 | 動畫／ARKit／LiveLink、texture path、物件平均、平滑 IK、資料保存、時間換算 | `ThTexturePathSwitcher`、`ThObjAverager`、`ThLiveLinkFaceData`、`ThLiveLinkFace`、`ThEditArkit`、`ThEditArkitAnimation`、`ThArkitCustomFace`、`ThSmoothIkAnim`、`ThModifyPivotBoundingBox`、`ThResetBlendShape`、`ThGrpSaveData`、`ThEditSelectJointSkinWeight`、`ThLoopValueRangeLimit`、`ThDefToSkin`、`ThClearChShapeNode`、`ThFrameToTime`、`ThDisconnectConnect`、`ThRigCreateCtrl` | `.core *` | `rig/__init__`、UI 透過注入 | `ThLiveLinkFace` 405 行＋class 可變狀態＋socket/thread；11 個裸 `except`／8 個 pass；`ThGrpSaveData.getF` 用 `eval`；`ThEditArkit` 是空的命名空間基底類，實際邏輯在子類 |
 | `core_rig.py` | 2,370 | 骨架／控制器建立、臉部控制器、IK elasticity、頭髮、捲軸、輪子、頂點 locator | `ThCreateFaceCtrlData`、`ThCreateFaceCtrl`、`ThImportFaceUiCtrl`、`ThFaceRigEyeildFollow`、`ThDuplicateWithoutChildrenCon`、`ThVertexFollicle`、`ThIKElasticity`、`ThReelRig`、`ThTwoListSequential`、`ThDefSoftCtrl`、`ThAdsorptionObj`、`ThRigMouth`、`ThHair`、`ThObjOffsetObjs`、`ThCreateFollowObjsJoint`、`ThWheelRig`、`ThFindVtxMaxDis`、`ThEditCvShape`、`ThTwoObjCtrl`、`ThVtxLocator` | `.core *` | `rig/__init__`、UI 透過注入 | `ThIKElasticity` 393 行、`ThVtxLocator` 297 行；`ThCreateFaceCtrl.__init__` 137 行；`vl_grp` 等硬編碼名字；2 個 `global`、4 個 `eval`；`ThVtxLocator` 直接假設 `vl_grp` 存在 |
-| `rig/__init__.py` | 199 | 套件 facade：星號 re-export、三階段 globals 注入、公開名單固定 | 394 個非 dunder 名稱、`__all__` 388、`ThUiMain`／`ThInitUi` 等 | 全部 rig 子模組 | 安裝檔／tests | 執行期改別人的 namespace；順序敏感；迴圈依賴靠手動固定點；改名可能讓 UI 在「按下按鈕」時才 `NameError`（DD／REMOVED_TOOL 已移除，不再有外部星號消費者） |
+| `rig/__init__.py` | 199 | 套件 facade：星號 re-export、三階段 globals 注入、公開名單固定 | 394 個非 dunder 名稱、`__all__` 388、`ThUiMain`／`ThInitUi` 等 | 全部 rig 子模組 | 安裝檔／tests | 執行期改別人的 namespace；順序敏感；迴圈依賴靠手動固定點；改名可能讓 UI 在「按下按鈕」時才 `NameError`（內部工具已移除，不再有外部星號消費者） |
 | `rig/__main__.py` | 20 | `python -m thRigToolsFiles.rig` 的測試入口 | 模組執行 | `maya.cmds` | 直接執行 | `try/except: pass`；只做 smoke，不是回歸測試 |
 | `ui/__init__.py` | 52 | UI 子套件入口；載入順序 widgets→toolboxes→main→progress；跨模組 `setdefault` 注入 | re-export 所有 UI 類 | 全部 UI 子模組 | `rig/__init__` | 與 rig 層同樣的 globals 注入；子模組名稱最後被移除，除錯時不好找來源 |
 | `ui/main.py` | 865 | 主視窗外殼、logo、時間範圍／資料列 widget、driven key 刪除面板 | `ThUiMain`、`ThUiLogoShow`、`ThUiTimeRangeBox`、`ThUiCreateFaceCtrlData`、`ThUiCtrlStyleListData`、`ThUiLineBox*`、`ThUiToolBoxDeleteDvKey` | `.._boot *`、`..core *`、`.widgets *` | `ui/__init__`、`rig/__init__`、`install(free).py` | `__init__` 第 41–42 行把 `toolBoxListF()` 呼叫兩次（疑似重複建整個面板，待確認是否刻意）；`closeEvent(self)` 少收 event 參數（`main.py:203`，待確認 Qt 實際呼叫行為）；UI 直接 `cmds.*` 21 次 |
@@ -325,7 +325,7 @@ grpBox.setLayout(layout1)
 
 | 區域 | 位置 | 為什麼是高風險 | 目前保護 |
 |---|---|---|---|
-| 公開 facade／globals 注入（風險 5→3） | `rig/__init__.py:50-199`、`ui/__init__.py:10-52` | **風險已下調**：DD／REMOVED_TOOL 已移除，只剩 rig 自己用，不再有外部星號消費者；但 394 個公開名、388 個 `__all__` 與注入順序仍在，名字一變仍可能 import 成功但按下按鈕才 `NameError` | `test_contract.py` 鎖名稱數與 12 個簽名；但沒有鎖「每個 UI 按鈕的 handler 都存在」 |
+| 公開 facade／globals 注入（風險 5→3） | `rig/__init__.py:50-199`、`ui/__init__.py:10-52` | **風險已下調**：內部工具已移除，只剩 rig 自己用，不再有外部星號消費者；但 394 個公開名、388 個 `__all__` 與注入順序仍在，名字一變仍可能 import 成功但按下按鈕才 `NameError` | `test_contract.py` 鎖名稱數與 12 個簽名；但沒有鎖「每個 UI 按鈕的 handler 都存在」 |
 | log／undo 裝飾器 | `_boot.py:79-152` | 219 個 UI 方法使用；吞例外、undo 不關 chunk、重導 stdout；所有工具的錯誤可見度都靠它 | 無直接測試；只有行為測試間接受影響 |
 | base 工具函數 | `core.py:2187-2644`（`thTypeF`、`thFindSkinNodeF`、`thFindBlendShapeNodeF`、`thFindSkinJointF`、`thGetSkinJointF`、`thMyControllerF`、`thSetCtrlColorF`、`thLocatorGrpF`） | 幾乎每個面板都間接呼叫；命名／回傳型別一變，很多工具一起壞 | 只有 `test_behaviors.py` 的 8 個純函數；沒有場景測試 |
 | UI 基底與主視窗 | `ui/widgets.py:774-1030`、`ui/main.py:13-378` | 77 個面板都繼承 `ThUiToolBox`；主視窗建構錯誤會讓整個工具開不起來 | `test_ui_layout.py` 只鎖清單／滑桿順序；沒有 widget 樹測試 |
@@ -366,7 +366,7 @@ grpBox.setLayout(layout1)
 | 11 | LiveLink／ARKit | 5 | 3 | 3 | 最後；先做 fake UDP harness |
 | 12 | 共用 UI 層（大規模） | 2 | 5 | 5 | 等 1–4 做完、模式確定後再抽 |
 | 13 | `.notes`→資料層 | 3 | 5 | 5 | 跨全工具；必須有舊資料 reader 與遷移測試 |
-| — | 公開 facade／注入機制 | 3 | 5 | 4 | 只剩 rig 自己用（DD／REMOVED_TOOL 已移除），風險由 5 下調到 3；**只觀察，不在這輪重寫**，任何改動都要先有「按鈕 handler 全存在」測試 |
+| — | 公開 facade／注入機制 | 3 | 5 | 4 | 只剩 rig 自己用（內部工具已移除），風險由 5 下調到 3；**只觀察，不在這輪重寫**，任何改動都要先有「按鈕 handler 全存在」測試 |
 
 **一句話結論：** 高風險的是「facade／裝飾器／base 工具函數」；高收益低風險的是「重命名、選擇集、時間換算、控制器建立」。先把高風險區用測試釘住，再從低風險功能開始切。
 
@@ -417,7 +417,7 @@ grpBox.setLayout(layout1)
 ### 5.2 每個切片的共同驗收條件
 
 1. `mayapy ThRigTools/tests/run_tests.py`：既有 295 項＋新測試全綠（Slice 0 後為 301 項）。
-2. rig 對外公開名單一工具內自我一致即可：`dir(rig)` 非 dunder 為 394、`rig.__all__` 為 388、`EXPECTED_TOP_LEVEL_SYMBOLS` 為 353；這是本次重算後的值（DD／REMOVED_TOOL 移除不影響 `rig/`），變動時要同步更新 `test_contract.py`。
+2. rig 對外公開名單一工具內自我一致即可：`dir(rig)` 非 dunder 為 394、`rig.__all__` 為 388、`EXPECTED_TOP_LEVEL_SYMBOLS` 為 353；這是本次重算後的值（內部工具移除不影響 `rig/`），變動時要同步更新 `test_contract.py`。
 3. 新增的行為測試至少包含：
    - 正常路徑（建 fixture → 執行 → 斷言節點圖／屬性）。
    - 空選取／錯誤型別／缺節點（至少一個）。
@@ -474,7 +474,7 @@ TIMING standalone=2.602s import=0.093s tests=7.343s total=10.274s
 | `test_tentacle_wave_ui.py` | 49 | 觸手波動 UI 契約、bake 區、preset、layer | 同上 |
 | `test_installers.py` | 8 | 安裝器存在、shelf 去重、reload 順序 | 不測實際 shelf GUI |
 
-> Slice 0 新增 `rig_harness.py`（helper，不是 test_*）與 `test_rig_rename.py`（6 項），總數變 301。dd／removed_tool 契約測試（12＋13 項）已隨 `8fd4dd0` 移除，所以基線由 322 降到 295。
+> Slice 0 新增 `rig_harness.py`（helper，不是 test_*）與 `test_rig_rename.py`（6 項），總數變 301。內部工具的契約測試（12＋13 項）已隨 `8fd4dd0` 移除，所以基線由 322 降到 295。
 
 **結論：** 可以在 `mayapy`／`maya.standalone` 跑，且很快；Slice 0 後多了 rename／undo／錯誤路徑的場景樣板，但 **rig 其他本體（77 個面板、6 個 core_* 模組）仍幾乎沒有場景行為測試**。目前的安全網主要是「名字與簽名不變」＋ rename 樣板，不是「每個按鈕按下去結果不變」。
 
@@ -782,7 +782,7 @@ GUI 下 2 項已知不適用（`test_tentacle_spring.py`）；判斷方式是 `c
 - `rig/` 頂層符號：**353**（241 class＋112 function）
 - `rig/` 總行數：**31,780**
 - 測試：**295 項全過**（9 個 test_*.py；mayapy／Maya 2027.1，7.3 秒）；Slice 0 新增 6 項後為 **301 項**
-- 註：DD／REMOVED_TOOL／removed_tool 已移除，上述 rig 數字不變；但 dd／removed_tool 的 461／478 個名字與 394 公開名的外部約束已失效。
+- 註：內部付費工具已移除，上述 rig 數字不變；但那些工具的 461／478 個名字與 394 公開名的外部約束已失效。
 
 
 ---

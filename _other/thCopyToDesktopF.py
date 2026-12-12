@@ -117,7 +117,7 @@ if __name__ == "__main__":
         os.path.join(scriptDir),
     ]
 
-    # dd／removed_tool 等付費工具已從 repo 移除，不再需要額外排除
+    # 內部付費工具已從 repo 移除，不再需要額外排除
     excludeFilesList = []
     
     # 執行複製功能並傳入排除名單

@@ -1,7 +1,6 @@
 # TH_MAYA_TOOLS 後續優化計畫（ROADMAP）
 
-> 2026-12-12：dd／removed_tool／removed_tool 已從 repo 移除；以下相關段落保留為當時紀錄，
-> 需要舊版請 checkout tag `archive/pre-free-cleanup-20261212`。
+> 2026-12-12：內部付費工具已從 repo 移除；以下相關段落保留為當時紀錄。
 >
 > 建立 2026-11-09。**權威規則在頻道說明「Maya 工具開發」**，本檔只寫「接下來做什麼、怎麼算做完」。
 > 現況：2026-11-12 觸手波動 UI 已完成（commit `edeb4f7`），HEAD 以 `git log -1` 為準；階段 0（索引）、階段 1（GUI 拆檔）、階段 2（Class 段拆分）全部完成並 push；L3 自動驗證工具可用；可 import 工具：`fk_select`、`thTentacleWave`（另有 UI：`thTentacleWaveUI`）。
@@ -17,39 +16,8 @@
 - **任務 C**（2026-11-09，commit 見 git log）：`ThRigTools/tests/`，14 個測試（原 13 ok＋1 skip；2026-11-09 修 bug 後為 **14 ok＋0 skip**）、mutation 可轉紅，執行約 0.18 秒。
 - **觸手波動 v4**（2026-11-11，commit `92560e9`）：表達式拿掉 `time`，動態只靠 `wavePhase`；`waveSpeed`／尾端釘點移除。
 - **觸手波動 UI**（2026-11-12，commit `edeb4f7`）：`thTentacleWaveUI.py`（`ThUiOther` 獨立視窗＋`ThUiToolBox` 子類別）、`install_tentacleWave.py`（拖進 Maya 加 shelf 按鈕）、UI 契約測試 10 項、`l3_smoke_tw_ui.py` 畫面證據。順帶修掉 `thRemoveTentacleWaveF` 對「根控制器在世界層」的拆除失敗。
+- **內部付費工具模組化（2026-11-12 完成）**：相關工具已從 repo 移除，套件結構與量測細節不保留。
 - **觸手波動 UI v2**（2026-11-12，commit `edeb4f7`）：`waveDirection`（正／反播放）、建立時可選主彎曲軸（鏈不是沿 X 時必用）、清空按鈕、數值框統一寬度；修掉「世界層根群組量不到鏈軸」與「命名空間節點會撞名／表達式建到根命名空間」；reference 節點改成明確擋下。測試 88/88。
-- **dd 套件化（階段 B，2026-11-12 完成）**：`dd.py`（10,908 行、70 類＋2 函式）→ `dd/` 套件，9 支程式（不含 `ui/` 下 8 支則見下表），最大單檔 1,816 行。對外契約不變：`from thRigToolsFiles.dd import *` 仍是 461 個名字、`__all__` 不含子模組名、`dir(dd)` 只多 7 個子模組、`dir(removed_tool)` 仍 478。
-  | 檔案 | 行數 | 類別 | 內容 |
-  |---|---|---|---|
-  | `dd/__init__.py` | 80 | 0 | 入口：星號 re-export＋`__all__`＋子模組注入 |
-  | `dd/__main__.py` | 22 | 0 | `python -m thRigToolsFiles.dd` |
-  | `dd/core.py` | 107 | 0 | `ddGetSysMessageF`、`thPoseDriverCleanJsonFileF` |
-  | `dd/mh.py` | 1,878 | 15 | MetaHuman／表情 |
-  | `dd/mocap.py` | 1,298 | 9 | mocap／Xsens／動作套用 |
-  | `dd/arkit.py` | 773 | 7 | ARKit 與 blendShape 合併拆分 |
-  | `dd/fbx.py` | 787 | 5 | FBX 匯出 |
-  | `dd/ue.py` | 532 | 3 | UE 關節與雜項 |
-  | `dd/ui/__init__.py` | 54 | 0 | UI 入口：7 個子模組 re-export＋`DdUiMain` 注入 |
-  | `dd/ui/main.py` | 275 | 2 | `DdUiMain`（含 `_toolListF`）、`DdUiLogoShow` |
-  | `dd/ui/tb_rig.py` | 770 | 5 | RIG 群組 |
-  | `dd/ui/tb_face.py` | 1,816 | 11 | Face／Material 群組＋4 個 Modify 輔助類 |
-  | `dd/ui/tb_adv.py` | 382 | 3 | ADV 群組 |
-  | `dd/ui/tb_anim.py` | 645 | 3 | Anim 群組 |
-  | `dd/ui/tb_ue.py` | 1,441 | 4 | UE／MetaHuman 群組 |
-  | `dd/ui/tb_export.py` | 688 | 3 | Export 群組 |
-  面板順序仍由 `DdUiMain._toolListF` 決定（21 個生效、4 個未掛載面板保留未刪）；免費版由 `_other/thCopyToDesktopF.py` 排除整個 `dd/` 資料夾。
-- **已知未定義名（既有 bug，未修）**：`ThMirrorData`／`spPath`／`ThModifyAffectArkitAttr`／`yjhRivetJointLoopF`／`n`。這些名字在舊 `dd.py` 就沒有定義，按到對應路徑會 NameError；重構時刻意原樣保留、**不補**，因為補上會讓原本必炸的路徑默默不炸（那是行為改變，不是重構）。要修請另開單並先確認原意圖。
-- **removed_tool 套件化（2026-11-12 完成，commit `efda9c8`）**：`removed_tool.py`（2,283 行、11 類＋4 函式）→ `removed_tool/` 套件 7 檔，最大單檔 1,035 行。對外契約不變：原 478 個名字逐名仍在、`__all__` 478 且不含子模組名、11 類＋4 函式與舊檔逐字相同（15 個單元 sha256 凍結在契約測試）。
-  | 檔案 | 行數 | 內容 |
-  |---|---|---|
-  | `removed_tool/__init__.py` | 95 | 入口：星號 re-export＋`__all__`＋`REMOVED_TOOLUiMain`／`ThExportAbc` 注入 |
-  | `removed_tool/__main__.py` | 23 | `python -m thRigToolsFiles.removed_tool` |
-  | `removed_tool/core.py` | 157 | `removed_toolSysMessageF` 等 3 個工具函式 |
-  | `removed_tool/namespace.py` | 300 | `ThNamespaceTool`／`ThReferenceCloner`／`ThSgMatSetNamespace` |
-  | `removed_tool/abcExport.py` | 498 | `ThExportAbc`／`ThExportAbcNoUi`（檔名避開 stdlib `abc`） |
-  | `removed_tool/bake.py` | 369 | `ThBakeDynToCtrlData`／`ThBakeDynToCtrl` |
-  | `removed_tool/ui.py` | 1,035 | `REMOVED_TOOLUiMain`＋3 個工具架面板 |
-  `namespace` ↔ `abcExport` 是雙向參照，靠套件層注入解循環，**類別原始碼一個字未改**。免費版排除由「檔案」改成整個 `removed_tool/` 資料夾，實測 157 檔不含 `dd/`／`removed_tool/`。L3 證據：`.smoke-evidence\removed_tool_20261112-152822`（HEAD `efda9c8`、7 項 PASS、5 張 PNG，模組與 PNG sha 全符；`docs/tools/l3_smoke_removed_tool.py` 含 `--break-log`／`--break-inject`／`--force-fail` 三個失敗鉤子）。
 
 ## 任務順序：B → A → C
 
@@ -57,13 +25,13 @@
 
 > 2026-11-09：B、A、C 三項已完成。階段 2（Class 段拆分）已於同日完成並 push，六批各自 commit。
 > `thTimeToFrameF` 與同型的 `thPrintUseNucleusF` 的 `sys.stdout.write` 型別錯誤已於 2026-11-09 修好（commit `0f0e18f`，測試改為驗實際輸出，基線變 14 ok／0 skip）。
-> 「孤兒 24 類」已於 2026-11-09 盤點結案：**全部不是死碼**，它們是透過 UI 選單的指令字串呼叫（`rig/ui/toolboxes_1.py:206-211` 建按鈕、點擊 `eval(button[1])`），另有 4 類由 `removed_tool.py`／`dd.py`／`core.py` 直接呼叫。**不得批次刪除**；詳見 `CORE_SPLIT_ANALYSIS.md` 的更正註記。
+> 「孤兒 24 類」已於 2026-11-09 盤點結案：**全部不是死碼**，它們是透過 UI 選單的指令字串呼叫（`rig/ui/toolboxes_1.py:206-211` 建按鈕、點擊 `eval(button[1])`），另有 4 類由 `core.py` 直接呼叫。**不得批次刪除**；詳見 `CORE_SPLIT_ANALYSIS.md` 的更正註記。
 > `thGetSysMessageF` 單一路徑重構：業主 2026-11-09 定案**本次不做**。若日後要做，須 C 級並逐個選單按鈕實跑——它就掛在同一條 eval 路徑上（`toolboxes_1.py:211`），改壞會影響全部選單按鈕。
 
 ### B. 修三支安裝腳本的舊路徑 fallback（估 0.5–1h，風險低）
 
-**問題**：`install(free).py:14`、`install_DD.py:14`、`install_REMOVED_TOOL.py:14` 的 except 分支寫死已不存在的 `D:\PythonPj\...`。把安裝碼貼進 Maya Script Editor 執行時沒有 `__file__`，會落到這條死路徑。
-（注意：`install_REMOVED_TOOL.py` 的舊值又多包了一層資料夾，三支的值不一致；已於拆成獨立 repo 時統一改成由 `__file__` 推算。）
+**問題**：`install(free).py:14` 的 except 分支曾寫死已不存在的舊開發路徑。把安裝碼貼進 Maya Script Editor 執行時沒有 `__file__`，會落到這條死路徑。
+（已於拆成獨立 repo 時改成由 `__file__` 推算。）
 
 **驗收**
 1. 三個檔的 fallback 各自指向現行正確路徑（不要互相複製錯）
@@ -114,7 +82,6 @@
 | — | 觸手波動 **多層（2–4 層）** | **已完成**（`2a30d02`） |
 | — | 觸手波動 **增減控制器免重跑** | **已完成**（`12a086a`；換目標的缺陷於 `2a30d02` 修） |
 | — | 觸手波動 **每層三軸（tri）＋UI 重建按鈕** | **已完成**（`8d7847b`） |
-| — | **`removed_tool.py` 拆套件** | **已完成**（`efda9c8`；GUI 煙霧測試 `.smoke-evidence\removed_tool_20261112-152822`） |
 | — | 觸手波動 UI：停用灰化、↻ 縮窄、降層清屬性、預覽跑滿 N 層 | **已完成，待 commit**（2026-11-12；161 tests PASS） |
 | — | **重名物件規則（短名 vs 絕對路徑）** | **已完成**（2026-11-15；`docs/WORKFLOW.md` §3，實測＋全 repo 掃描） |
 

@@ -347,11 +347,11 @@ GUI 實測（v1.0.0 期間、Maya 2027.1 開著測試場景，真播放、非腳
 
 ```powershell
 $env:PYTHONNOUSERSITE=1
-& "D:\Program Files\Maya2027.1\Maya2027\bin\mayapy.exe" `
+& "<Maya 安裝路徑>\bin\mayapy.exe" `
   docs\tools\thTentacleSpring_measure.py --scene "$env:TEMP\scene_copy.ma" --json out.json
 
 # 明確指定控制器清單（根 → 尾，逗號分隔）
-& "D:\Program Files\Maya2027.1\Maya2027\bin\mayapy.exe" `
+& "<Maya 安裝路徑>\bin\mayapy.exe" `
   docs\tools\thTentacleSpring_measure.py --scene "$env:TEMP\scene_copy.ma" `
   --controls "joint1_ctrl,new_ctrl9,new_ctrl8,new_ctrl7,new_ctrl6,new_ctrl5,new_ctrl4,new_ctrl3,new_ctrl2,joint2_ctrl"
 ```
