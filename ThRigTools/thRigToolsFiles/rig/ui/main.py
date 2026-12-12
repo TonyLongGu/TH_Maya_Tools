@@ -52,9 +52,13 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         QtCore.QTimer.singleShot(0, self._initF)
 
     def _initF(self):
-        # 分割窗口比例
+        # 分割窗口比例：最後一格（log）約 10%，其餘格平分剩下的 90%（依實際格數）
         height = self.size().height()
-        self.splitter.setSizes([0, height * .9, height * .1])
+        count = self.splitter.count()
+        if count < 2:
+            return
+        size = height * .9 / (count - 1)
+        self.splitter.setSizes([int(size)] * (count - 1) + [int(height * .1)])
 
     def logF(self):
         grpBox = QtWidgets.QFrame()
