@@ -433,14 +433,13 @@ class ThMirrorScaleData:
     @classmethod
     def loadNotesF(cls, system):
         """讀取 system.notes → dict；節點不存在／格式壞掉都回 {}。"""
-        if not cmds.objExists(system):
-            return {}
-        return cls.parseNotesF(cmds.getAttr('{}.notes'.format(system)))
+        data = readNotesF(system)
+        return data if isinstance(data, dict) else {}
 
     @classmethod
     def saveNotesF(cls, system, data):
         """寫回 system.notes；字串格式與舊版一致（str(dict)）。"""
-        cmds.setAttr('{}.notes'.format(system), str(data), type='string')
+        writeNotesF(system, data)
 
     def _syncFromDataF(self):
         """將 self.data 的內容同步回 instance 屬性"""
@@ -1052,7 +1051,7 @@ class ThCtrlMirrorData:
         if not cmds.objExists(self.system):
             cmds.group(n=self.system, em=True)
             cmds.addAttr(self.system, sn='nts', ln='notes', dt='string')
-            cmds.setAttr(self.system + '.notes', '{}', type='string')
+            writeNotesF(self.system, {})
         # 添加名稱
         dataDict = self.loadDataF()
         if self.label not in dataDict:

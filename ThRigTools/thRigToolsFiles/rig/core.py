@@ -5,6 +5,7 @@
 GUI 請見 rig/ui/，對外入口請見 rig/__init__.py。
 """
 from ._boot import *  # noqa: F401,F403
+from .core_data import readNotesF, writeNotesF  # noqa: F401
 
 # ————————————————————————————————————————————————————————————————————————————————
 # Language
@@ -5126,8 +5127,7 @@ class ThSaveObjsAttrData:
             cmds.group(em=True, n=sysName)
         if not cmds.attributeQuery('notes', node=sysName, exists=True):
             cmds.addAttr(sysName, sn='nts', ln='notes', dt='string')
-        cmds.setAttr(
-            sysName + '.notes', ThSaveObjsAttrData.toNotesF(data), type='string')
+        writeNotesF(sysName, data)
 
     @staticmethod
     def loadFromNodeF(sysName):

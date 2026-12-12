@@ -11,6 +11,7 @@
 rig_harness.py 是 helper（不叫 test_*），不會被當成測試執行。
 --mutate behavior：把 thListToMelF 換成錯的實作（行為測試應轉紅）。
 --mutate contract：把 thAverageDataF 換成錯的簽名（契約測試應轉紅）。
+--mutate notes：把 readNotesF 換成永遠回 None（notes 讀回測試應轉紅）。
 mutation 只在 process 記憶體裡 patch／刪除屬性，不動 repo 檔案。
 
 注意（Maya 2027.1）：本機 2027 的 mayapy 目前壞在 `from maya import OpenMayaUI`
@@ -68,6 +69,9 @@ MUTATIONS = {
     'contract': {'module': 'rig', 'target': 'thAverageDataF',
                  'replacement': lambda dataList: dataList,
                  'desc': '簽名改成 (dataList)，缺 max_=1.0'},
+    'notes': {'module': 'rig', 'target': 'readNotesF',
+              'replacement': lambda node, attr='notes': None,
+              'desc': 'readNotesF 永遠回 None（notes 讀回契約應轉紅）'},
 }
 
 
@@ -186,7 +190,7 @@ def collect_files():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--evidence-dir', default=None)
-    ap.add_argument('--mutate', choices=['none', 'behavior', 'contract'], default='none')
+    ap.add_argument('--mutate', choices=['none', 'behavior', 'contract', 'notes'], default='none')
     ap.add_argument('--stdout-file', default=None, help='把 stdout 另存一份（預設依 --evidence-dir 決定）')
     ap.add_argument('--startup-seconds', type=float, default=None,
                     help='mayapy 啟動耗時（由外部 probe 量測後傳入）')

@@ -1466,7 +1466,7 @@ class ThUiToolBoxExtrudeJoint(ThUiToolBox):
         meshList = self.weightMeshList.getDataF()
         jointList = self.weightJointList.getDataF()
         # get sys
-        dict_ = eval(cmds.getAttr('extrude_data.notes'))
+        dict_ = readNotesF('extrude_data') or {}
         for j in jointList:
             father = dict_[j]
             ThLockJointWeight(meshList + [j, father], 'lock')
@@ -1492,7 +1492,7 @@ class ThUiToolBoxExtrudeJoint(ThUiToolBox):
         meshList = self.weightMeshList.getDataF()
         jointList = self.weightJointList.getDataF()
         # get sys
-        dict_ = eval(cmds.getAttr('extrude_data.notes'))
+        dict_ = readNotesF('extrude_data') or {}
         for j in jointList:
             # find father
             father = dict_[j]

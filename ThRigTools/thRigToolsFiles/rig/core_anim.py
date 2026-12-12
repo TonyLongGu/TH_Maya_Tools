@@ -1646,16 +1646,12 @@ class ThGrpSaveData:
 
     def setF(self, data):
         self.data = data
-        cmds.setAttr(f'{self.system}.notes', self.data, type='string')
+        writeNotesF(self.system, self.data)
 
     def getF(self):
         if cmds.objExists(self.system):
-            data = cmds.getAttr(f'{self.system}.notes')
-            if data is None:
-                return
-            else:
-                self.data = eval(data)
-                return self.data
+            self.data = readNotesF(self.system)
+            return self.data
 
 
 class ThEditSelectJointSkinWeight:

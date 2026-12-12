@@ -274,6 +274,16 @@ ctrl    控制器（階段 2 第 1 批，3 類）
 | `ThDrivenKeySystem` | 130 |
 
 
+### `core_data.py`（59 行）
+
+data    .notes／.nts 共用讀寫層（ast.literal_eval＋repr）
+
+| 符號 | 行號 |
+|---|---|
+| `readNotesF` | 19 |
+| `writeNotesF` | 46 |
+
+
 ### `core_deform.py`（2064 行）
 
 deform  變形／blendShape（階段 2 第 4 批，18 類）

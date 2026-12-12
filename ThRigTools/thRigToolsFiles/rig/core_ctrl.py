@@ -160,24 +160,15 @@ class ThDrivenKeySystem:
         """讀取資料節點的 notes；節點不存在、空字串或不是純 literal 時回傳 {}。
 
         notes 內容只用 str／list／float 等 literal（舊版即為 str(dict)），
-        所以用 ast.literal_eval；讀壞資料時回空字典，不讓 UI 因 eval 崩潰。
+        共用層已用 ast.literal_eval；壞資料會 warning 並回空字典，不讓 UI 崩潰。
         """
-        if not cmds.objExists(ThDrivenKeySystem.sys):
-            return {}
-        note = cmds.getAttr(ThDrivenKeySystem.sys + '.notes')
-        if not note:
-            return {}
-        import ast  # 區域 import：避免多一個公開名稱進 rig namespace
-        try:
-            data = ast.literal_eval(note)
-        except (ValueError, SyntaxError):
-            return {}
+        data = readNotesF(ThDrivenKeySystem.sys)
         return data if isinstance(data, dict) else {}
 
     @staticmethod
     def saveSysDataF(data):
         """把系統資料寫回 notes；格式與舊版 str(dict) 相同。"""
-        cmds.setAttr(ThDrivenKeySystem.sys + '.notes', str(data), type='string')
+        writeNotesF(ThDrivenKeySystem.sys, data)
 
     @staticmethod
     def getDrivenKeyGrpF(data, ctrlAttr, obj):
@@ -215,7 +206,7 @@ class ThDrivenKeySystem:
         if not cmds.objExists(self.sys):
             cmds.group(em=True, n=self.sys)
             cmds.addAttr(self.sys, sn='nts', ln='notes', dt='string')
-            cmds.setAttr(self.sys + '.notes', '{}', type='string')
+            writeNotesF(self.sys, {})
         self.sysDict = self.loadSysDataF()
 
     def _grpF(self):

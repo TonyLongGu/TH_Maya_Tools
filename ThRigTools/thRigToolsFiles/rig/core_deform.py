@@ -1634,7 +1634,7 @@ class ThExtrudeJoint:
             # add
             cmds.addAttr('extrude_data', sn='nts', ln='notes', dt='string')
             # set
-            cmds.setAttr('extrude_data.notes', "{}", type='string')
+            writeNotesF('extrude_data', {})
         # 如果有讀入 newJoint quantity 依據 newJoint
         if self.newJoint:
             self.quantity = len(self.newJoint)
@@ -1661,10 +1661,12 @@ class ThExtrudeJoint:
             #
             cmds.select(self.newJoint, r=True)
         # in data
-        dict_ = eval(cmds.getAttr('extrude_data.notes'))
+        dict_ = readNotesF('extrude_data')
+        if not isinstance(dict_, dict):
+            return
         for i, n in enumerate(self.newJoint):
             dict_[n] = self.mainJoints[i]
-        cmds.setAttr('extrude_data.notes', str(dict_), type='string')
+        writeNotesF('extrude_data', dict_)
 
     def rigF(self, ctrlSize, meshList):
         """創建控制器"""
@@ -1700,13 +1702,15 @@ class ThExtrudeJoint:
         cmds.select(cl=True)
 
     def resetSysDataF(self):
-        dict_ = eval(cmds.getAttr('extrude_data.notes'))
+        dict_ = readNotesF('extrude_data')
+        if not isinstance(dict_, dict):
+            return
         joints = list(dict_.keys())
         for j in joints:
             if not cmds.objExists(j):
                 dict_.pop(j)
         if dict_:
-            cmds.setAttr('extrude_data.notes', str(dict_), type='string')
+            writeNotesF('extrude_data', dict_)
         else:
             cmds.delete('extrude_data')
 
@@ -1790,8 +1794,9 @@ class ThAffectSystemList:
         """寫入列表"""
         # get system
         if cmds.objExists('affectSystem_data'):
-            sysStr = cmds.getAttr('affectSystem_data.notes')
-            self.sysDict = eval(sysStr)
+            self.sysDict = readNotesF('affectSystem_data')
+            if not isinstance(self.sysDict, dict):
+                return
             #
             cmds.textScrollList(self.ui.format('list'), e=True, ra=True)
             cmds.textScrollList(self.ui.format('objs'), e=True, ra=True)
@@ -1905,14 +1910,15 @@ class ThAffectSystem:
             # add
             cmds.addAttr('affectSystem_data', sn='nts', ln='notes', dt='string')
             # set
-            cmds.setAttr('affectSystem_data.notes', "{'label': {}, 'locator': {}}", type='string')
+            writeNotesF('affectSystem_data', {'label': {}, 'locator': {}})
 
     def _getSysDataF(self):
         """讀取系統"""
         # 以標籤存在與否，判斷是否採用編輯模式
         if cmds.listAttr('affectSystem_data', m=True, st=self.name):
-            str_ = cmds.getAttr('affectSystem_data.notes')
-            dict_ = eval(str_)
+            dict_ = readNotesF('affectSystem_data')
+            if not isinstance(dict_, dict):
+                return
             # 回復物件列表數據
             self.objs = dict_['label'][self.name]['objs']
             self.ctrl = dict_['label'][self.name]['ctrl']
@@ -2003,8 +2009,9 @@ class ThAffectSystem:
 
     def _noteSaveF(self):
         """保存數據 to notes"""
-        str_ = cmds.getAttr('affectSystem_data.notes')
-        dict_ = eval(str_)
+        dict_ = readNotesF('affectSystem_data')
+        if not isinstance(dict_, dict):
+            return
         # 如果是創建模式就寫入數據
         if not self.isEdit:
             dict_['label'][self.name] = {}
@@ -2017,7 +2024,7 @@ class ThAffectSystem:
                 if not self.name in dict_['locator'][lo]:
                     dict_['locator'][lo].append(self.name)
             #
-            cmds.setAttr('affectSystem_data.notes', dict_, type='string')
+            writeNotesF('affectSystem_data', dict_)
 
     def savePoseF(self, mode):
         """保存位置.
@@ -2107,14 +2114,15 @@ class ThAffectSystem:
 
     def _noteSavePoseF(self):
         """保存起始與結束位置"""
-        str_ = cmds.getAttr('affectSystem_data.notes')
-        dict_ = eval(str_)
+        dict_ = readNotesF('affectSystem_data')
+        if not isinstance(dict_, dict):
+            return
         # locator
         dict_['label'][self.name]['pose'] = {'start': self.startData, 'end': self.endData}
         # ctrl
         dict_['label'][self.name]['ctrl pose'] = {
             'start': self.ctrlStartData, 'end': self.ctrlEndData}
-        cmds.setAttr('affectSystem_data.notes', dict_, type='string')
+        writeNotesF('affectSystem_data', dict_)
 
     def setCtrlF(self, mode, nameList):
         """設定控制器起始與結束位置.
@@ -2122,22 +2130,22 @@ class ThAffectSystem:
             'start' | 'end'
         """
         # 讀取系統
-        str_ = cmds.getAttr('affectSystem_data.notes')
-        dict_ = eval(str_)
+        dict_ = readNotesF('affectSystem_data')
+        if not isinstance(dict_, dict):
+            return
         #
         for name in nameList:
-            appData = {
-                'start': "dict_['label'][name]['ctrl pose']['start']",
-                'end': "dict_['label'][name]['ctrl pose']['end']"}
+            pose = dict_['label'][name]['ctrl pose'][mode]
             #
             for i, n in enumerate(dict_['label'][name]['ctrl']):
                 for ii, attr in enumerate(['rx', 'ry', 'rz']):
-                    cmds.setAttr(n + '.' + attr, eval(appData[mode])[i][ii])
+                    cmds.setAttr(n + '.' + attr, pose[i][ii])
 
     def checkLocRrotateF(self):
         """確認 locator 座標與軸向"""
-        str_ = cmds.getAttr('affectSystem_data.notes')
-        dict_ = eval(str_)
+        dict_ = readNotesF('affectSystem_data')
+        if not isinstance(dict_, dict):
+            return
         transform = list(dict_['locator'].keys())
         if not cmds.getAttr(transform[0] + '.v'):
             cmds.showHidden(transform)
@@ -2150,8 +2158,9 @@ class ThAffectSystem:
 
     def deleteAttrF(self, attrList):
         """刪除屬性, EX, SR"""
-        str_ = cmds.getAttr('affectSystem_data.notes')
-        dict_ = eval(str_)
+        dict_ = readNotesF('affectSystem_data')
+        if not isinstance(dict_, dict):
+            return
         for attr in attrList:
             # 刪除節點
             cmds.delete(dict_['label'][attr]['del'])
@@ -2173,7 +2182,7 @@ class ThAffectSystem:
             if not dict_['locator']:
                 cmds.delete('affectSystem_data')
             else:
-                cmds.setAttr('affectSystem_data.notes', dict_, type='string')
+                writeNotesF('affectSystem_data', dict_)
 
 
 class ThRandSelect:

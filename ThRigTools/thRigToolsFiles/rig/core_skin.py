@@ -30,11 +30,11 @@ class ThSimplifyPolyDoSkin:
                 'mesh': self.newMesh,
                 'select': self.select,
                 'base': self.base}
-            cmds.setAttr(self.system + '.notes', str(self.data), type='string')
+            writeNotesF(self.system, self.data)
 
     def _getDataF(self):
         if cmds.objExists(self.system):
-            self.data = eval(cmds.getAttr(self.system + '.notes'))
+            self.data = readNotesF(self.system)
 
     def simplifyF(self):
         if cmds.objExists(self.system):

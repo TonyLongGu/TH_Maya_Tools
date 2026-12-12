@@ -27,6 +27,7 @@ END = '# === INDEX END ==='
 
 PURPOSE = {
     '_boot.py': '_boot   匯入區、Maya 版本、TH_TOOLS_FILE_PATH、裝飾器（原 rig.py 1-164 行）',
+    'core_data.py': 'data    .notes／.nts 共用讀寫層（ast.literal_eval＋repr）',
     'core.py': 'core    base：108 個頂層函數＋ThLanguage／ThUiConfig＋孤兒類',
     'core_ctrl.py': 'ctrl    控制器（階段 2 第 1 批，3 類）',
     'core_naming.py': 'naming  命名／權重（階段 2 第 2 批，18 類）',
