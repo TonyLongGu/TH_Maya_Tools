@@ -63,6 +63,37 @@ def jointChainF(count=3, spacing=1.0, prefix='j'):
     return joints
 
 
+def ikSplineRigF(joints, **kwargs):
+    """建立 ThIKElasticity 並執行 createF；預設值同 UI 面板。
+
+    放在函式內 import rig，讓 harness 其餘 helper 仍只依賴 maya.cmds。
+    """
+    import thRigToolsFiles.rig as rig
+    params = dict(
+        name='ik', size=1.0, ctrlQuantity=3, color=13, useTwistAttr=True,
+        createTwistCtrl=False, createElasticity=True, createFkIk=False,
+        createScale=False, constrainObjects=True, parentCtrl=False,
+        parentCtrlOther=False, hairSystem=False, jointLenIsCtrl=False)
+    params.update(kwargs)
+    ike = rig.ThIKElasticity(joints=list(joints), **params)
+    ike.createF()
+    return ike
+
+
+def ikHandleSolverF(handle):
+    """回傳 ikHandle 的 solver 名稱（ikRPSolver／ikSplineSolver…）。"""
+    if isinstance(handle, (list, tuple)):
+        handle = handle[0]
+    return cmds.ikHandle(handle, q=True, solver=True)
+
+
+def ikCurvePointsF(curve):
+    """回傳 curve 每個 CV 的座標 tuple（小數 4 位）；curve 形狀比對用。"""
+    shape = cmds.listRelatives(curve, s=True)[0]
+    return [tuple(round(v, 4) for v in cmds.xform(cv, q=True, t=True))
+            for cv in cmds.ls(shape + '.cv[*]', fl=True)]
+
+
 def skinClusterF(mesh, joints, **kwargs):
     """建立 skinCluster（預設用工具現行參數 mi=5／dr=4.0／tsb=True）。"""
     params = dict(mi=5, dr=4.0, tsb=True)

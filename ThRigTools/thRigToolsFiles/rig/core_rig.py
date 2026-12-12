@@ -534,6 +534,8 @@ class ThIKElasticity:
         self.iKAloneCtrlGrp = []  # 單獨的 ik 控制器 grp
 
     def createF(self):
+        # 先驗證，避免輸入錯誤時留下半套節點
+        self._validateJointsF()
         # 創建用於 ik 的 joint
         self._createJointF()
         # 創建 ik spline system 與 ctrl
@@ -566,9 +568,30 @@ class ThIKElasticity:
         #
         cmds.select(cl=True)
 
+    def _validateJointsF(self):
+        """檢查輸入；必須在任何場景變更之前呼叫。"""
+        joints = self.joints or []
+        if len(joints) < 2:
+            raise ValueError(
+                'ThIKElasticity 需要至少 2 根 joint，收到 {} 根'.format(len(joints)))
+        for joint in joints:
+            if not cmds.objExists(joint):
+                raise ValueError('ThIKElasticity 找不到物件：{}'.format(joint))
+            if cmds.nodeType(joint) != 'joint':
+                raise ValueError('ThIKElasticity 只接受 joint，收到 {}（{}）'
+                                 .format(joint, cmds.nodeType(joint)))
+        if self.curve and not cmds.objExists(self.curve):
+            raise ValueError('ThIKElasticity 找不到 curve：{}'.format(self.curve))
+
     def _createJointF(self):
         """創建 IK 用的 joint"""
-        # 產生主要 group
+        self._createMainGrpF()
+        self._createIkCurveF()
+        self._createIkJointF()
+        self._createSkinCvJointF()
+
+    def _createMainGrpF(self):
+        """產生主要 group"""
         if not cmds.objExists('def'):
             cmds.group(em=True, n='def')
         if not cmds.objExists('IK_def_grp'):
@@ -580,6 +603,9 @@ class ThIKElasticity:
         cmds.parent(self.mainDefGrp, 'IK_def_grp')
         self.mainCtrlGrp = cmds.group(em=True, n=self.name + '_ctrl_grp#')
         cmds.parent(self.mainCtrlGrp, 'IK_ctrl_grp')
+
+    def _createIkCurveF(self):
+        """建立（或沿用）IK 用的 curve"""
         # 如果 curve 為空就創建
         if not self.curve:
             self.curve = thObjectCurveF(self.joints)
@@ -588,6 +614,9 @@ class ThIKElasticity:
         self.curve = cmds.rename(self.curve, self.name + '_IK_curve#')
         cmds.parent(self.curve, self.mainDefGrp)
         cmds.hide(self.curve)
+
+    def _createIkJointF(self):
+        """創建 IK 用的 joint"""
         # create ik joint
         for j in self.joints:
             cmds.select(cl=True)
@@ -601,7 +630,9 @@ class ThIKElasticity:
         cmds.hide(self.ikJoint[0])
         # 調整軸向(最後一根)
         cmds.joint(self.ikJoint[-1], e=True, oj='none', ch=False, zso=True)
-        # 創建控制器用 joint
+
+    def _createSkinCvJointF(self):
+        """創建控制器用 joint（curve 的 skin joint）"""
         doCtrlQuantity = len(self.ikJoint) if self.jointLenIsCtrl else self.ctrlQuantity
         cfoj = ThCreateFollowObjsJoint(self.ikJoint, doCtrlQuantity)
         cfoj.appF()
@@ -613,13 +644,20 @@ class ThIKElasticity:
 
     def _createCtrlF(self):
         """創建 IK spline system 與 ctrl"""
-        # 創建 ikHandle
+        self._createIkHandleF()
+        self._createIkCtrlF()
+        self._skinIkCurveF()
+
+    def _createIkHandleF(self):
+        """創建 ikHandle"""
         self.ikHandle = cmds.ikHandle(
             sol='ikSplineSolver', n=self.name + '_ikHandle#', ccv=False, scv=False, pcv=False,
             sj=self.ikJoint[0], ee=self.ikJoint[-1], c=self.curve)
         cmds.hide(self.ikHandle)
         cmds.parent(self.ikHandle[0], self.mainDefGrp)
-        # skin cv joint 創建控制器
+
+    def _createIkCtrlF(self):
+        """skin cv joint 創建控制器"""
         cto = ThCtrlToObject(
             objList=self.skinCvJoint, name=self.name + '_IK', ctrlStyle='circle',
             ctrlMethod='parent', ctrlSize=self.size, ctrlColor=self.color, ctrlAxial='x')
@@ -629,7 +667,9 @@ class ThIKElasticity:
         self.ikCtrlGrp = cto.newCtrlGrpList
         self.ikMainGrp = cto.mainGrp
         cmds.parent(cto.mainGrp, self.mainCtrlGrp)
-        # skin
+
+    def _skinIkCurveF(self):
+        """把 curve skin 到控制器 joint 上"""
         ccme = ThCoordinateCreateMeshLocal(
             objList=self.skinCvJoint, maxInfluences=1, axis='z', offset=.01, loop=False)
         cmds.polySmooth(
@@ -745,6 +785,12 @@ class ThIKElasticity:
 
     def _createElasticityIkSysF(self):
         """創建 elasticity IK 系統"""
+        elasticitySysGrp = self._createElasticityControlF()
+        elasticityCvList = self._createElasticityCurveInfoF(elasticitySysGrp)
+        self._wireElasticityCurveF(elasticityCvList)
+
+    def _createElasticityControlF(self):
+        """elasticity 屬性、整體縮放器與群組"""
         # add attr
         cmds.addAttr(self.ikCtrl[0], ln='elasticity', at='double', min=0, max=1, dv=1, k=True)
         # 整體縮放器
@@ -757,6 +803,10 @@ class ThIKElasticity:
         elasticitySysGrp = cmds.group(n=self.name + '_IK_elasticity_curve_grp#', em=True)
         cmds.hide(elasticitySysGrp)
         cmds.parent(elasticitySysGrp, self.mainDefGrp)
+        return elasticitySysGrp
+
+    def _createElasticityCurveInfoF(self, elasticitySysGrp):
+        """每段 joint 的測量 curve、curveInfo 與 expression"""
         # 創建用於測量各 joint 距離之 curve
         elasticityCvList = []
         self.conditionNodes = []
@@ -783,7 +833,10 @@ if ({ctrl}.elasticity == 1){{
                 joint=self.ikJoint[i], info=curveInfoNode, leg_=leg_,
                 scale=self.mainElasticityControl, ctrl=self.ikCtrl[0])
             cmds.expression(n='{}_ikeElasticity_EX#'.format(self.ikJoint[i]), s=ex)
-        # wire
+        return elasticityCvList
+
+    def _wireElasticityCurveF(self, elasticityCvList):
+        """把測量 curve 接到 IK curve 的 wire"""
         wireNode = cmds.wire(
             elasticityCvList, gw=False, en=1.0, ce=0.0, li=0.0, n=self.name + '_wire_node#',
             w=self.curve)
@@ -798,6 +851,11 @@ if ({ctrl}.elasticity == 1){{
         for i, n in enumerate(dsl.locatorList):
             cmds.connectAttr(n + '.ty', self.ikJoint[i] + '.sy')
             cmds.connectAttr(n + '.ty', self.ikJoint[i] + '.sz')
+        self._addScaleAttrsF(dsl)
+        self._createScaleExpressionF(dsl)
+
+    def _addScaleAttrsF(self, dsl):
+        """scale 系統的自訂屬性與連接"""
         # add attr
         cmds.addAttr(self.ikCtrl[0], k=True, ln='soft_scale', at='enum', en='------:------:')
         cmds.setAttr(self.ikCtrl[0] + '.soft_scale', e=True, channelBox=True)
@@ -808,7 +866,9 @@ if ({ctrl}.elasticity == 1){{
         cmds.connectAttr(self.ikCtrl[0] + '.offset', dsl.softNode[0][1] + '.offset1')
         cmds.connectAttr(self.ikCtrl[0] + '.offset', dsl.softNode[0][1] + '.offset2')
         cmds.connectAttr(self.ikCtrl[0] + '.weight', dsl.softNode[0][1] + '.ty')
-        # 創建自動縮放
+
+    def _createScaleExpressionF(self, dsl):
+        """創建自動縮放"""
         cvInfoNode = cmds.createNode('curveInfo', n=self.name + '_curveInfoScale#')
         curveShape = cmds.listRelatives(self.curve, s=True)[0]
         cmds.connectAttr(curveShape + '.worldSpace[0]', cvInfoNode + '.inputCurve')

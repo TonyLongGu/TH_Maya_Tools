@@ -367,23 +367,29 @@ class ThUiToolBoxIkElasticity(ThUiToolBox):
     @thDoUndoF
     @thGetSysMessageF
     def parentCtrlF(self):
-        self.ike_cls.ctrlParentF(self.bakeIfParent.isChecked())
+        self.ike.ctrlParentF()
+
+    def _ikParamsF(self):
+        """收集面板設定成 ThIKElasticity 參數（不含 joints 與 curve）。"""
+        return dict(
+            name=self.addLabel.text(), mainCtrl=self.mainCtrl.getDataF(),
+            size=self.ctrlSize.value(), ctrlQuantity=self.ctrlQuantity.value(),
+            color=self.ctrlColor.value(), useTwistAttr=self.ifTwistAttr.isChecked(),
+            createTwistCtrl=self.ifTwistCtrl.isChecked(),
+            createElasticity=self.ifElasticity.isChecked(),
+            createFkIk=self.ifIkFk.isChecked(), createScale=self.ifScale.isChecked(),
+            constrainObjects=self.ifConObjs.isChecked(),
+            parentCtrl=self.ifParent.isChecked(),
+            parentCtrlOther=self.ifParentCtrl.isChecked(),
+            hairSystem=self.ifHair.isChecked(),
+            jointLenIsCtrl=self.ifJointLenIsCtrl.isChecked())
 
     @thDoUndoF
     @thGetSysMessageF
     def applyF(self, list_=None, ifCurve=True, ifSetHairCurve=True):
         list_ = list_ if list_ else self.jointList.getDataF()
         curve = self.curve.getDataF() if ifCurve else None
-        self.ike = ThIKElasticity(
-            joints=list_, name=self.addLabel.text(), curve=curve, mainCtrl=self.mainCtrl.getDataF(),
-            size=self.ctrlSize.value(), ctrlQuantity=self.ctrlQuantity.value(),
-            color=self.ctrlColor.value(), useTwistAttr=self.ifTwistAttr.isChecked(),
-            createTwistCtrl=self.ifTwistCtrl.isChecked(),
-            createElasticity=self.ifElasticity.isChecked(), createFkIk=self.ifIkFk.isChecked(),
-            createScale=self.ifScale.isChecked(), constrainObjects=self.ifConObjs.isChecked(),
-            parentCtrl=self.ifParent.isChecked(), parentCtrlOther=self.ifParentCtrl.isChecked(),
-            hairSystem=self.ifHair.isChecked(),
-            jointLenIsCtrl=self.ifJointLenIsCtrl.isChecked())
+        self.ike = ThIKElasticity(joints=list_, curve=curve, **self._ikParamsF())
         self.ike.createF()
         if ifSetHairCurve:
             # input ik curve name to ui
