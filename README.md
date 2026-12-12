@@ -1,5 +1,13 @@
 # TH_Maya_Tools
 
+## Overview
+
+TH_Maya_Tools is an open-source rigging toolbox for Autodesk Maya. It provides a main
+rig window (selection sets, skinning, naming/mirroring, controllers, IK, blendShape and
+dynamics, animation utilities), FK chain selection, and Tentacle Spring/Wave simulation.
+It is pure Python: put the folder anywhere, run the installer, and use the shelf button.
+Licensed under the MIT License; see the support matrix below for verified Maya versions.
+
 Maya 綁定（rig）與臉部工具集。整包是純 Python，不需要編譯、不需要額外套件，
 把資料夾放到任何位置，執行對應的安裝檔就會在主 shelf 上長出按鈕。
 
@@ -21,6 +29,18 @@ Maya 綁定（rig）與臉部工具集。整包是純 Python，不需要編譯�
 - **Python**：跟著 Maya 走（Maya 2027 是 3.13）。不要用系統 Python 跑工具本體，
   需要 Maya 模組的程式一律用 `mayapy`。
 - **Windows**：安裝檔用 `maya.mel` 操作 shelf，只在 Windows 的 Maya 上驗證過。
+
+## 支援矩陣
+
+| Maya 版本 | Qt／Python | 驗證狀態 |
+| --- | --- | --- |
+| 2021 以前 | PySide2；Python 2.7／3.x | 未驗證（沒有對應環境） |
+| 2024 | PySide2 5.15；Python 3.10 | mayapy 自動測試：538 項（535 ok、3 skip、0 fail） |
+| 2026 | PySide6 6.5；Python 3.11 | mayapy 自動測試：538 項（535 ok、3 skip、0 fail） |
+| 2027.1 | PySide6；Python 3.13 | GUI 實機驗證；mayapy 自動測試無法執行（`OpenMayaUI` DLL 載入失敗） |
+
+「mayapy 自動測試」是在該版本 `mayapy` 跑 `ThRigTools\tests\run_tests.py` 的結果；
+3 項 skip 是需要真的 GUI 事件迴圈才能驗證的版面測試，在 batch 模式下不執行。
 
 ## 安裝
 
@@ -80,7 +100,7 @@ $env:MAYA_SKIP_USERSETUP_PY="1"
 & "C:\Program Files\Autodesk\Maya2027\bin\mayapy.exe" ThRigTools\tests\run_tests.py
 ```
 
-- 全部 295 項（契約測試＋行為測試＋UI 版面契約）在 mayapy 下跑完約 30 秒，不需要開 GUI。
+- 全部 538 項（契約測試＋行為測試＋UI 版面契約）在 mayapy 下跑完約 20–40 秒，不需要開 GUI；2024／2026 都是 535 ok＋3 skip。
 - `--evidence-dir <資料夾>`：額外寫 `manifest.json`（檔案 sha256、時間、版本），
   預設不寫；約定放 `.smoke-evidence/`（已 gitignore）。
 - `--mutate {behavior,contract}`：故意把某個函數改成錯的，
@@ -94,7 +114,16 @@ $env:MAYA_SKIP_USERSETUP_PY="1"
 - Tentacle Spring／Wave 依賴 Qt 計時器；在 `mayapy` 這種沒有事件迴圈的地方只能由
   呼叫端手動推進模擬，看不到即時效果。
 - 臉部相關面板需要對應的節點與命名規範（ARKit 形態鍵），空場景按下去只會得到提示訊息。
-- 工具沒有 CI，也沒有自動化 GUI 測試；改版請照 `docs/WORKFLOW.md` 的驗收流程跑。
+- 工具沒有自動化 GUI 測試；`mayapy` 只跑得到不開 GUI 的部分，需要真的點 UI 的項目
+  仍要人工開 Maya 看（`docs/tools/` 有 smoke 腳本可以半自動截圖）。
+- CI 只做靜態檢查（`compileall` 與 `docs/tools/repo_guard.py`），不執行 Maya 或 GUI 測試。
+- Maya 2027.1 的 `mayapy` 目前有 `OpenMayaUI` DLL 載入問題，因此自動測試只涵蓋 2024／2026。
 - `thRigToolsFiles/files/font/NotoSansTC-VF.ttf` 約 11 MB，是 UI 用的中文字型，
   授權見 `LICENSE-NotoSansTC.txt`；不需要中文介面時可以自行移除，但 UI 會退回系統字型。
 - 部分文件（`docs/`）是開發過程的紀錄，裡面的行號與 commit 參照的是當時的版本。
+
+## 授權
+
+- 程式碼：MIT License，見 `LICENSE`（Copyright (c) 2026 TonyLongGu）。
+- `ThRigTools/thRigToolsFiles/files/font/NotoSansTC-VF.ttf`：SIL Open Font License 1.1，
+  見 `LICENSE-NotoSansTC.txt`。
