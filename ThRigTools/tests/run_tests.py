@@ -12,6 +12,15 @@ rig_harness.py 是 helper（不叫 test_*），不會被當成測試執行。
 --mutate behavior：把 thListToMelF 換成錯的實作（行為測試應轉紅）。
 --mutate contract：把 thAverageDataF 換成錯的簽名（契約測試應轉紅）。
 mutation 只在 process 記憶體裡 patch／刪除屬性，不動 repo 檔案。
+
+注意（Maya 2027.1）：本機 2027 的 mayapy 目前壞在 `from maya import OpenMayaUI`
+（DLL load failed while importing _OpenMayaUI），本檔無法在 2027 mayapy 執行。
+2027 請改用 GUI 內的替代 runner：
+  p = r"<repo>\\ThRigTools\\tests\\run_in_maya.py"
+  exec(open(p, encoding="utf-8").read(), {"__file__": p})
+它會跑同一套 discover，但清掉舊載入的包，並在 GUI 下跳過 2 個
+GUI 不適用的 test_tentacle_spring 測試（scriptJob 總數、disable 後彎曲量）。
+2024／2026 的 mayapy 仍照上面的用法直接跑本檔。
 """
 import argparse
 import datetime

@@ -580,7 +580,37 @@ assert snapshotNamesF([a_long, b_long]) == before
 | 進度條／長流程 | `QApplication.processEvents`／sleep | 跑大批次→看進度條更新、關閉不卡 |
 | undo 跨互動 | 使用者連續操作與 chunk 邊界 | 每個功能按一次→Ctrl+Z 一次→場景回到原狀 |
 
-### 6.5 人工回歸 checklist（每個切片至少跑相關項）
+### 6.5 在 Maya 2027 GUI 裡跑（2027.1 mayapy 壞掉時的替代）
+
+本機 2027.1 的 mayapy 目前壞在 `from maya import OpenMayaUI`
+（`DLL load failed while importing _OpenMayaUI`），所以 `run_tests.py` 在 2027 跑不起來。
+替代方案是在主人平常開著的 Maya 2027 GUI 裡，用 `tests/run_in_maya.py` 跑同一套測試。
+
+Script Editor 一行（把 `<repo>` 換成實際路徑）：
+
+```python
+p = r"<repo>\ThRigTools\tests\run_in_maya.py"
+exec(open(p, encoding="utf-8").read(), {"__file__": p})
+```
+
+- 路徑由 `os.path.dirname(os.path.abspath(__file__))` 自己算；exec 沒帶 `__file__` 時會退回從 cwd／`sys.path`／已載入的 `thRigToolsFiles` 找 `ThRigTools/tests/run_in_maya.py`，不必寫死。
+- **先清再跑**：移除 `sys.modules` 內所有 `thRigToolsFiles*` 與 tests 目錄下的模組（含 `rig_harness`），再把 tests 與 ThRigTools 插到 `sys.path[0]`。不清會指到 GUI 早先載入的舊包。
+- 用 `unittest.discover` 跑，摘要與 `run_tests.py` 相同（`tests=… ok=… fail=… error=… skip=…`），並列出 FAIL／ERROR／skip 清單。
+- 可選參數：`--pattern "test_rig_*.py"`（檔名 pattern）、`--include-gui-unfriendly`（GUI 下硬跑已知不適用的測試，除錯用）、`--evidence-dir <dir>`（寫 `stdout.txt`＋簡化 `manifest.json`）。GUI 內可先設 `THRIG_RUN_OPTIONS = {"pattern": "test_rig_*.py"}` 再 exec。
+- 同一支檔在 mayapy／batch 也能跑，等同 `run_tests.py` 的路徑。
+
+GUI 下 2 項已知不適用（`test_tentacle_spring.py`）；判斷方式是 `cmds.about(batch=True)` 為 False：
+
+| 測試 | GUI 下不適用的原因 | 處理 |
+|---|---|---|
+| `test_remove_is_clean` | `cmds.scriptJob(listJobs=True)` 的總數含 GUI 既有 job，對不上（實測 271 vs 276） | GUI 下 `skipTest`，理由寫在訊息；不改斷言 |
+| `test_disable_returns_to_rest` | disable 後的彎曲量受 GUI 即時評估／播放狀態影響（實測約 10.4°，batch < 0.1°） | 同上 |
+
+這 2 項在 mayapy／batch 下**不會**被跳過，斷言也沒有放寬。實測：2027 GUI 為
+`tests=402 ok=400 fail=0 error=0 skip=2`；2026 mayapy 跑 `run_tests.py` 與
+`run_in_maya.py` 都是 `tests=402 ok=402 fail=0 error=0 skip=0`。
+
+### 6.6 人工回歸 checklist（每個切片至少跑相關項）
 
 - [ ] 開 Maya 2024 以上（建議 2027.1；2024 是 PySide2／Qt5 驗證點），開 `ThUiMain`，四個模式都能切換。
 - [ ] 每個面板的 `+`／`...`／`?` 按鈕：copy window、help text、demo 連結都正常。
