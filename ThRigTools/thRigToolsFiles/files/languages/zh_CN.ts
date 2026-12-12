@@ -1922,8 +1922,8 @@
     </message>
     <message>
         <location filename="../../rig/ui/toolboxes_2.py" line="287"/>
-        <source>本程式為免費工具，請勿隨意串改內容圖利，若想分享本工具，請附上作者簡介!</source>
-        <translation>本程序为免费工具，请勿随意篡改内容图利，若想分享本工具，请附上作者简介！</translation>
+        <source>本工具以 MIT License 發布，詳見 LICENSE</source>
+        <translation>本工具以 MIT License 发布，详见 LICENSE</translation>
     </message>
     <message>
         <location filename="../../rig/ui/toolboxes_6.py" line="385"/>

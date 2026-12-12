@@ -1,6 +1,6 @@
 # core.py 分群量測（任務 A）
 
-> 2026-12-12：內部付費工具已從 repo 移除；本文提到它們的呼叫端保留為當時量測紀錄。
+> 2026-12-12：公司版權工具未包含在 repo 內；本文提到它們的呼叫端保留為當時量測紀錄。
 >
 > 由 `docs/tools/core_split_analysis.py` 產生；唯讀，未改任何 `.py`。
 > 重跑：`python docs/tools/core_split_analysis.py --out docs/CORE_SPLIT_ANALYSIS.md`（mayapy 或任何 Python 3 皆可，只用標準庫）

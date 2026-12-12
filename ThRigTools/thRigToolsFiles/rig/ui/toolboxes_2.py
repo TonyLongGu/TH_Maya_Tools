@@ -284,7 +284,7 @@ class ThUiAuthorInformation(ThUiToolBox):
         self.textWidget2.setReadOnly(True)
         self.textWidget2.setPlainText(
             ThLanguage.tr(
-                '本程式為免費工具，請勿隨意串改內容圖利，若想分享本工具，請附上作者簡介!'))
+                '本工具以 MIT License 發布，詳見 LICENSE'))
         layout1.addWidget(self.textWidget2)
         # 設定分割窗口比例
         self.setStretchFactorF()

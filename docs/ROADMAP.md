@@ -1,6 +1,6 @@
 # TH_MAYA_TOOLS 後續優化計畫（ROADMAP）
 
-> 2026-12-12：內部付費工具已從 repo 移除；以下相關段落保留為當時紀錄。
+> 2026-12-12：公司版權工具未包含在 repo 內；以下相關段落保留為當時紀錄。
 >
 > 建立 2026-11-09。**權威規則在頻道說明「Maya 工具開發」**，本檔只寫「接下來做什麼、怎麼算做完」。
 > 現況：2026-11-12 觸手波動 UI 已完成（commit `edeb4f7`），HEAD 以 `git log -1` 為準；階段 0（索引）、階段 1（GUI 拆檔）、階段 2（Class 段拆分）全部完成並 push；L3 自動驗證工具可用；可 import 工具：`fk_select`、`thTentacleWave`（另有 UI：`thTentacleWaveUI`）。
@@ -16,7 +16,7 @@
 - **任務 C**（2026-11-09，commit 見 git log）：`ThRigTools/tests/`，14 個測試（原 13 ok＋1 skip；2026-11-09 修 bug 後為 **14 ok＋0 skip**）、mutation 可轉紅，執行約 0.18 秒。
 - **觸手波動 v4**（2026-11-11，commit `92560e9`）：表達式拿掉 `time`，動態只靠 `wavePhase`；`waveSpeed`／尾端釘點移除。
 - **觸手波動 UI**（2026-11-12，commit `edeb4f7`）：`thTentacleWaveUI.py`（`ThUiOther` 獨立視窗＋`ThUiToolBox` 子類別）、`install_tentacleWave.py`（拖進 Maya 加 shelf 按鈕）、UI 契約測試 10 項、`l3_smoke_tw_ui.py` 畫面證據。順帶修掉 `thRemoveTentacleWaveF` 對「根控制器在世界層」的拆除失敗。
-- **內部付費工具模組化（2026-11-12 完成）**：相關工具已從 repo 移除，套件結構與量測細節不保留。
+- **公司版權工具模組化（2026-11-12 完成）**：相關工具未包含在 repo 內，套件結構與量測細節不保留。
 - **觸手波動 UI v2**（2026-11-12，commit `edeb4f7`）：`waveDirection`（正／反播放）、建立時可選主彎曲軸（鏈不是沿 X 時必用）、清空按鈕、數值框統一寬度；修掉「世界層根群組量不到鏈軸」與「命名空間節點會撞名／表達式建到根命名空間」；reference 節點改成明確擋下。測試 88/88。
 
 ## 任務順序：B → A → C
@@ -30,7 +30,7 @@
 
 ### B. 修三支安裝腳本的舊路徑 fallback（估 0.5–1h，風險低）
 
-**問題**：`install(free).py:14` 的 except 分支曾寫死已不存在的舊開發路徑。把安裝碼貼進 Maya Script Editor 執行時沒有 `__file__`，會落到這條死路徑。
+**問題**：`install.py:14` 的 except 分支曾寫死已不存在的舊開發路徑。把安裝碼貼進 Maya Script Editor 執行時沒有 `__file__`，會落到這條死路徑。
 （已於拆成獨立 repo 時改成由 `__file__` 推算。）
 
 **驗收**

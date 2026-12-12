@@ -11,14 +11,14 @@ import os
 import unittest
 
 INSTALLERS = [
-    "install(free).py",
+    "install.py",
     "install_tentacleWave.py",
     "install_tentacleSpring.py",
 ]
 
 #: 每支安裝檔「按鈕命令」要清掉的模組前綴（＝它會載入的程式）
 MODULE_PREFIXES = {
-    "install(free).py": "thRigToolsFiles.rig",
+    "install.py": "thRigToolsFiles.rig",
     "install_tentacleWave.py": "thRigToolsFiles.thTentacleWave",
     "install_tentacleSpring.py": "thRigToolsFiles.thTentacleSpring",
 }
@@ -66,10 +66,10 @@ class TestInstallers(unittest.TestCase):
             self.assertIn(prefix, source, name)
 
     def test_main_installer_reloads_shared_rig(self):
-        """免費主工具按鈕要清掉 rig 模組快取，按一下才會載到最新程式。"""
-        free = _readF("install(free).py")
-        self.assertIn("startswith('thRigToolsFiles.rig')", free)
-        self.assertIn("已載入", free)
+        """主工具按鈕要清掉 rig 模組快取，按一下才會載到最新程式。"""
+        source = _readF("install.py")
+        self.assertIn("startswith('thRigToolsFiles.rig')", source)
+        self.assertIn("已載入", source)
 
     def test_tentacle_installers_close_windows_and_print_version(self):
         """按鈕要先關掉所有舊視窗、載入後印出版本（避免又看到舊版）。"""

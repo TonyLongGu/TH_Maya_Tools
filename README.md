@@ -15,7 +15,7 @@ Maya 綁定（rig）與臉部工具集。整包是純 Python，不需要編譯�
 
 | 工具 | 進入點 | 做什麼 |
 | --- | --- | --- |
-| **ThRigTools 主工具** | `install(free).py` → `ThUiMain` | 綁定工作總視窗：選擇集、蒙皮關節／複製權重、改名鏡射、控制器編輯、IK 與曲線關節、blendShape／wrap／動力學、動畫工具（對齊 key、時間轉換、ARKit）等，分成六個 toolbox。 |
+| **ThRigTools 主工具** | `install.py` → `ThUiMain` | 綁定工作總視窗：選擇集、蒙皮關節／複製權重、改名鏡射、控制器編輯、IK 與曲線關節、blendShape／wrap／動力學、動畫工具（對齊 key、時間轉換、ARKit）等，分成六個 toolbox。 |
 | **fk_select** | 直接 import，無 UI | 選兩顆 FK 控制器，沿 FK 層級把同方向的控制器一次選起來（吃 DAG、parentConstraint、offsetParentMatrix）。 |
 | **Tentacle Spring** | `install_tentacleSpring.py` | 觸手跟隨模擬：拖根控制器，下游關節延遲跟隨；可 bake 成關鍵影格。 |
 | **Tentacle Wave** | `install_tentacleWave.py` | 觸手波動：用表達式驅動整條鏈的擺動，可指定軸、振幅、相位，可 bake。 |
@@ -46,13 +46,13 @@ Maya 綁定（rig）與臉部工具集。整包是純 Python，不需要編譯�
 
 1. 把整個 repo 放到要用的電腦上，路徑不拘（不要放在會被同步工具鎖住的網路磁碟）。
 2. 打開 Maya，把要用的安裝檔**拖進視窗**，或開 Script Editor 執行
-   `exec(open(r"<repo>\ThRigTools\install(free).py", encoding="utf-8").read())`。
+   `exec(open(r"<repo>\ThRigTools\install.py", encoding="utf-8").read())`。
 3. 目前 shelf 分頁會多一顆按鈕，按下去就開工具。重複安裝不會疊按鈕，會換成最新版。
 4. 安裝檔只動 shelf，不動場景；場景端的安裝（屬性、節點）是工具視窗裡的按鈕負責。
 
 | 安裝檔 | shelf 按鈕 | 開的視窗 |
 | --- | --- | --- |
-| `ThRigTools/install(free).py` | 圖示 `icon.png`（annotation `TH RIG TOOLS`） | `ThUiMain`（另有啟動 logo 視窗） |
+| `ThRigTools/install.py` | 圖示 `icon.png`（annotation `TH RIG TOOLS`） | `ThUiMain`（另有啟動 logo 視窗） |
 | `ThRigTools/install_tentacleSpring.py` | `TS`（annotation `Tentacle Spring`） | 觸手跟隨模擬 |
 | `ThRigTools/install_tentacleWave.py` | `TW`（annotation `Tentacle Wave`） | 觸手波動 |
 
@@ -72,7 +72,7 @@ inst.thRemoveMenusF()
 ```
 Th_Maya_Tools/
   ThRigTools/
-    install(free).py            主工具安裝檔
+    install.py                  主工具安裝檔
     install_tentacleSpring.py   Tentacle Spring 安裝檔
     install_tentacleWave.py     Tentacle Wave 安裝檔
     tests/                      測試（mayapy + unittest）
@@ -123,6 +123,9 @@ $env:MAYA_SKIP_USERSETUP_PY="1"
 - 部分文件（`docs/`）是開發過程的紀錄，裡面的行號與 commit 參照的是當時的版本。
 
 ## 授權
+
+本 repo 是這套工具的公開子集；未包含在 repo 內的工具屬公司版權，不隨本 repo 發布。
+repo 內可見的程式碼與素材，授權以以下各項為準。
 
 - 程式碼：MIT License，見 `LICENSE`（Copyright (c) 2026 TonyLongGu）。
 - `ThRigTools/thRigToolsFiles/files/font/NotoSansTC-VF.ttf`：SIL Open Font License 1.1，

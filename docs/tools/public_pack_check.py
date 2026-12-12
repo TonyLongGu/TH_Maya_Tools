@@ -1,19 +1,19 @@
 # -*- coding:utf-8 -*-
-"""免費版打包檢查：實際跑一次 _other/thCopyToDesktopF.py，確認已移除的付費工具不會被帶回。
+"""公開子集打包檢查：實際跑一次 _other/thCopyToDesktopF.py，確認未包含的公司版權工具不會被帶回。
 
 用法（mayapy 或任何 Python 3 皆可，不需要 Maya 環境）：
-    mayapy docs\\tools\\free_pack_check.py                 # 打包到 %TEMP%\\opencode\\freepack_check_<時間>
-    mayapy docs\\tools\\free_pack_check.py D:\\some\\dir    # 指定「桌面模擬根目錄」
+    mayapy docs\\tools\\public_pack_check.py                 # 打包到 %TEMP%\\opencode\\publicpack_check_<時間>
+    mayapy docs\\tools\\public_pack_check.py D:\\some\\dir    # 指定「桌面模擬根目錄」
 
 做法：把 thCopyToDesktopF.py 當 __main__ 執行（用它自己的排除清單，不是另抄一份），
 只把 USERPROFILE 指到指定目錄，所以打包結果落在 <root>\\Desktop\\ThRigTools_v21-26_<日期>，
 不會動到使用者真正的桌面。
 
-dd／m7s 已從 repo 移除；這個檢查留下來當保險，避免日後又把它們放回去。
+dd／m7s 未包含在 repo 內；這個檢查留下來當保險，避免日後又把它們放回去。
 
 檢查項：
-  1. thRigToolsFiles/dd/          不存在（付費工具 dd 整個資料夾）
-  2. thRigToolsFiles/m7s/         不存在（付費工具 m7s 整個資料夾）
+  1. thRigToolsFiles/dd/          不存在（公司版權工具 dd 整個資料夾）
+  2. thRigToolsFiles/m7s/         不存在（公司版權工具 m7s 整個資料夾）
   3. thRigToolsFiles/m7s.py       不存在（舊單檔也不能殘留）
   4. install_DD.py / install_M7S.py 不存在
   5. thRigToolsFiles/rig/core.py  存在（證明複製真的有跑，不是空包）
@@ -35,7 +35,7 @@ def main(argv):
         return 1
     root = argv[1] if len(argv) > 1 else os.path.join(
         os.environ.get('TEMP', r'C:\Windows\Temp'), 'opencode',
-        'freepack_check_%s' % time.strftime('%Y%m%d-%H%M%S'))
+        'publicpack_check_%s' % time.strftime('%Y%m%d-%H%M%S'))
     root = os.path.abspath(root)
     os.makedirs(os.path.join(root, 'Desktop'), exist_ok=True)
 
@@ -56,8 +56,8 @@ def main(argv):
     files_dir = os.path.join(dest, 'thRigToolsFiles')
 
     checks = [
-        ('thRigToolsFiles/dd 不存在（付費工具）', not os.path.exists(os.path.join(files_dir, 'dd'))),
-        ('thRigToolsFiles/m7s 不存在（付費工具）', not os.path.exists(os.path.join(files_dir, 'm7s'))),
+        ('thRigToolsFiles/dd 不存在（公司版權工具）', not os.path.exists(os.path.join(files_dir, 'dd'))),
+        ('thRigToolsFiles/m7s 不存在（公司版權工具）', not os.path.exists(os.path.join(files_dir, 'm7s'))),
         ('thRigToolsFiles/m7s.py 不存在（舊單檔）',
          not os.path.exists(os.path.join(files_dir, 'm7s.py'))),
         ('install_DD.py 不存在', not os.path.isfile(os.path.join(dest, 'install_DD.py'))),

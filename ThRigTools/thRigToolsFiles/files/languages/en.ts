@@ -1915,8 +1915,8 @@ do you want to perform a rename?</translation>
     </message>
     <message>
         <location filename="../../rig/ui/toolboxes_2.py" line="287"/>
-        <source>本程式為免費工具，請勿隨意串改內容圖利，若想分享本工具，請附上作者簡介!</source>
-        <translation>this program is a free tool. please do not modify its content for personal gain. if you wish to share this tool, please include the author&apos;s introduction.</translation>
+        <source>本工具以 MIT License 發布，詳見 LICENSE</source>
+        <translation>this tool is released under the MIT License. see LICENSE for details.</translation>
     </message>
     <message>
         <location filename="../../rig/ui/toolboxes_6.py" line="385"/>

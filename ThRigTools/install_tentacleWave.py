@@ -21,7 +21,7 @@
 
 注意
 ----
-* 只加／刪 shelf 按鈕，不動場景、不改 install(free).py 等既有安裝檔。
+* 只加／刪 shelf 按鈕，不動場景、不改 install.py 等既有安裝檔。
 * 這支工具不需要 ThUiMain；主工具列整合是之後的事（見 thTentacleWaveUI
   檔案開頭的 B 用法）。
 """

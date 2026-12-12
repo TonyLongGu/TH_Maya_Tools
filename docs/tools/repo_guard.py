@@ -18,8 +18,8 @@
   * ``README.md``：只放行含 Maya 安裝範例的那一行
     （``C:\\Program Files\\Autodesk\\Maya2027\\bin\\mayapy.exe``）。
   * ``docs/tools/maya_env.py``：這個檔案的工作就是列出各版本 Maya 的安裝根目錄。
-  * ``docs/tools/free_pack_check.py``：封裝檢查腳本，內容保留原樣，含範例路徑與
-    被移除工具的名稱。
+  * ``docs/tools/public_pack_check.py``：封裝檢查腳本，內容保留原樣，含範例路徑與
+    未包含工具的名稱。
   * ``docs/tools/repo_guard.py``：本檔本身保存了要搜尋的字串。
 """
 
@@ -36,7 +36,7 @@ TEXT_SUFFIXES = {'.py', '.md', '.json', '.ts', '.txt', '.yml', '.yaml'}
 # 以 repo 相對路徑（正斜線）表示，整檔放行。
 ALLOWED_FILES = {
     'docs/tools/maya_env.py',
-    'docs/tools/free_pack_check.py',
+    'docs/tools/public_pack_check.py',
     'docs/tools/repo_guard.py',
 }
 

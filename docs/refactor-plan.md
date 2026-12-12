@@ -5,11 +5,11 @@
 > 本次沒有修改任何程式碼；唯一寫入的檔案是本報告 `docs/refactor-plan.md`。
 > 本次沒有開 Maya GUI。基線測試是用 `mayapy` 跑既有 `ThRigTools/tests/run_tests.py`，結果見 §6。
 > 行號以目前 repo 的檔案內容為準。任務說明提到 `core.py` 4,880 行，本次 AST 實測是 **5,319 行**（應是版本差異）；本報告一律以實測值為準。
-> **2026-12-12 Slice 0 更新**：已合併 main `8fd4dd0`（移除內部付費工具），並重算基線。以下凡提到內部工具星號依賴、2021–2026 相容、322 項基線的段落均已改寫或標註。
+> **2026-12-12 Slice 0 更新**：已合併 main `8fd4dd0`（移除公司版權工具），並重算基線。以下凡提到內部工具星號依賴、2021–2026 相容、322 項基線的段落均已改寫或標註。
 
 ## 0. 先看這 9 件事
 
-1. **這包不是「20 個獨立模組」，而是一個大型 facade。** `rig/__init__.py` 對外提供 394 個非 dunder 名稱、`__all__` 388 個。內部付費工具已在 `8fd4dd0` 移除，現在只剩 rig 自己的 UI、安裝檔與測試依賴這些名字；約束降為「單一工具內自我一致即可」，但 `test_contract.py` 的符號數仍要重算（本次重算 394／388／353 未變）。
+1. **這包不是「20 個獨立模組」，而是一個大型 facade。** `rig/__init__.py` 對外提供 394 個非 dunder 名稱、`__all__` 388 個。公司版權工具已在 `8fd4dd0` 移除，現在只剩 rig 自己的 UI、安裝檔與測試依賴這些名字；約束降為「單一工具內自我一致即可」，但 `test_contract.py` 的符號數仍要重算（本次重算 394／388／353 未變）。
 2. **真正的耦合點是 `_boot.py` 的兩個裝飾器。** `thGetSysMessageF`（`_boot.py:79`）吃掉所有例外，只把 traceback 丟到 UI log；`thDoUndoF`（`_boot.py:132`）開 undo chunk 後沒有 `try/finally`。UI 約有 **219–221 個方法用 undo、226 個方法用 message**；core 幾乎不靠它們。
 3. **UI 的 6 個 toolbox 是複製貼上的面板骨架。** 77 個面板類別、約 463 個按鈕事件、112 個 `funcList` 指令；大量 `__init__` 是 100–350 行的線性 UI 建構。這是最值得抽共用層的地方，但必須先有回歸測試。
 4. **場景資料用 `eval()` 讀回。** `.notes` 屬性存 Python repr，再由 `eval(cmds.getAttr(...))` 還原；rig 內至少 40 處。這是安全、版本相容與錯誤處理的共同風險，不建議第一個切片就動。
@@ -26,7 +26,7 @@
 ### 1.1 依賴方向（實際 import 關係）
 
 ```text
-ThRigTools/install(free).py
+ThRigTools/install.py
         │  import thRigToolsFiles.rig
         ▼
 rig/__init__.py ── star re-export ──► _boot.py
@@ -36,7 +36,7 @@ rig/__init__.py ── star re-export ──► _boot.py
         │                              ui/*
         │
         └── tests/*.py            import thRigToolsFiles.rig as rig
-                                  （內部付費工具已於 8fd4dd0 移除）
+                                  （公司版權工具已於 8fd4dd0 移除）
 ```
 
 - 原本依賴內部工具的星號消費者已不存在；外部只剩安裝檔、rig 自身 UI 與測試。
@@ -60,7 +60,7 @@ rig/__init__.py ── star re-export ──► _boot.py
 | `rig/__init__.py` | 199 | 套件 facade：星號 re-export、三階段 globals 注入、公開名單固定 | 394 個非 dunder 名稱、`__all__` 388、`ThUiMain`／`ThInitUi` 等 | 全部 rig 子模組 | 安裝檔／tests | 執行期改別人的 namespace；順序敏感；迴圈依賴靠手動固定點；改名可能讓 UI 在「按下按鈕」時才 `NameError`（內部工具已移除，不再有外部星號消費者） |
 | `rig/__main__.py` | 20 | `python -m thRigToolsFiles.rig` 的測試入口 | 模組執行 | `maya.cmds` | 直接執行 | `try/except: pass`；只做 smoke，不是回歸測試 |
 | `ui/__init__.py` | 52 | UI 子套件入口；載入順序 widgets→toolboxes→main→progress；跨模組 `setdefault` 注入 | re-export 所有 UI 類 | 全部 UI 子模組 | `rig/__init__` | 與 rig 層同樣的 globals 注入；子模組名稱最後被移除，除錯時不好找來源 |
-| `ui/main.py` | 865 | 主視窗外殼、logo、時間範圍／資料列 widget、driven key 刪除面板 | `ThUiMain`、`ThUiLogoShow`、`ThUiTimeRangeBox`、`ThUiCreateFaceCtrlData`、`ThUiCtrlStyleListData`、`ThUiLineBox*`、`ThUiToolBoxDeleteDvKey` | `.._boot *`、`..core *`、`.widgets *` | `ui/__init__`、`rig/__init__`、`install(free).py` | `__init__` 第 41–42 行把 `toolBoxListF()` 呼叫兩次（疑似重複建整個面板，待確認是否刻意）；`closeEvent(self)` 少收 event 參數（`main.py:203`，待確認 Qt 實際呼叫行為）；UI 直接 `cmds.*` 21 次 |
+| `ui/main.py` | 865 | 主視窗外殼、logo、時間範圍／資料列 widget、driven key 刪除面板 | `ThUiMain`、`ThUiLogoShow`、`ThUiTimeRangeBox`、`ThUiCreateFaceCtrlData`、`ThUiCtrlStyleListData`、`ThUiLineBox*`、`ThUiToolBoxDeleteDvKey` | `.._boot *`、`..core *`、`.widgets *` | `ui/__init__`、`rig/__init__`、`install.py` | `__init__` 第 41–42 行把 `toolBoxListF()` 呼叫兩次（疑似重複建整個面板，待確認是否刻意）；`closeEvent(self)` 少收 event 參數（`main.py:203`，待確認 Qt 實際呼叫行為）；UI 直接 `cmds.*` 21 次 |
 | `ui/progress.py` | 112 | 進度條 dialog；同步主視窗進度 | `ThUiProgressBar` | `.._boot *`、`..core *`、`.widgets *` | `ui/__init__`、core 方法透過注入 | `time.sleep(.2)` 在 UI 執行緒；`processEvents()` 重入；直接依賴 `ThUiMain.instanceCls` |
 | `ui/widgets.py` | 1,033 | 通用 Qt 元件與 toolbox 基底 | `ThUiTreeWidget`、`ThUiPlainTextEdit`、`ThUiSplitter`、`ThUiFlowLayout`、`ThUiSelectFolders`、`ThUiScrollAreaWithAnimation`、`ThUiFormLayout`、`ThUiLabelAnnotation`、`ThUiFieldLabel`、`ThCheckButton`、`ThUiPushButton`、`ThUiAppPushButton`、`ThUiFrameGrp`、`ThUiSeparationLine`、`ThUiFontComboBox`、`ThUiListWidget`、`ThUiDoubleSpinBox`、`ThUiSpinBox`、`ThUiComboBox`、`ThUiSlider`、`ThUiCheckBox`、`ThUiRadioButtonBox`、`ThUiToolBoxTopBtn`、`ThUiToolBox`、`ThUiModifyClassData`、`ThUiOther` | `.._boot *`、`..core *` | 所有 toolboxes、main、progress；外部 `thTentacleSpringUI`／`thTentacleWaveUI` | 沒有 `cmds`（分層乾淨）；但 4 個 widget 類別目前零引用（`ThUiTreeWidget`、`ThUiFlowLayout`、`ThUiSelectFolders`、`ThCheckButton`，待確認是否為舊版遺留） |
 | `ui/toolboxes_1.py` | 2,442 | 9 個面板：通用工具集、選擇集、選擇類別、骨骼工具集、編輯骨骼、複製權重、編輯權重、smooth weight、soft to skin | 9 個 `ThUiToolBox*` 類 | `.._boot *`、`..core *`、`.widgets *` | `ui/__init__`；實例由 `ui/main.py` 建立 | 9 個 `__init__` 共 175–294 行；129 處 `cmds`；38 個 undo／42 個 message 裝飾器；面板骨架與其他 toolbox 大量重複 |
@@ -782,7 +782,7 @@ GUI 下 2 項已知不適用（`test_tentacle_spring.py`）；判斷方式是 `c
 - `rig/` 頂層符號：**353**（241 class＋112 function）
 - `rig/` 總行數：**31,780**
 - 測試：**295 項全過**（9 個 test_*.py；mayapy／Maya 2027.1，7.3 秒）；Slice 0 新增 6 項後為 **301 項**
-- 註：內部付費工具已移除，上述 rig 數字不變；但那些工具的 461／478 個名字與 394 公開名的外部約束已失效。
+- 註：公司版權工具已移除，上述 rig 數字不變；但那些工具的 461／478 個名字與 394 公開名的外部約束已失效。
 
 
 ---

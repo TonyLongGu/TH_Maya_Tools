@@ -117,7 +117,7 @@ if __name__ == "__main__":
         os.path.join(scriptDir),
     ]
 
-    # 內部付費工具已從 repo 移除，不再需要額外排除
+    # 公司版權工具未包含在 repo 內，不再需要額外排除
     excludeFilesList = []
     
     # 執行複製功能並傳入排除名單
