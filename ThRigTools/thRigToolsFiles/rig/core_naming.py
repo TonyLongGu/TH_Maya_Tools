@@ -682,9 +682,9 @@ class ThCopyWeightApi:
             self.getWeightDataF(mesh)
             weightList = [0 if w < value else w for w in self.data[1]]
             self.data[1] = weightList
-        # 重整權重
-        self.reWeightF()
-        self.setWeightDataF(False)
+            # 重整權重並寫回同一顆 mesh（多選時每顆都要處理）
+            self.reWeightF()
+            self.setWeightDataF(False)
 
     def reWeightF(self, toLlist=False):
         """權重值轉換0至1區間"""

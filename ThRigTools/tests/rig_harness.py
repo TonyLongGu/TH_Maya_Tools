@@ -38,6 +38,82 @@ def jointChainF(count=3, spacing=1.0, prefix='j'):
     return joints
 
 
+def skinClusterF(mesh, joints, **kwargs):
+    """建立 skinCluster（預設用工具現行參數 mi=5／dr=4.0／tsb=True）。"""
+    params = dict(mi=5, dr=4.0, tsb=True)
+    params.update(kwargs)
+    return cmds.skinCluster(joints, mesh, **params)[0]
+
+
+def skinNodeF(mesh):
+    """回傳 mesh 的 skinCluster 節點；沒有 skin 時回傳 None。"""
+    for node in cmds.listHistory(mesh, pruneDagObjects=True) or []:
+        if cmds.nodeType(node) == 'skinCluster':
+            return node
+    return None
+
+
+def skinWeightsF(mesh):
+    """回傳每個 vertex 的 {influence: weight}；沒有 skin 時回傳 None。
+
+    用 skinPercent 查詢而不是 weightList.weights：Maya 會把 0 權重壓縮，
+    weightList 的長度不一定等於 influence 數。
+    """
+    node = skinNodeF(mesh)
+    if not node:
+        return None
+    influences = cmds.skinCluster(node, q=True, inf=True)
+    out = []
+    for i, _vtx in enumerate(cmds.ls(mesh + '.vtx[*]', fl=True)):
+        weights = cmds.skinPercent(
+            node, '%s.vtx[%d]' % (mesh, i), q=True, v=True)
+        out.append(dict(zip(influences, weights)))
+    return out
+
+
+def setVertexWeightF(mesh, index, weights):
+    """把單一 vertex 的權重設成 weights（{joint: value}，其餘歸零）。"""
+    node = skinNodeF(mesh)
+    cmds.skinPercent(node, '%s.vtx[%d]' % (mesh, index),
+                     tv=[(joint, value) for joint, value in weights.items()])
+
+
+def setAllSkinWeightsF(mesh, weights):
+    """把 mesh 每個 vertex 都設成同一組 {joint: value} 權重。"""
+    count = len(cmds.ls(mesh + '.vtx[*]', fl=True))
+    for i in range(count):
+        setVertexWeightF(mesh, i, weights)
+
+
+def gradientSkinF(mesh, joints):
+    """給測試用的三種權重梯度，讓每個 vertex 的 influence 不盡相同。"""
+    patterns = [{joints[0]: 0.7, joints[1]: 0.2, joints[2]: 0.1},
+                {joints[0]: 0.1, joints[1]: 0.7, joints[2]: 0.2},
+                {joints[0]: 0.2, joints[1]: 0.1, joints[2]: 0.7}]
+    count = len(cmds.ls(mesh + '.vtx[*]', fl=True))
+    for i in range(count):
+        setVertexWeightF(mesh, i, patterns[i % 3])
+
+
+def assertSkinWeightsCloseF(mesh, expected, delta=1e-4, message=''):
+    """斷言 mesh 每個 vertex 的權重與 expected（skinWeightsF 格式）相符。"""
+    got = skinWeightsF(mesh)
+    if got is None:
+        raise AssertionError('{}物件沒有 skinCluster：{}'.format(message, mesh))
+    if len(got) != len(expected):
+        raise AssertionError('{}vertex 數不符：{} vs {}'
+                             .format(message, len(got), len(expected)))
+    for i, (g, e) in enumerate(zip(got, expected)):
+        if set(g) != set(e):
+            raise AssertionError('{}vtx[{}] influence 不符：{} vs {}'
+                                 .format(message, i, sorted(g), sorted(e)))
+        for joint in e:
+            if abs(g[joint] - e[joint]) > delta:
+                raise AssertionError(
+                    '{}vtx[{}].{} 權重不符：got={} expected={}'
+                    .format(message, i, joint, g[joint], e[joint]))
+
+
 def namesF(objs):
     """回傳每個物件的短名（long name 的最後一段）；物件不存在時該項為 None。"""
     out = []

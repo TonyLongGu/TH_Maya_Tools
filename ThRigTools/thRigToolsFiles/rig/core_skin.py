@@ -878,81 +878,80 @@ class ThCopySkinAndWeight:
         self.objSize = len(self.objList)
 
     def copySkinF(self):
-        """複製 skin"""
-        # 如果不是兩個列表要做對應的話
-        # 直接找 refList 的 joints skin objList
-        if self.refSize > 1 and self.objSize == 1 or self.refSize == 1 and self.objSize > 1:
-            # 找 ref 的 joint
+        """複製 skin。
+
+        回傳最後一個目標的 skinCluster；空列表回傳 None。
+        列表數量不是 1 對 N、N 對 1 或 N 對 N 時丟出 ValueError；
+        目標與來源都沒有 skinCluster 時也丟出 ValueError，不再讓
+        skinNode 保持未定義。
+        """
+        if self.refSize > 1 and self.objSize == 1:
+            jobs = [(thFindSkinJointF(self.refList), self.objList[0])]
+        elif self.refSize == 1 and self.objSize > 1:
             joints = thFindSkinJointF(self.refList)
-            for i, obj in enumerate(self.objList):
-                # 找 obj 的 skin node
-                skinNode = thFindSkinNodeF([obj])
-                if joints and not skinNode:
-                    # skin obj
-                    skinNode = cmds.skinCluster(joints, obj, mi=5, dr=4.0, tsb=True)
+            jobs = [(joints, obj) for obj in self.objList]
         elif self.refSize == self.objSize:
-            for i, ref in enumerate(self.refList):
-                joints = thFindSkinJointF([ref])
-                skinNode = thFindSkinNodeF([self.objList[i]])
-                if joints and not skinNode:
-                    skinNode = cmds.skinCluster(joints, self.objList[i], mi=5, dr=4.0, tsb=True)
-        return skinNode[0]
+            jobs = [(thFindSkinJointF([ref]), obj)
+                    for ref, obj in zip(self.refList, self.objList)]
+        else:
+            raise ValueError(
+                '來源與目標列表數量不匹配: ref={}, obj={}'
+                .format(self.refSize, self.objSize))
+        skinNode = None
+        for joints, obj in jobs:
+            found = thFindSkinNodeF([obj])
+            if found:
+                skinNode = found[0]
+            elif joints:
+                skinNode = cmds.skinCluster(
+                    joints, obj, mi=5, dr=4.0, tsb=True)[0]
+            else:
+                raise ValueError(
+                    '找不到 skinCluster 可複製: {}'.format(obj))
+        return skinNode
+
+    def _copyOneF(self, ref, obj, mode, uv=None):
+        """單次 copySkinWeights；四種模式只差 uv 與 ia。"""
+        if mode == 'uv':
+            return cmds.copySkinWeights(
+                ref, obj, uv=list(uv), nm=True,
+                sa='closestPoint', ia='closestJoint')
+        return cmds.copySkinWeights(
+            ref, obj, nm=True, sa='closestPoint', ia=mode)
+
+    def _copyUvF(self):
+        """uv 模式：依列表形狀挑選 uv set。"""
+        refUv = cmds.polyUVSet(self.refList, q=True, cuv=True)
+        objUv = cmds.polyUVSet(self.objList, q=True, cuv=True)
+        if self.refSize > 1 and self.objSize == 1:
+            sys.stdout.write(ThLanguage.tr('無法使用此模式!'))
+            return
+        if self.refSize == self.objSize:
+            for i, obj in enumerate(self.objList):
+                self._copyOneF(
+                    self.refList[i], obj, 'uv',
+                    uv=(refUv[i], objUv[i]))
+        elif self.refSize == 1 and self.objSize > 1:
+            for i, obj in enumerate(self.objList):
+                self._copyOneF(
+                    self.refList[0], obj, 'uv',
+                    uv=(refUv[0], objUv[i]))
 
     def copyWeightF(self, mode='closestJoint'):
         """複製 weight"""
-        # 如果使用 uv 模式
         if mode == 'uv':
-            refUv = cmds.polyUVSet(self.refList, q=True, cuv=True)
-            objUv = cmds.polyUVSet(self.objList, q=True, cuv=True)
-            if self.refSize > 1 and self.objSize == 1:
-                sys.stdout.write(ThLanguage.tr('無法使用此模式!'))
-                return
-            elif self.refSize == self.objSize:
-                for i, obj in enumerate(self.objList):
-                    cmds.copySkinWeights(
-                        self.refList[i], obj, uv=[refUv[i], objUv[i]], nm=True,
-                        sa='closestPoint', ia='closestJoint')
-            elif self.refSize == 1 and self.objSize > 1:
-                for i, obj in enumerate(self.objList):
-                    cmds.copySkinWeights(
-                        self.refList[0], obj, uv=[refUv[0], objUv[i]], nm=True,
-                        sa='closestPoint', ia='closestJoint')
-        elif mode == 'closestJoint':
-            if self.refSize > 1 and self.objSize == 1:
-                cmds.copySkinWeights(
-                    self.refList, self.objList[0], nm=True, sa='closestPoint', ia='closestJoint')
-            elif self.refSize == self.objSize:
-                for i, obj in enumerate(self.objList):
-                    cmds.copySkinWeights(
-                        self.refList[i], obj, nm=True, sa='closestPoint', ia='closestJoint')
-            elif self.refSize == 1 and self.objSize > 1:
-                for obj in self.objList:
-                    cmds.copySkinWeights(
-                        self.refList[0], obj, nm=True, sa='closestPoint', ia='closestJoint')
-        elif mode == 'oneToOne':
-            if self.refSize > 1 and self.objSize == 1:
-                cmds.copySkinWeights(
-                    self.refList, self.objList[0], nm=True, sa='closestPoint', ia='oneToOne')
-            elif self.refSize == self.objSize:
-                for i, obj in enumerate(self.objList):
-                    cmds.copySkinWeights(
-                        self.refList[i], obj, nm=True, sa='closestPoint', ia='oneToOne')
-            elif self.refSize == 1 and self.objSize > 1:
-                for obj in self.objList:
-                    cmds.copySkinWeights(
-                        self.refList[0], obj, nm=True, sa='closestPoint', ia='oneToOne')
-        elif mode == 'name':
-            if self.refSize > 1 and self.objSize == 1:
-                cmds.copySkinWeights(
-                    self.refList, self.objList[0], nm=True, sa='closestPoint', ia='name')
-            elif self.refSize == self.objSize:
-                for i, obj in enumerate(self.objList):
-                    cmds.copySkinWeights(
-                        self.refList[i], obj, nm=True, sa='closestPoint', ia='name')
-            elif self.refSize == 1 and self.objSize > 1:
-                for obj in self.objList:
-                    cmds.copySkinWeights(
-                        self.refList[0], obj, nm=True, sa='closestPoint', ia='name')
+            self._copyUvF()
+            return
+        if mode not in ('closestJoint', 'oneToOne', 'name'):
+            return
+        if self.refSize > 1 and self.objSize == 1:
+            self._copyOneF(self.refList, self.objList[0], mode)
+        elif self.refSize == self.objSize:
+            for i, obj in enumerate(self.objList):
+                self._copyOneF(self.refList[i], obj, mode)
+        elif self.refSize == 1 and self.objSize > 1:
+            for obj in self.objList:
+                self._copyOneF(self.refList[0], obj, mode)
 
     def setMaxInfluencesF(self):
         # set ref max influences
