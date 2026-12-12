@@ -608,22 +608,31 @@ class ThRenameExchange:
         for objB, oldNameA in zip(listB, listA):
             if objB is None:
                 continue
-            cmds.rename(objB, oldNameA)
+            cmds.rename(
+                objB, ThRemoveDuplicateNames.leafNameF(oldNameA))
         # 步驟 3：將暫名改為 listB 的原名（跳過 None）
         for temp, oldNameB in zip(tempNames, listB):
             if temp is None or oldNameB is None:
                 continue
-            cmds.rename(temp, oldNameB)
+            cmds.rename(
+                temp, ThRemoveDuplicateNames.leafNameF(oldNameB))
 
 
 class ThRenameClearLen:
     """清除長度"""
 
     def __init__(self, list_, dir):
-        dirLen = '[dir:]' if dir > 0 else '[:dir]'
         for n in list_:
-            newName = eval('"{}"{}'.format(n, dirLen))
-            cmds.rename(n, newName)
+            cmds.rename(
+                n, ThRenameClearLen.clearLenNameF(n, dir))
+
+    @staticmethod
+    def clearLenNameF(name, length):
+        """依長度裁切短名：正數去頭、負數去尾（維持原本 eval 切片語意）。"""
+        leaf = ThRemoveDuplicateNames.leafNameF(name)
+        if length > 0:
+            return leaf[length:]
+        return leaf[:length]
 
 
 class ThCopyWeightApi:
@@ -1484,12 +1493,48 @@ class ThRemoveDuplicateNames:
         self.newObjs = []
         self.newObjsShape = []
 
+    @staticmethod
+    def leafNameF(name):
+        """回傳節點短名（去掉 `|` 相對／完整路徑）。namespace 前綴保留。"""
+        return str(name).rsplit('|', 1)[-1]
+
+    @staticmethod
+    def makeUniqueShortNameF(name):
+        """算「去尾數字 + `#`」的候選名；`#` 交給 Maya 展開成可用編號。"""
+        leaf = ThRemoveDuplicateNames.leafNameF(name)
+        return '{}#'.format(thRemoveStrNumF(leaf, False)[0])
+
+    @staticmethod
+    def combineAffixF(name, affix, mode='front'):
+        """把前綴／後綴接到短名上；不把 `|` 路徑帶進新名稱。"""
+        leaf = ThRemoveDuplicateNames.leafNameF(name)
+        if mode == 'back':
+            return '{}{}'.format(leaf, affix)
+        return '{}{}'.format(affix, leaf)
+
+    @staticmethod
+    def applyAffixF(objs, affix, mode='front'):
+        """對物件套用前綴／後綴；撞名時補 `#` 讓 Maya 編號。"""
+        newNames = []
+        for obj in objs:
+            newName = ThRemoveDuplicateNames.combineAffixF(obj, affix, mode)
+            leaf = ThRemoveDuplicateNames.leafNameF(obj)
+            if newName != leaf and cmds.objExists(newName):
+                newName += '#'
+            newNames.append(cmds.rename(obj, newName))
+        return newNames
+
     def findShapeF(self, objs=None):
         doObjs = objs if objs else self.objs
         shapeList = []
         if self.findShape:
-            shapeList = cmds.listRelatives(doObjs, f=True, s=True)
-            shapeList = cmds.ls(shapeList)
+            # listRelatives 遇到 shape／已改名節點會拋錯，先濾掉非 transform。
+            transformList = [obj for obj in doObjs
+                             if obj and cmds.objExists(obj)
+                             and cmds.objectType(obj, isAType='transform')]
+            if transformList:
+                shapeList = cmds.listRelatives(transformList, f=True, s=True) or []
+                shapeList = cmds.ls(shapeList)
         return shapeList
 
     def doRenameF(self):
@@ -1510,9 +1555,8 @@ class ThRemoveDuplicateNames:
         for i, n in sort:
             obj = cmds.ls(n[1:], l=False)[0]
             if '|' in obj:
-                reObjClear = obj.split('|')[-1]  # 分割字符
-                reObjClear = thRemoveStrNumF(reObjClear, False)[0]  # 去掉尾數字
-                longNameDict[i] = cmds.rename(n, f'{reObjClear}#')
+                longNameDict[i] = cmds.rename(
+                    n, ThRemoveDuplicateNames.makeUniqueShortNameF(obj))
             else:
                 longNameDict[i] = obj
         newObjs = [longNameDict[i] for i in range(objsLen)]  # 還原列表

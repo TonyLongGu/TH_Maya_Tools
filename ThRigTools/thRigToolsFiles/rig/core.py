@@ -2200,15 +2200,18 @@ def thTypeF(objs):
 
 def thClearStrF(list_, str_):
     """清除指定字符"""
-    newNameList = []
+    renamedList = []
     for n in list_:
-        newName = n.replace(str_, '')
-        newNameList.append(newName)
-        if newName != n:
-            cmds.rename(n, newName)
-    cmds.select(newNameList, r=True)
-    # 清除重複名稱
-    ThRemoveDuplicateNames(newNameList).doRenameF()
+        # 只對短名取代：`grp|obj` 相對路徑直接代換會把 `|` 帶進新名稱。
+        leaf = n.split('|')[-1]
+        newName = leaf.replace(str_, '')
+        if newName != leaf:
+            renamedList.append(cmds.ls(cmds.rename(n, newName), long=True)[0])
+        else:
+            renamedList.append(cmds.ls(n, long=True)[0])
+    rdn = ThRemoveDuplicateNames(renamedList)
+    rdn.doRenameF()
+    cmds.select(rdn.newObjs or renamedList, r=True)
 
 
 def thJointDrawStyleF(joints):
@@ -2367,21 +2370,25 @@ def thBatchRenameF(objs, name, changeChildren=False):
         for obj in objs:
             newName.append(cmds.rename(obj, name + '#'))
     else:
-        # 取得新列表
-        newList = []
+        groups = []
         for obj in objs:
-            allChildList = []
-            childList = cmds.listRelatives(obj, ad=True)
-            if childList:
-                allChildList = childList
-            allChildList.append(obj)
-            newList.append(allChildList[::-1])
-        # rename
+            rootLong = cmds.ls(obj, long=True)[0]
+            nodes = [rootLong] + (cmds.listRelatives(rootLong, ad=True, f=True) or [])
+            nodes = sorted(set(nodes), key=lambda p: p.count('|'), reverse=True)
+            entries = []
+            groupIndex = len(groups)
+            for i, node in enumerate(nodes):
+                depth = node.count('|')
+                tempName = cmds.rename(
+                    node, '__thBatchRename_{}_{}__'.format(groupIndex, i))
+                entries.append((depth, tempName))
+            entries.sort(key=lambda item: item[0])
+            groups.append(entries)
         index1 = 1
-        for list_ in newList:
-            for n in list_:
+        for entries in groups:
+            for _depth, tempName in entries:
                 newName.append(
-                    cmds.rename(n, '{}{}_#'.format(name, index1)))
+                    cmds.rename(tempName, '{}{}_#'.format(name, index1)))
             index1 += 1
     return newName
 

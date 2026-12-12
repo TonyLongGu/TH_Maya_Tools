@@ -655,12 +655,7 @@ class ThUiToolBoxRename(ThUiToolBox):
             return
         prefix = self.prefixText.text()
         mode = self.prefixModeList[self.prefixMode.isCheckedIdF()][1]
-        if mode == 'front':
-            for obj in selectList:
-                cmds.rename(obj, prefix + obj)
-        elif mode == 'back':
-            for obj in selectList:
-                cmds.rename(obj, obj + prefix)
+        ThRemoveDuplicateNames.applyAffixF(selectList, prefix, mode)
 
     @thDoUndoF
     @thGetSysMessageF
@@ -668,8 +663,10 @@ class ThUiToolBoxRename(ThUiToolBox):
         sel = cmds.ls(sl=True)
         rdn = ThRemoveDuplicateNames(sel)
         rdn.doRenameF()
+        # 用改名後的節點清單；原本的 sel 在去重後已失效（相對路徑找不到）。
+        targets = rdn.newObjs if sel else []
         thBatchRenameF(
-            sel, self.renameText.text(), self.renameIfChange.isChecked())
+            targets, self.renameText.text(), self.renameIfChange.isChecked())
 
     @thDoUndoF
     @thGetSysMessageF
