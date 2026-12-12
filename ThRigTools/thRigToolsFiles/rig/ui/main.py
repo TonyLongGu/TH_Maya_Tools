@@ -39,7 +39,6 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         self.layout.addWidget(self.splitter)
         #
         self.toolBoxListF()  # 工具列表
-        self.toolBoxListF()  # 工具列表
         self.logF()  # 日誌
         self.progressBarF()  # 進度條
         # 設置 color
