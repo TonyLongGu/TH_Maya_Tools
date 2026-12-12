@@ -160,6 +160,16 @@ def faceCreateF(data=None):
     return rig.ThCreateFaceCtrl()
 
 
+def arkitRigF():
+    """建立 LiveLink／ARKit 測試用的 ARKIT_ctrl_grp 與 52 個表情 ctrl。
+
+    回傳 ctrl 短名清單（順序同 ThEditArkit.attrTongueList）；不含頭部 ctrl。
+    """
+    import thRigToolsFiles.rig as rig
+    rig.ThEditArkitAnimation().ctrlF()
+    return [n + '_ARKIT_ctrl' for n in rig.ThEditArkit.attrTongueList]
+
+
 def drivenKeyCurvesF(driverPlug):
     """回傳由 driverPlug 驅動的 animCurve 節點（排序後）。"""
     out = []

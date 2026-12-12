@@ -2136,14 +2136,15 @@ class ThUiLiveLinkFace(ThUiToolBox):
         else:
             port = self.port.value()
             if len(str(port)) != 5:
+                cmds.warning(ThLanguage.tr('port 需要 5 位數'))
                 return
             # 執行
-            ThLiveLinkFace.appF(
-                port,
-                self.namespace.text().strip(),
-                self.startFrame.value(),
-                self.isTongue.isChecked())
-            self.appBtn.setText(ThLanguage.tr('停止'))
+            if ThLiveLinkFace.appF(
+                    port,
+                    self.namespace.text().strip(),
+                    self.startFrame.value(),
+                    self.isTongue.isChecked()):
+                self.appBtn.setText(ThLanguage.tr('停止'))
 
 
 class ThUiObjAverager(ThUiToolBox):

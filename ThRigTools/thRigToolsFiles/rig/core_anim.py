@@ -405,6 +405,10 @@ class ThLiveLinkFace:
     serverSocket = None
     callbackId = None
     #
+    _pollSec = 0.5  # 收包輪詢間隔；只影響 stop 的反應速度，不改封包格式
+    _idleWarnSec = 5.0  # 連續多久沒收到包就 warning（原本是 socket 的 5 秒 timeout）
+    _joinTimeoutSec = 2.0  # stop 等執行緒收尾的上限
+    #
     ignoreExpressionValue = .05
     startExpression = None
     endExpression = None
@@ -529,6 +533,7 @@ class ThLiveLinkFace:
 
     @classmethod
     def appF(cls, port=None, namespace=None, startFrame=1, isTongue=True):
+        """開始接收 iPhone LiveLink 資料；回傳是否成功啟動。"""
         cls.isTongue = isTongue
         cls.port = port if port else cls.port
         cls.namespace = namespace if namespace else cls.namespace
@@ -539,34 +544,24 @@ class ThLiveLinkFace:
         if not cmds.objExists(f'{cls.namespace}ARKIT_ctrl_grp'):
             cmds.warning(
                 ThLanguage.tr('場景中找不到控制器，請確認 "命名空間" 輸入是否正確!'))
-            return
+            return False
+        # 重入安全：先收掉既有連線，不留第二條執行緒
+        cls._stopThreadF()
         # 使用 DG 評估模式
         if cmds.evaluationManager(q=True, mode=True)[0] != 'off':
             cmds.evaluationManager(mode='off')
-        # 創建控制器
-        if not cmds.objExists(f'{cls.namespace}ARKIT_ctrl_grp'):
-            ThEditArkitAnimation().ctrlF()
         cls.endF()  # 結束
         cls._disconnectAnimF()  # 斷開控制, 頭部控制, 表情控制器動畫
-        # 連線
-        try:
-            serverSocket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            serverSocket.bind(('', cls.port))
-            serverSocket.settimeout(5)  # 設置超時時間為5秒
-        except OSError:
-            cls.serverSocket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        else:
-            cls.serverSocket = serverSocket
-        # 多線程、解碼
-        cls.isApp = True
-        cls.th = threading.Thread(target=cls.connectF)
-        cls.th.start()
+        # 連線（socket 綁不起來時 _openSocketF 已 warning）
+        if not cls._startThreadF():
+            return False
         # 創建一個時間軸改變的回調
         cls.addEventCallbackF()
         #
         cmds.currentTime(startFrame)
         if not cmds.play(q=True, st=True):
             cmds.play(st=True)
+        return True
 
     @classmethod
     def _disconnectAnimF(cls):
@@ -581,44 +576,138 @@ class ThLiveLinkFace:
         ThArkitCustomFace(cls.namespace).disconnectAnimCtrlF('disconnect')
 
     @classmethod
+    def _openSocketF(cls):
+        """建立 UDP socket；port 綁不起來時 warning 並回傳 False。"""
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            sock.bind(('', cls.port))
+            sock.settimeout(cls._pollSec)
+        except OSError as error:
+            sock.close()
+            cmds.warning(ThLanguage.tr('無法綁定連接埠 {}: {}').format(cls.port, error))
+            return False
+        cls.serverSocket = sock
+        return True
+
+    @classmethod
+    def _closeSocketF(cls):
+        """關閉目前 socket；可重入。"""
+        sock, cls.serverSocket = cls.serverSocket, None
+        if sock is None:
+            return
+        try:
+            sock.close()
+        except OSError:
+            pass
+
+    @classmethod
+    def _stopThreadF(cls):
+        """停止讀包執行緒並關 socket；可重入，沒有連線時什麼都不做。"""
+        cls.isApp = False
+        cls._closeSocketF()
+        thread, cls.th = cls.th, None
+        if thread is None:
+            return
+        if thread.is_alive():
+            thread.join(cls._joinTimeoutSec)
+            if thread.is_alive():
+                cmds.warning(ThLanguage.tr('LiveLink 執行緒未在 {} 秒內結束').format(
+                    cls._joinTimeoutSec))
+
+    @classmethod
+    def _startThreadF(cls):
+        """啟動讀包執行緒；已在跑就先停掉，保證同時只有一條。"""
+        cls._stopThreadF()
+        if not cls._openSocketF():
+            return False
+        cls.isApp = True
+        cls.th = threading.Thread(target=cls.connectF, name=cls.__name__, daemon=True)
+        cls.th.start()
+        return True
+
+    @classmethod
+    def parsePacketF(cls, payload):
+        """把一包 LiveLink Face UDP payload 解成 61 個 float。
+
+        封包格式與改動前一致：41 bytes 標頭、4 bytes big-endian 名稱長度、名稱、
+        17 bytes、61 個 big-endian float。長度不足或名稱長度不合法時回傳 None。
+        """
+        if len(payload) < 45:
+            return None
+        nameLength = struct.unpack('!i', payload[41:45])[0]
+        if nameLength < 0:
+            return None
+        dataStart = 45 + nameLength + 17
+        if len(payload) < dataStart + 244:  # 61 * 4
+            return None
+        return struct.unpack('!61f', payload[dataStart:dataStart + 244])
+
+    @classmethod
     def connectF(cls):
-        """解碼"""
+        """讀包迴圈（薄層）：只收包、解包，不改場景。"""
+        sock = cls.serverSocket
+        lastDataTime = time.time()
+        warned = False
         try:
             while cls.isApp:
-                bytesData, _ = cls.serverSocket.recvfrom(1024)
-                nameLength = struct.unpack('!i', bytesData[41:45])[0]
-                nameEndPos = 45 + nameLength
-                if len(bytesData) > nameEndPos + 16:
-                    cls.arkitData = struct.unpack('!61f', bytesData[nameEndPos + 17:])
-        except:
-            cmds.warning(ThLanguage.tr('超時內未收到數據!'))
+                try:
+                    payload = sock.recvfrom(1024)[0]
+                except socket.timeout:
+                    if not warned and time.time() - lastDataTime >= cls._idleWarnSec:
+                        cmds.warning(ThLanguage.tr('超時內未收到數據!'))
+                        warned = True
+                    continue
+                except OSError as error:
+                    if cls.isApp:  # stop 時主動關 socket 不算錯誤
+                        cmds.warning(ThLanguage.tr('讀取 LiveLink 資料失敗: {}').format(error))
+                    break
+                arkitData = cls.parsePacketF(payload)
+                if arkitData is None:  # 壞包直接丟掉，連線繼續
+                    continue
+                cls.arkitData = arkitData
+                lastDataTime = time.time()
+                warned = False
         finally:
-            cls.serverSocket.close()
+            try:
+                sock.close()
+            except OSError:
+                pass
+
+    @classmethod
+    def applyArkitDataF(cls, arkitData):
+        """把 61 個通道值套到 ARKIT 控制器（不含時間軸記錄）。
+
+        回傳 (表情 ctrl 值 dict, 頭部 ctrl 旋轉 dict)；沒有 ctrlHead 時後者為 {}。
+        """
+        # 表情動畫
+        bsDataDict = {x: arkitData[cls._bsDict[x]] for x in cls._bsDict.keys()}  # 轉為 dict
+        bsDataDict = cls.appExpressionF(bsDataDict)  # 表達式
+        for n in cls.appAttrList:
+            cmds.setAttr(f'{cls.namespace}{n}_ARKIT_ctrl.tx', bsDataDict[n])
+        # 頭部動畫
+        headData = {}
+        if cls.ctrlHead:
+            headData = {
+                f'{cls.ctrlHead}.r{cls.headPitchAxis}':
+                    arkitData[cls._bsDict['headPitch']] * (cls.headPitchDir * cls.headScale),
+                f'{cls.ctrlHead}.r{cls.headYawAxis}':
+                    arkitData[cls._bsDict['headYaw']] * (cls.headYawDir * cls.headScale),
+                f'{cls.ctrlHead}.r{cls.headRollAxis}':
+                    arkitData[cls._bsDict['headRoll']] * (cls.headRollDir * cls.headScale)}
+            for k, v in headData.items():
+                cmds.setAttr(k, v)
+        return bsDataDict, headData
 
     @classmethod
     def setAnimF(cls):
         """設置控制器"""
         if not cls.arkitData:
             return
-        animData = {}
-        # 表情動畫
-        bsDataDict = {x: cls.arkitData[cls._bsDict[x]] for x in cls._bsDict.keys()}  # 轉為 dict
-        bsDataDict = cls.appExpressionF(bsDataDict)  # 表達式
-        for n in cls.appAttrList:
-            cmds.setAttr(f'{cls.namespace}{n}_ARKIT_ctrl.tx', bsDataDict[n])
-        animData['face'] = bsDataDict
-        # 頭部動畫
-        if cls.ctrlHead:
-            rotateValueList = {
-                f'{cls.ctrlHead}.r{cls.headPitchAxis}':
-                    cls.arkitData[cls._bsDict['headPitch']] * (cls.headPitchDir * cls.headScale),
-                f'{cls.ctrlHead}.r{cls.headYawAxis}':
-                    cls.arkitData[cls._bsDict['headYaw']] * (cls.headYawDir * cls.headScale),
-                f'{cls.ctrlHead}.r{cls.headRollAxis}':
-                    cls.arkitData[cls._bsDict['headRoll']] * (cls.headRollDir * cls.headScale)}
-            for k, v in rotateValueList.items():
-                cmds.setAttr(k, v)
-            animData['head'] = rotateValueList
+        bsDataDict, headData = cls.applyArkitDataF(cls.arkitData)
+        animData = {'face': bsDataDict}
+        if headData:
+            animData['head'] = headData
         cls.animData[cmds.currentTime(q=True)] = animData
 
     @classmethod
@@ -697,28 +786,29 @@ class ThLiveLinkFace:
 
     @classmethod
     def addEventCallbackF(cls):
-        """創建一個時間軸改變的回調"""
+        """創建一個時間軸改變的回調（重複呼叫不會疊加）。"""
+        if cls.callbackId:
+            om2.MMessage.removeCallback(cls.callbackId)
         cls.callbackId = om2.MEventMessage.addEventCallback('timeChanged', cls.timeChangedCallbackF)
 
     @classmethod
     def endF(cls):
-        """結束"""
+        """結束連線；可重入，控制器不存在時仍會停止執行緒。"""
+        # 先收掉背景資源，場景狀態不該讓執行緒留著
+        if cls.callbackId:
+            try:
+                om2.MMessage.removeCallback(cls.callbackId)
+            except Exception as error:  # noqa: BLE001 回調可能已被 Maya 清掉
+                cmds.warning(ThLanguage.tr('移除 LiveLink 回調失敗: {}').format(error))
+            cls.callbackId = None
+        cls._stopThreadF()
+        #
+        if cmds.play(q=True, st=True):
+            cmds.play(st=False)
         if not cmds.objExists(f'{cls.namespace}ARKIT_ctrl_grp'):
             cmds.warning(
                 ThLanguage.tr('場景中找不到控制器，請確認 "命名空間" 輸入是否正確!'))
             return
-        #
-        if cmds.play(q=True, st=True):
-            cmds.play(st=False)
-        # 移除回调
-        if cls.callbackId:
-            om2.MMessage.removeCallback(cls.callbackId)
-            cls.callbackId = None
-        # 停止循環
-        cls.isApp = False
-        if cls.th:
-            cls.th.join()
-            cls.th = None
         # 恢復連線
         ThDisconnectConnect('ThLiveLinkFace_data').switchF()
         ThDisconnectConnect('ThLiveLinkFaceHead_data').switchF()
