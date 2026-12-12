@@ -4685,6 +4685,17 @@ class ThCtrlToObject:
     def createF(self, objList=None):
         if not objList is None:
             self.objList = objList
+        self.objList = list(self.objList or [])
+        # 空選取：不建立任何東西（UI 也會先擋，這裡讓直接呼叫時不炸 IndexError）
+        if not self.objList:
+            self.newName = []
+            self.newCtrlList = []
+            self.newCtrlGrpList = []
+            self.grpLayoutList = []
+            self.mainGrp = None
+            return [self.newCtrlList, self.newCtrlGrpList]
+        # 建立前先確認都是可建立控制器的 transform，避免中途失敗留下半套節點
+        self._checkObjListF()
         # 產生命名列表
         self._nameF()
         # 創建控制器
@@ -4697,6 +4708,21 @@ class ThCtrlToObject:
         if self.ifParent:
             self.ctrlParentF()
         return [self.newCtrlList, self.newCtrlGrpList]
+
+    def _checkObjListF(self):
+        """確認 objList 每個名稱都有 transform 的 rotateOrder（排除 shape／component）。"""
+        invalid = []
+        for n in self.objList:
+            try:
+                valid = bool(cmds.objExists(n)) and bool(
+                    cmds.attributeQuery('rotateOrder', node=n, exists=True))
+            except (RuntimeError, ValueError):
+                valid = False
+            if not valid:
+                invalid.append(str(n))
+        if invalid:
+            raise ValueError(
+                'ctrl objects 只接受 transform，無法建立：{}'.format(', '.join(invalid)))
 
     @staticmethod
     def batchCreateF(
@@ -4712,26 +4738,47 @@ class ThCtrlToObject:
             cto = __class__(**kwargs)
             cto.createF()
 
+    @staticmethod
+    def _ctrlNameF(name, objName, index, ifUseObjName=False,
+                   replaceStr=None, suffix='_ctrl'):
+        """回傳單一控制器名稱；index 從 1 起算。"""
+        if not ifUseObjName:
+            return '{}{}{}'.format(name, suffix, index)
+        # 是否去除指定名稱，找不到替換名稱就直接加上 suffix
+        if replaceStr:
+            newName = objName.replace(replaceStr, suffix)
+            return objName + suffix if newName == objName else newName
+        return objName + suffix
+
     def _nameF(self):
         """產生命名列表"""
         self.newName = []
-        # 是否依據物件名稱來命名
-        if self.ifUseObjName:
-            # 是否去除指定名稱
-            if self.replaceStr:
-                for n in self.objList:
-                    # 如果找不到替換名稱，就直接加上 suffix
-                    newName = n.replace(self.replaceStr, self.suffix)
-                    newName = n + self.suffix if newName == n else newName
-                    self.newName.append(newName)
-            # 無指定名稱就以物件名加上 suffix
-            else:
-                for n in self.objList:
-                    self.newName.append(n + self.suffix)
-        # 自訂名稱
-        else:
-            for i, n in enumerate(self.objList, 1):
-                self.newName.append('{}{}{}'.format(self.name, self.suffix, i))
+        for i, n in enumerate(self.objList, 1):
+            self.newName.append(self._ctrlNameF(
+                self.name, n, i, self.ifUseObjName, self.replaceStr, self.suffix))
+
+    def _createCtrlF(self, name):
+        """建立單一控制器曲線。"""
+        return thMyControllerF(
+            name=name,
+            style=self.ctrlStyle,
+            axial=self.ctrlAxial,
+            scale=self.ctrlSize,
+            color=self.ctrlColor)
+
+    def _createCtrlGrpF(self, ctrl):
+        """建立控制器的巢狀 group，回傳 [外層, ..., 內層]；grpLayout=0 回 [ctrl]。"""
+        if not self.grpLayout:
+            return [ctrl]
+        newGrpList = []
+        for _i in range(self.grpLayout):
+            newGrpList.append(thLocatorGrpF([ctrl])[0])
+        return newGrpList
+
+    def _alignCtrlF(self, ctrl, ctrlGrp, obj):
+        """讓控制器與物件對齊（rotate order 與位置）。"""
+        cmds.setAttr(f'{ctrl}.rotateOrder', cmds.getAttr(f'{obj}.rotateOrder'))
+        ThAdsorptionObj([ctrlGrp], obj, self.adsorptionMode)
 
     def _ctrlF(self):
         self.newCtrlList = []
@@ -4740,29 +4787,16 @@ class ThCtrlToObject:
         #
         for i, n in enumerate(self.objList):
             # 創建控制器
-            ctrl = thMyControllerF(
-                name=self.newName[i],
-                style=self.ctrlStyle,
-                axial=self.ctrlAxial,
-                scale=self.ctrlSize,
-                color=self.ctrlColor)
-            # 自身 grp
-            newGrpList = []
-            if self.grpLayout:
-                for i in range(self.grpLayout):
-                    newGrpList.append(thLocatorGrpF([ctrl])[0])
-                ctrlGrp1 = newGrpList[0]
-            else:
-                newGrpList.append(ctrl)
-                ctrlGrp1 = ctrl
+            ctrl = self._createCtrlF(self.newName[i])
+            # 自身 grp（外層在前，ctrl 的直屬父層是最後一個）
+            newGrpList = self._createCtrlGrpF(ctrl)
+            ctrlGrp1 = newGrpList[0]
             # 保存名稱
             self.newCtrlList.append(ctrl)
             self.newCtrlGrpList.append(ctrlGrp1)
             self.grpLayoutList.append(newGrpList)
             # 讀取物件 axial 並設置控制器
-            cmds.setAttr(f'{ctrl}.rotateOrder', cmds.getAttr(f'{n}.rotateOrder'))
-            # 與物件對位
-            ThAdsorptionObj([ctrlGrp1], n, self.adsorptionMode)
+            self._alignCtrlF(ctrl, ctrlGrp1, n)
         # 隱藏並鎖定屬性
         thLockHiddenAttrF(self.newCtrlList, self.lockHideAttr)
 
@@ -4802,15 +4836,19 @@ class ThCtrlToObject:
                         f'{self.newCtrlList[0]}.conWeight',
                         f'{n}.{connectAttr}')
 
+    @staticmethod
+    def _mainGrpNameF(ctrlName):
+        """主要 group 名稱：控制器名去掉尾數後加 _main_grp#。"""
+        return thRemoveStrNumF(ctrlName)[0] + '_main_grp#'
+
     def _mainGrpF(self):
         """創件主要 grp"""
         # 創建主要 group
-        if self.ifCreateMainGrp:
-            # 去除子尾數字
-            name = thRemoveStrNumF(self.newName[0])[0]
-            self.mainGrp = cmds.group(n=name + '_main_grp#', em=True)
-            #
-            cmds.parent(self.newCtrlGrpList, self.mainGrp)
+        if not self.ifCreateMainGrp:
+            return
+        self.mainGrp = cmds.group(n=self._mainGrpNameF(self.newName[0]), em=True)
+        #
+        cmds.parent(self.newCtrlGrpList, self.mainGrp)
 
     def ctrlParentF(self):
         thGrpParentF(self.newCtrlList, True, self.grpLayout, isFreeParent=True)

@@ -85,6 +85,35 @@ def snapshotNamesF(objs=None):
     return sorted(found or [])
 
 
+def sceneSnapshotF():
+    """回傳排序後的 (long name, nodeType)，含 shape／constraint 等所有節點。"""
+    out = []
+    for n in cmds.ls(long=True) or []:
+        out.append((n, cmds.nodeType(n)))
+    return sorted(out)
+
+
+def parentChainF(obj):
+    """回傳 obj 往上的父層短名清單（不含 obj 自己，最靠近 obj 的在前）。"""
+    out = []
+    hits = cmds.ls(obj, long=True) or []
+    node = hits[0] if hits else None
+    while node:
+        parents = cmds.listRelatives(node, parent=True, fullPath=True) or []
+        if not parents:
+            break
+        node = parents[0]
+        out.append(node.rsplit('|', 1)[-1])
+    return out
+
+
+def worldTransformF(obj):
+    """回傳 (world translate, world rotate) 兩個 list；用於對位斷言。"""
+    return (cmds.xform(obj, q=True, worldSpace=True, translation=True),
+            cmds.xform(obj, q=True, worldSpace=True, rotation=True))
+
+
+
 def assertUniqueNamesF(objs, message=''):
     """斷言短名存在且彼此唯一，回傳短名清單。"""
     names = namesF(objs)
