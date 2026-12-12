@@ -1470,8 +1470,9 @@ class ThResetBlendShape:
     """匯出與匯入 blend shape"""
 
     def resetF(self, meshList):
-        # 匯出 BS
-        self.exportF(meshList)
+        # 匯出失敗（空選取、重複名稱、未存檔）就不要匯入，避免吃舊資料
+        if not self.exportF(meshList):
+            return
         # 匯入 BS
         self.importF()
 
@@ -1497,23 +1498,23 @@ class ThResetBlendShape:
         cmds.delete('ThResetBlendShape')
 
     def exportF(self, meshList):
-        """匯出 BS"""
+        """匯出 BS；成功回傳 True，提前結束回傳 False。"""
         if not meshList:
-            return
+            return False
         # debug
         for n in meshList:
             if '|' in n:
                 cmds.warning(
                     ThLanguage.tr(
                         '所選物件中有重複名稱，請先重新命名，再執行本功能!'))
-                return
+                return False
         if cmds.objExists('ThResetBlendShape'):
             cmds.delete('ThResetBlendShape')
         # 創建資料夾
         self.path = cmds.file(q=True, sn=True)
         if not self.path:
             cmds.warning(ThLanguage.tr('請先保存當前檔案!'))
-            return
+            return False
         nodeDict = {}
         nodeDictData = []
         self.nameSp = os.path.splitext(self.path)
@@ -1534,6 +1535,7 @@ class ThResetBlendShape:
         rbs = ThGrpSaveData('ThResetBlendShape')
         rbs.setF(nodeDict)
         cmds.select(meshList, r=True)
+        return True
 
 
 class ThGrpSaveData:

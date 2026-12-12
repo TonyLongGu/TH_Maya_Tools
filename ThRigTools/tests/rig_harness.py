@@ -7,6 +7,9 @@ undo 相關 helper 會在單一 undo chunk 內執行動作，等同 UI 的 thDoU
 這樣 cmds.undo() 一次就能還原整個動作。
 """
 import contextlib
+import os
+import sys
+import tempfile
 
 import maya.cmds as cmds
 
@@ -274,6 +277,71 @@ def blendShapeSceneF(names=('targetA', 'targetB')):
     """建立 base cube 與指定 target，回傳 (base, targets)。"""
     base = polyCubeF('base')
     return base, [duplicateTargetF(base, name) for name in names]
+
+
+def wrapSceneF(targetNames=('targetA', 'targetB'), newNames=('newA', 'newB')):
+    """建立 wrap 工具 fixture：body＋BS targets＋要匹配的輸出模型。
+
+    target 先建、body 最後建，符合工具既有慣例；回傳 (body, bs, targets, newObjs)。
+    """
+    body = polyCubeF('body')
+    targets = [duplicateTargetF(body, name) for name in targetNames]
+    bs = cmds.blendShape(targets + [body], automatic=True)[0]
+    for name in targetNames:
+        cmds.setAttr('{}.{}'.format(bs, name), 0)
+    newObjs = []
+    for i, name in enumerate(newNames):
+        mesh = cmds.duplicate(body, rr=True, rc=True, name=name)[0]
+        moveVertexF(mesh, i + 3, (0.3 + i, 0.0, 0.0))
+        newObjs.append(mesh)
+    return body, bs, targets, newObjs
+
+
+def deformerNodesF(mesh, nodeTypes=('blendShape', 'wrap', 'skinCluster')):
+    """回傳直接輸出到 mesh shape 的 deformer 節點（不追 target 的歷史）。"""
+    out = []
+    for shape in cmds.listRelatives(mesh, shapes=True, fullPath=True) or []:
+        for node in cmds.listConnections(shape + '.inMesh', s=True, d=False) or []:
+            if cmds.nodeType(node) in nodeTypes:
+                out.append(node)
+    return out
+
+
+def meshVisibilityF(mesh):
+    """回傳 mesh 第一個 shape 的 visibility；沒有 shape 時回傳 None。"""
+    shapes = cmds.listRelatives(mesh, shapes=True, fullPath=True) or []
+    return bool(cmds.getAttr(shapes[0] + '.visibility')) if shapes else None
+
+
+def childNamesF(obj):
+    """回傳 obj 直屬子節點的短名（保持 DAG 順序）；obj 不存在時回傳 []。"""
+    if not cmds.objExists(obj):
+        return []
+    children = cmds.listRelatives(obj, children=True, fullPath=True) or []
+    return [n.rsplit('|', 1)[-1] for n in children]
+
+
+@contextlib.contextmanager
+def captureMayaStderrF():
+    """擷取 Maya C++ 端寫到 stderr 的 warning（Python redirect 抓不到）。
+
+    用法：with captureMayaStderrF() as cap: ...；離開區塊後讀 cap['text']。
+    """
+    result = {}
+    tmp = tempfile.TemporaryFile(mode='w+b')
+    sys.stdout.flush()
+    sys.stderr.flush()
+    saved = os.dup(2)
+    os.dup2(tmp.fileno(), 2)
+    try:
+        yield result
+    finally:
+        sys.stderr.flush()
+        os.dup2(saved, 2)
+        os.close(saved)
+        tmp.seek(0)
+        result['text'] = tmp.read().decode('utf-8', 'replace')
+        tmp.close()
 
 
 def blendShapeNodeF(mesh):

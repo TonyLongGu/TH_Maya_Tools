@@ -2,6 +2,8 @@
 """rig deform：ThAttrLockManager／ThBlendShapeCleaner／ThReSkinAndBs／ThSmoothAnimCv／ThBackMocapRotate／ThPtInpObjChangeEx／ThEditBlendShape／ThEditBlendShapeWrap／ThSplitMeshPlane／ThShootAttrAnim／ThSetMeshPoint／ThSkinSplitBlendShape／ThDynamicsCtrl／ThConnDynNode／ThExtrudeJoint／ThAffectSystemList／ThAffectSystem／ThRandSelect（階段 2 批次搬移，原文逐位元搬入）。"""
 from .core import *  # noqa: F401,F403
 
+_WRAP_GROUP_NAME = 'ThEditBlendShape_wrapF'
+
 
 class ThAttrLockManager:
     """解鎖指定物件所有 keyable 屬性，並可還原原始 lock 狀態"""
@@ -895,12 +897,45 @@ class ThEditBlendShapeWrap:
         self.mode = mode
         self.isCorrectionBaseShape = isCorrectionBaseShape  # 統一 oldObj shape
 
+    @staticmethod
+    def _readDataF(defData=None):
+        """讀取 wrap 資料；defData 有值時沿用原本「先建 group」的行為。"""
+        if defData is None:
+            return ThGrpSaveData(_WRAP_GROUP_NAME).getF()
+        return ThGrpSaveData(_WRAP_GROUP_NAME, defData=defData).getF()
+
+    @staticmethod
+    def _saveDataF(data):
+        ThGrpSaveData(_WRAP_GROUP_NAME).setF(data)
+
+    @staticmethod
+    def _duplicateF(obj):
+        return cmds.duplicate(obj, rr=True, rc=True)[0]
+
+    @staticmethod
+    def _parentF(objs):
+        cmds.parent(objs, _WRAP_GROUP_NAME)
+
+    @staticmethod
+    def _setVisibleF(objs, isVisible):
+        thSetShapeAttrF(objs, 'visibility', 1 if isVisible else 0)
+
+    @staticmethod
+    def _copyPointsF(sourceMesh, targetMesh):
+        """把 sourceMesh 的頂點寫到 targetMesh（工具既有方向）。"""
+        ThSetMeshPoint().applyF(sourceMesh, targetMesh)
+
+    @staticmethod
+    def _targetPairsF(data):
+        """逐筆回傳 (copyNewObj, newObj)，保持 copy 的順序。"""
+        return ((n, data['newObjList'][i])
+                for i, n in enumerate(data['copyNewObjList']))
+
     def proximityWrapF(self):
         """創建 wrap 形狀修正"""
         if not self.oldObj or not self.newObjList or not self.oldObjBs:
             return
-        gsd = ThGrpSaveData('ThEditBlendShape_wrapF', defData={})
-        data = gsd.getF()
+        data = __class__._readDataF({})
         data['oldObj'] = self.oldObj
         data['oldObjBs'] = self.oldObjBs
         data['newObjList'] = self.newObjList
@@ -908,23 +943,22 @@ class ThEditBlendShapeWrap:
         if 'isAppProximityWrap' in data or 'isAppCreateControl' in data:
             return
         # 複製 oldObjBs
-        copyOldObj = cmds.duplicate(self.oldObj, rr=True, rc=True)[0]
-        cmds.parent(copyOldObj, 'ThEditBlendShape_wrapF')
+        copyOldObj = __class__._duplicateF(self.oldObj)
+        __class__._parentF(copyOldObj)
         data['copyOldObj'] = copyOldObj
         # 複製 newObjList
-        copyNewObjList = [cmds.duplicate(x, rr=True, rc=True)[0] for x in data['newObjList']]
-        cmds.parent(copyNewObjList, 'ThEditBlendShape_wrapF')
+        copyNewObjList = [__class__._duplicateF(x) for x in data['newObjList']]
+        __class__._parentF(copyNewObjList)
         data['copyNewObjList'] = copyNewObjList
         # 保存
         data['isAppProximityWrap'] = True
-        gsd.setF(data)
-        thSetShapeAttrF(data['newObjList'] + [data['oldObj']], 'visibility', 0)  # 影藏
+        __class__._saveDataF(data)
+        __class__._setVisibleF(data['newObjList'] + [data['oldObj']], False)  # 影藏
 
     def createControlF(self):
         """創建控制"""
         # 讀取 data
-        gsd = ThGrpSaveData('ThEditBlendShape_wrapF', defData={})
-        data = gsd.getF()
+        data = __class__._readDataF({})
         # 如果執行過 wrap 就停止
         if 'isAppCreateControl' in data:
             return
@@ -944,7 +978,7 @@ class ThEditBlendShapeWrap:
         if not 'isAppProximityWrap' in data:
             copyNewObjList = ThEditBlendShape.baseShapeF(data['newObjList'])
             data['copyNewObjList'] = copyNewObjList
-            cmds.parent(copyNewObjList, 'ThEditBlendShape_wrapF')
+            __class__._parentF(copyNewObjList)
         # wrap 方法
         if self.mode == 'wrap':
             cmds.select(data['copyNewObjList'] + [data['oldObj']], r=True)
@@ -956,9 +990,9 @@ class ThEditBlendShapeWrap:
             #
             if 'isAppProximityWrap' in data:
                 vtxData = ThSetMeshPoint().getCoordinateF(data['copyOldObj'])  # 保存造型
-                thSetShapeAttrF(data['oldObj'], 'visibility', 1)  # 顯示
+                __class__._setVisibleF([data['oldObj']], True)  # 顯示
                 ThEditBlendShape.createBlendShapeF([data['oldObj'], data['copyOldObj']])  # 創建 BS
-                thSetShapeAttrF(data['oldObj'], 'visibility', 0)  # 影藏
+                __class__._setVisibleF([data['oldObj']], False)  # 影藏
                 ThSetMeshPoint().setCoordinateF(data['copyOldObj'], vtxData)  # 恢復造型
                 thCreateProximityWrapF([data['copyOldObj']], data['copyNewObjList'])  # wrap
             else:
@@ -970,46 +1004,46 @@ class ThEditBlendShapeWrap:
                 cmds.setAttr(f'{bsNode}.w[0]', 1)
                 #
                 ThEditBlendShape.addShapeF([bsNode], 1, 0, n)  # 創建一個新的並開啟編輯狀態
-                ThSetMeshPoint().applyF(data['newObjList'][i], n)  # 頂點數值傳遞
+                __class__._copyPointsF(data['newObjList'][i], n)  # 頂點數值傳遞
             ThEditBlendShape.offEditF()  # 關閉編輯狀態
         # 保存
         data['isAppCreateControl'] = True
-        gsd.setF(data)
-        thSetShapeAttrF(data['newObjList'], 'visibility', 0)  # 影藏
+        __class__._saveDataF(data)
+        __class__._setVisibleF(data['newObjList'], False)  # 影藏
 
     def cancelF(self):
         """撤銷"""
-        if not cmds.objExists('ThEditBlendShape_wrapF'):
+        if not cmds.objExists(_WRAP_GROUP_NAME):
             return
-        data = ThGrpSaveData('ThEditBlendShape_wrapF').getF()
-        cmds.delete('ThEditBlendShape_wrapF')  # 刪除
+        data = __class__._readDataF()
+        cmds.delete(_WRAP_GROUP_NAME)  # 刪除
         if data:
-            thSetShapeAttrF(data['newObjList'] + [data['oldObj']], 'visibility', 1)  # 顯示
+            __class__._setVisibleF(data['newObjList'] + [data['oldObj']], True)  # 顯示
 
     def bakeBsF(self):
         """烘焙"""
         # 讀取檔案
-        if not cmds.objExists('ThEditBlendShape_wrapF'):
+        if not cmds.objExists(_WRAP_GROUP_NAME):
             return
         #
-        data = ThGrpSaveData('ThEditBlendShape_wrapF').getF()
+        data = __class__._readDataF()
         # 如果還沒建立 wrap 就停止執行
         if not 'isAppCreateControl' in data:
             return
-        thSetShapeAttrF(data['newObjList'] + [data['oldObj']], 'visibility', 1)  # 顯示
+        __class__._setVisibleF(data['newObjList'] + [data['oldObj']], True)  # 顯示
         # 重建 BS
-        for i, n in enumerate(data['copyNewObjList']):
+        for n, newObj in __class__._targetPairsF(data):
             if 'isAppProximityWrap' in data:
-                vtxData = ThSetMeshPoint().getCoordinateF(data['newObjList'][i])  # 保存造型
-                ThSetMeshPoint().applyF(n, data['newObjList'][i])  # 改變造型
+                vtxData = ThSetMeshPoint().getCoordinateF(newObj)  # 保存造型
+                __class__._copyPointsF(n, newObj)  # 改變造型
             # 重建 BS
             ThEditBlendShape.resetBlendShapeF(
                 mesh=n, bsNode=data['oldObjBs'], deleteNode=False,
-                newObj=data['newObjList'][i], attrList=data['attrList'])
+                newObj=newObj, attrList=data['attrList'])
             # 恢復造型
             if 'isAppProximityWrap' in data:
-                ThSetMeshPoint().setCoordinateF(data['newObjList'][i], vtxData)
-        cmds.delete('ThEditBlendShape_wrapF')  # 刪除
+                ThSetMeshPoint().setCoordinateF(newObj, vtxData)
+        cmds.delete(_WRAP_GROUP_NAME)  # 刪除
 
 
 class ThSplitMeshPlane:
