@@ -1872,7 +1872,12 @@ class ThUiToolBoxObjToCtrl(ThUiToolBox):
     @thDoUndoF
     @thGetSysMessageF
     def applyF(self):
-        self.vl = ThVtxLocator(
+        self.vl = self._createVlFromUiF()
+        self.vl.createVlAndFollicleF()
+
+    def _createVlFromUiF(self):
+        """只把 UI 參數收集成 ThVtxLocator；場景操作留給它自己。"""
+        return ThVtxLocator(
             objs=self.locator.getDataF(),
             name=self.addLabel.text(),
             ifVl=self.ifMeshLoc.isChecked(),
@@ -1887,7 +1892,6 @@ class ThUiToolBoxObjToCtrl(ThUiToolBox):
             ctrlMode=self.createModeList[self.createMode.currentIndex()][1],
             ctrlColor=self.ctrlColor.value(),
             ctrlGrpLayer=self.ctrlGrpLayrt.value())
-        self.vl.createVlAndFollicleF()
 
     def setCreateModeUiF(self):
         mode = self.createModeList[self.createMode.currentIndex()][1]

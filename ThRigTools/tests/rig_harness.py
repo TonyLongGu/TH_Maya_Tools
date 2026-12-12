@@ -286,6 +286,32 @@ def assertMeshPointsCloseF(mesh, expected, delta=1e-4, message=''):
                                      .format(message, i, g, e))
 
 
+def follicleTransformsF():
+    """回傳場景中所有 follicle transform 的 long name（排序）。"""
+    out = []
+    for shape in cmds.ls(type='follicle', long=True) or []:
+        out.extend(cmds.listRelatives(shape, parent=True, fullPath=True) or [])
+    return sorted(out)
+
+
+def follicleParameterF(follicle, axis):
+    """回傳 follicle 的 parameterU／parameterV（axis 傳 'u' 或 'v'）。"""
+    shape = cmds.listRelatives(follicle, shapes=True, fullPath=True)[0]
+    return cmds.getAttr(shape + '.parameter' + axis.upper())
+
+
+def assertPointsCloseF(got, expected, delta=1e-3, message=''):
+    """斷言兩組座標 list 逐點相符（預設容許平滑造成的 1e-3 誤差）。"""
+    if len(got) != len(expected):
+        raise AssertionError('{}點數不符：got={} expected={}'
+                             .format(message, len(got), len(expected)))
+    for i, (g, e) in enumerate(zip(got, expected)):
+        for a, b in zip(g, e):
+            if abs(a - b) > delta:
+                raise AssertionError('{}第 {} 點座標不符：got={} expected={}'
+                                     .format(message, i, g, e))
+
+
 # 每個 target 依名稱移動固定的 vertex，讓各 target 的差異可辨識。
 TARGET_OFFSETS = {
     'targetA': [(0, (0.0, 0.5, 0.0)), (1, (0.0, 0.5, 0.0))],

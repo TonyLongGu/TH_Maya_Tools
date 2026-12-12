@@ -2200,29 +2200,48 @@ class ThVtxLocator:
             for a in ['sx', 'sy', 'sz']:
                 cmds.connectAttr(f'{scaleClusterGrp}.scaleCluster', f'{c}.{a}', f=True)
 
+    def _ensureVlGroupF(self):
+        """建立硬編碼的 def／vl_grp；已存在就重用（名稱是對外契約）。"""
+        if not cmds.objExists('def'):
+            cmds.group(em=True, n='def')
+        if not cmds.objExists('vl_grp'):
+            cmds.group(em=True, n='vl_grp')
+            cmds.parent('vl_grp', 'def')
+
+    def _createVlMeshF(self):
+        """建立 vl 三角模型，回傳稍後要刪除的 polySmooth 節點。
+
+        polySmooth 先把三角面撐開，最後幾個頂點的 UV 才對得到原始 vertex；
+        取完 UV 後必須刪除，讓 vl 留在三角面狀態。
+        """
+        self._vlForSelF()
+        smoothNode = cmds.polySmooth(self.vl)[0]
+        smoothVtxSize = cmds.polyEvaluate(self.vl, v=True)
+        self.vlVtxList = ['{}.vtx[{}]'.format(self.vl, i) for i in
+                          range(smoothVtxSize - len(self.objs), smoothVtxSize)]
+        return smoothNode
+
+    def _createFolliclesF(self):
+        """依 vlVtxList 建立 follicle；輸入不是 vertex 時直接沿用輸入物件。"""
+        if '.' not in self.vlVtxList[0]:
+            self.follicleList = self.vlVtxList
+            return
+        vf = ThVertexFollicle(self.vlVtxList, self.name, self.rotateObj)
+        self.follicleList = vf.applyF()
+        self.follicleListGrp = vf.mainGrp
+
     def createVlAndFollicleF(self):
         if not self.objs:
             return
         # 是否創建 vl
         smoothNode = None
         if self.ifVl:
-            # 依據物件創建 vl
-            self._vlForSelF()
-            smoothNode = cmds.polySmooth(self.vl)[0]
-            smoothVtxSize = cmds.polyEvaluate(self.vl, v=True)
-            range_ = (range(smoothVtxSize - len(self.objs), smoothVtxSize))
-            self.vlVtxList = ['{}.vtx[{}]'.format(self.vl, i) for i in range_]
+            smoothNode = self._createVlMeshF()
         else:
             # 作用頂點名稱等於選擇頂點名稱
             self.vlVtxList = self.objs
         # 如果作用物件是 vtx 就創建 follicle
-        if '.' in self.vlVtxList[0]:
-            vf = ThVertexFollicle(
-                self.vlVtxList, self.name, self.rotateObj)
-            self.follicleList = vf.applyF()
-            self.follicleListGrp = vf.mainGrp
-        else:
-            self.follicleList = self.vlVtxList
+        self._createFolliclesF()
         # 創建控制器 模式
         if self.ctrlMode == 'ctrl' or self.ctrlMode == 'ctrl follow':
             self._ctrlModeF()
@@ -2233,8 +2252,8 @@ class ThVtxLocator:
             # 是否受控制
             self._controlVtxF()
             cmds.select(self.follicleList, r=True)
-        # 創建 scale cluster
-        if self.isScaleCluster:
+        # 創建 scale cluster（ifVl=False 時沒有 vl 可 cluster，跳過）
+        if self.isScaleCluster and self.vl:
             self.doVlScaleClusterF(self.vl, self.follicleList)
 
     def createVlF(self):
@@ -2279,11 +2298,7 @@ class ThVtxLocator:
     def _vlForSelF(self):
         """依據物件創建 vl"""
         # 創建 group
-        if not cmds.objExists('def'):
-            cmds.group(em=True, n='def')
-        if not cmds.objExists('vl_grp'):
-            cmds.group(em=True, n='vl_grp')
-            cmds.parent('vl_grp', 'def')
+        self._ensureVlGroupF()
         # 判斷物件類型用於選擇對位功能
         adsorptionType = None
         if '.' in self.objs[0]:
@@ -2406,15 +2421,18 @@ class ThVtxLocator:
         # 獲取要約束的物件
         conObjList = \
             self.newCtrlList if self.ctrlGrpLayer == 0 else [n[0] for n in cto.grpLayoutList]
-        for i, follicle in enumerate(self.follicleList):
-            # 約束
-            cmds.parentConstraint([follicle, conObjList[i]], mo=True, weight=1)
+        self._constrainCtrlsF(conObjList)
         if self.ctrlMode == 'ctrl follow':
             for i, follicle in enumerate(self.follicleList):
                 md = cmds.createNode('multiplyDivide', n=self.name + '_follow_MD#')
                 cmds.connectAttr(self.newCtrlList[i] + '.t', md + '.input1')
                 cmds.setAttr(md + '.input2', -1, -1, -1)
                 cmds.connectAttr(md + '.output', cto.grpLayoutList[i][2] + '.t')
+
+    def _constrainCtrlsF(self, ctrlList):
+        """把每個 follicle 約束到對應的控制器（維持平移／旋轉跟隨）。"""
+        for i, follicle in enumerate(self.follicleList):
+            cmds.parentConstraint([follicle, ctrlList[i]], mo=True, weight=1)
 
     def resetUvPosF(self, follicleList, vl):
         vertexList = self._returnVeryexListF(vl)
