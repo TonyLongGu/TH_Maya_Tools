@@ -21,17 +21,60 @@ class ThCreateFaceCtrlData:
 
 class ThCreateFaceCtrl(ThCreateFaceCtrlData):
     def __init__(self):
+        self.createF()
+
+    def createF(self):
+        """依資料建立臉部 ctrl；各部位交給 _create*F，這裡只串流程。"""
+        self._validateF()
         self.cto = ThCtrlToObject(
             ifUseObjName=True, replaceStr='_joint', ctrlStyle='hexagon', ctrlAxial='z',
             ctrlColor=22, ifParent=False, ifCreateMainGrp=False)
-        if not cmds.objExists(self.data['jawCtrl']):
-            self.data['jawCtrl'] = cmds.group(em=True, n='jawOtherCtrlGrp')
-        # main
+        mainCtrl, upMainCtrl, dnMainCtrl = self._createMainF()
+        self._createEyeF(upMainCtrl)
+        self._createCheekF(mainCtrl)
+        self._createEyebrowF(upMainCtrl)
+        self._createNoseF(mainCtrl, upMainCtrl)
+        self._createMouthF(dnMainCtrl)
+
+    def _validateF(self):
+        """建立前先檢查必要 joint，避免錯誤發生時留下半套 ctrl。"""
+        for key in ('main', 'upMain', 'dnMain'):
+            name = self.data.get(key)
+            if not name or not cmds.objExists(name):
+                raise ValueError(
+                    'ThCreateFaceCtrl 找不到必要 joint：{}（{}）'.format(name, key))
+        # 以下主 ctrl 只在對應分支被使用；缺了會變成 UnboundLocalError，先明確報錯。
+        if (not cmds.objExists(self.data['mainEyebrow']) and
+                all(cmds.objExists(x) for x in self.data['eyebrows'])):
+            raise ValueError('ThCreateFaceCtrl 找不到 mainEyebrow joint：{}'
+                             .format(self.data['mainEyebrow']))
+        if cmds.objExists(self.data['mainEye']):
+            for upKey, dnKey, listKey in (
+                    ('upMainEyeA', 'dnMainEyeA', 'cEyeA'),
+                    ('upMainEyeB', 'dnMainEyeB', 'cEyeB')):
+                if all(cmds.objExists(x) for x in self.data[listKey]):
+                    for mainKey in (upKey, dnKey):
+                        if not cmds.objExists(self.data[mainKey]):
+                            raise ValueError(
+                                'ThCreateFaceCtrl 找不到 {} joint：{}'
+                                .format(mainKey, self.data[mainKey]))
+
+    def _createMainF(self):
+        """主臉 ctrl 與上下臉 ctrl；回傳三個 createF 結果。"""
+        jawCtrl = self.data['jawCtrl']
+        if not cmds.objExists(jawCtrl):
+            jawCtrl = 'jawOtherCtrlGrp'
+            if not cmds.objExists(jawCtrl):
+                jawCtrl = cmds.group(em=True, n=jawCtrl)
+        self.jawCtrl = jawCtrl
         mainCtrl = self.cto.createF([self.data['main']])
         upMainCtrl = self.cto.createF([self.data['upMain']])
         dnMainCtrl = self.cto.createF([self.data['dnMain']])
         cmds.parent(upMainCtrl[1] + dnMainCtrl[1], mainCtrl[0])
-        # mainEye
+        return mainCtrl, upMainCtrl, dnMainCtrl
+
+    def _createEyeF(self, upMainCtrl):
+        """眼睛與上下眼瞼 ctrl（含 eyelid follow）。"""
         if cmds.objExists(self.data['mainEye']):
             mainEyeCtrlList = self._ctrlF(self.data['mainEye'], 13, upMainCtrl[0][0], 'hexagon')
             # upMainEyeA
@@ -95,6 +138,9 @@ class ThCreateFaceCtrl(ThCreateFaceCtrlData):
                         self.data['dnMainEyeB'].replace(
                             self.data['replaceStr'][0], self.data['replaceStr'][1]))
                     self._ctrlEyeildF(_ctrlList, _mainList)
+
+    def _createCheekF(self, mainCtrl):
+        """臉頰 ctrl：上臉頰跟主臉，下臉頰跟 jaw。"""
         # mainCheek
         if all([cmds.objExists(x) for x in self.data['mainCheek']]):
             self.cto.ctrlSize = 1
@@ -103,10 +149,15 @@ class ThCreateFaceCtrl(ThCreateFaceCtrlData):
         # dnMainCheek
         if all([cmds.objExists(x) for x in self.data['dnMainCheek']]):
             for n in self.data['dnMainCheek']:
-                self._ctrlF(n, 1, self.data['jawCtrl'], 'hexagon')
+                self._ctrlF(n, 1, self.jawCtrl, 'hexagon')
+
+    def _createEyebrowF(self, upMainCtrl):
+        """眉毛 ctrl。"""
+        mainEyebrowCtrlList = None
         # mainEyebrow
         if cmds.objExists(self.data['mainEyebrow']):
-            mainEyebrowCtrlList = self._ctrlF(self.data['mainEyebrow'], 13, upMainCtrl[0][0], 'square')
+            mainEyebrowCtrlList = self._ctrlF(
+                self.data['mainEyebrow'], 13, upMainCtrl[0][0], 'square')
         # eyebrows
         if all([cmds.objExists(x) for x in self.data['eyebrows']]):
             if mainEyebrowCtrlList:
@@ -116,6 +167,9 @@ class ThCreateFaceCtrl(ThCreateFaceCtrlData):
         if all([cmds.objExists(x) for x in self.data['cEyebrows']]):
             for n in self.data['cEyebrows']:
                 self._ctrlF(n, 22, upMainCtrl[0][0], 'hexagon')
+
+    def _createNoseF(self, mainCtrl, upMainCtrl):
+        """鼻子 ctrl。"""
         # mainNose
         if cmds.objExists(self.data['mainNose']):
             self.cto.ctrlSize = 1.5
@@ -130,14 +184,17 @@ class ThCreateFaceCtrl(ThCreateFaceCtrlData):
             if mainNoseCtrlList:
                 for n in self.data['upNoses']:
                     self._ctrlF(n, 22, upMainCtrl[0][0], 'hexagon')
+
+    def _createMouthF(self, dnMainCtrl):
+        """牙齒、口腔與舌頭 ctrl。"""
         # upTeeth
         self.cto.ctrlSize = 4
         self.cto.ctrlAxial = 'y'
         if cmds.objExists(self.data['upTeeth']):
-            upTeethCtrlList = self._ctrlF(self.data['upTeeth'], 22, dnMainCtrl[0][0], 'hexagon')
+            self._ctrlF(self.data['upTeeth'], 22, dnMainCtrl[0][0], 'hexagon')
         # dnTeeth
         if cmds.objExists(self.data['dnTeeth']):
-            upTeethCtrlList = self._ctrlF(self.data['dnTeeth'], 22, self.data['jawCtrl'], 'hexagon')
+            self._ctrlF(self.data['dnTeeth'], 22, self.jawCtrl, 'hexagon')
         # upOralCavity
         if all([cmds.objExists(x) for x in self.data['upOralCavity']]):
             self.cto.ctrlSize = .7
@@ -147,7 +204,7 @@ class ThCreateFaceCtrl(ThCreateFaceCtrlData):
         self.cto.ctrlAxial = 'z'
         if all([cmds.objExists(x) for x in self.data['dnOralCavity']]):
             for n in self.data['dnOralCavity']:
-                self._ctrlF(n, 30, self.data['jawCtrl'], 'cube')
+                self._ctrlF(n, 30, self.jawCtrl, 'cube')
         # tongues
         if all([cmds.objExists(x) for x in self.data['tongues']]):
             self.cto.ctrlSize = 1
@@ -156,7 +213,7 @@ class ThCreateFaceCtrl(ThCreateFaceCtrlData):
             self.cto.ctrlAxial = 'x'
             self.cto.ifParent = True
             tonguesCtrl = self.cto.createF(self.data['tongues'])
-            cmds.parent(tonguesCtrl[1][0], self.data['jawCtrl'])
+            cmds.parent(tonguesCtrl[1][0], self.jawCtrl)
 
     def _ctrlEyeildF(self, ctrlLRData, mainLR):
         for ctrlData, main in zip(ctrlLRData, mainLR):
@@ -171,14 +228,27 @@ class ThCreateFaceCtrl(ThCreateFaceCtrlData):
                 ctrlData[0][0] + '.follow',
                 ctrlData[1][0] + '.blendParent1')
 
+    def _mirrorStrF(self, name):
+        """把 L_ 名稱轉成 R_（沒有 L_ 時原樣回傳）。"""
+        return name.replace(self.data['replaceStr'][0], self.data['replaceStr'][1])
+
+    def _objPairF(self, obj):
+        """回傳 [左, 右]；沒有左右之分時只回 [obj]。"""
+        mirror = self._mirrorStrF(obj)
+        return [obj, mirror] if mirror != obj else [obj]
+
+    def _fatherListF(self, father):
+        """回傳 father 的 [左, 右]；father 無左右時兩個都是同一個。"""
+        if not father:
+            return father
+        return [father, self._mirrorStrF(father)]
+
     def _ctrlF(self, obj, color, father=None, ctrlStyle='hexagon'):
         if not cmds.objExists(obj):
             return
         father = father if cmds.objExists(father) else None
-        splitObj = obj.replace(self.data['replaceStr'][0], self.data['replaceStr'][1])
-        objList = [obj] + [splitObj] if splitObj != obj else [obj]
-        fatherList = [father] + [father.replace(
-            self.data['replaceStr'][0], self.data['replaceStr'][1])] if father else father
+        objList = self._objPairF(obj)
+        fatherList = self._fatherListF(father)
         dataList = []
         self.cto.ctrlColor = color
         self.cto.ctrlStyle = ctrlStyle

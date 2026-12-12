@@ -7,6 +7,8 @@ undo 相關 helper 會在單一 undo chunk 內執行動作，等同 UI 的 thDoU
 這樣 cmds.undo() 一次就能還原整個動作。
 """
 import contextlib
+import copy
+import json
 import os
 import tempfile
 
@@ -92,6 +94,84 @@ def ikCurvePointsF(curve):
     shape = cmds.listRelatives(curve, s=True)[0]
     return [tuple(round(v, 4) for v in cmds.xform(cv, q=True, t=True))
             for cv in cmds.ls(shape + '.cv[*]', fl=True)]
+
+
+FACE_JSON_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    'thRigToolsFiles', 'files', 'json')
+
+# ThCreateFaceCtrl 會用到的資料 key（不含 select／mirror／zipper 等給 UI 的欄位）。
+FACE_JOINT_KEYS = (
+    'main', 'upMain', 'dnMain', 'mainEye', 'upMainEyeA', 'dnMainEyeA',
+    'upMainEyeB', 'dnMainEyeB', 'mainEyebrow', 'mainNose', 'upTeeth', 'dnTeeth')
+FACE_JOINT_LIST_KEYS = (
+    'cEyeA', 'cEyeB', 'cEyebrows', 'dnEyeA', 'dnEyeB', 'eyebrows',
+    'dnMainCheek', 'mainCheek', 'noses', 'upNoses', 'upOralCavity',
+    'dnOralCavity', 'tongues', 'upEyeA', 'upEyeB')
+
+
+def faceJointDataF(style='faceJoint_mj5'):
+    """讀 return faceJoint_*.json 的原始資料（不經 rig，讓測試可當 fixture）。"""
+    with open(os.path.join(FACE_JSON_DIR, style + '.json'), 'r',
+              encoding='utf-8') as f:
+        return json.load(f)
+
+
+def faceJointRigF(data=None, withJawCtrl=True):
+    """建立 ThCreateFaceCtrl 需要的最小臉部 joint 組，回傳使用的 data。
+
+    只建 ctrl 會讀到的 key；每個 L_ joint 自動建鏡像 R_ joint（ThCreateFaceCtrl
+    的 _ctrlF 會同時建立左右 ctrl，缺 R_ 會在建到一半時失敗）。
+    位置只依建立順序固定，讓 ctrl 對位可預期；不代表真實臉型。
+    """
+    data = faceJointDataF() if data is None else data
+    if withJawCtrl and not cmds.objExists(data['jawCtrl']):
+        cmds.spaceLocator(name=data['jawCtrl'])
+    counter = [0]
+
+    def makeJoint(name):
+        index = counter[0]
+        counter[0] += 1
+        if cmds.objExists(name):
+            return
+        position = (float(index % 5) - 2.0, float(index % 3), 0.5 * index)
+        cmds.select(clear=True)
+        cmds.joint(name=name, position=position)
+        if 'L_' in name:
+            mirror = name.replace('L_', 'R_', 1)
+            if not cmds.objExists(mirror):
+                cmds.select(clear=True)
+                cmds.joint(name=mirror, position=(-position[0], position[1],
+                                                  position[2]))
+
+    for key in FACE_JOINT_KEYS:
+        makeJoint(data[key])
+    for key in FACE_JOINT_LIST_KEYS:
+        for name in data[key]:
+            makeJoint(name)
+    return data
+
+
+def faceCreateF(data=None):
+    """建立 ThCreateFaceCtrl；先套用 data（同 UI importJointF 的 deepcopy 行為）。"""
+    import thRigToolsFiles.rig as rig
+    rig.ThCreateFaceCtrl.data = copy.deepcopy(
+        faceJointDataF() if data is None else data)
+    return rig.ThCreateFaceCtrl()
+
+
+def drivenKeyCurvesF(driverPlug):
+    """回傳由 driverPlug 驅動的 animCurve 節點（排序後）。"""
+    out = []
+    for node in cmds.ls(type='animCurve', long=True) or []:
+        if not cmds.attributeQuery('input', node=node, exists=True):
+            continue
+        sources = cmds.listConnections(
+            node + '.input', s=True, d=False, plugs=True) or []
+        if driverPlug in sources:
+            out.append(node)
+    return sorted(out)
+
 
 
 def skinClusterF(mesh, joints, **kwargs):
