@@ -1950,8 +1950,17 @@ class ThClearChShapeNode:
 
 
 class ThFrameToTime:
-    def toTimeF(self, frame, fps=30):
-        """影格換算時間"""
+    @staticmethod
+    def timeToFrameF(hour=0, minute=0, second=0, frame=0, fps=30, addFrame=0):
+        """時／分／秒／格換算成影格（純計算，不輸出）。"""
+        minute = (hour * 60) + minute
+        second = (minute * 60) + second
+        frame = (second * fps) + frame
+        return frame + addFrame
+
+    @staticmethod
+    def frameToPartsF(frame, fps=30):
+        """影格換算成 [時, 分, 秒, 餘格]（純計算，不輸出）。"""
         # 餘
         key = frame % fps
         # 秒
@@ -1966,9 +1975,16 @@ class ThFrameToTime:
         if minute >= 60:
             hour = int(minute / 60)
             minute = minute % 60
-        #
-        result = '{}:{}:{}:{}\n'.format(hour, minute, second, key)
-        sys.stdout.write(result)
+        return [hour, minute, second, key]
+
+    @staticmethod
+    def formatFrameTimeF(frame, fps=30):
+        """影格換算成「時:分:秒:餘格」字串（不含換行）。"""
+        return '{}:{}:{}:{}'.format(*ThFrameToTime.frameToPartsF(frame, fps))
+
+    def toTimeF(self, frame, fps=30):
+        """影格換算時間"""
+        sys.stdout.write(ThFrameToTime.formatFrameTimeF(frame, fps) + '\n')
 
     def toFrameF(self, Time, fps=30):
         """時間換算影格"""

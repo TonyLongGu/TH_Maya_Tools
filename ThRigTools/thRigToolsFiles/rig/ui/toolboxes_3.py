@@ -320,6 +320,8 @@ class ThUiToolBoxEditCtrl(ThUiToolBox, ThUiEditCtrlColorData):
 
 
 class ThUiToolBoxRotateOrder(ThUiToolBox):
+    ROTATE_ORDER_DATA = (('xyz', 0), ('yzx', 1), ('zxy', 2), ('xzy', 3), ('yxz', 4), ('zyx', 5))
+
     def __init__(self, parent=None, check=False):
         super().__init__(
             label='rotate order', check=check)
@@ -340,7 +342,7 @@ class ThUiToolBoxRotateOrder(ThUiToolBox):
         grpBox.setLayout(layout1)
         #
         self.labelList = ThUiComboBox()
-        self.list_ = [['xyz', 0], ['yzx', 1], ['zxy', 2], ['xzy', 3], ['yxz', 4], ['zyx', 5]]
+        self.list_ = [list(data) for data in self.ROTATE_ORDER_DATA]
         for label in self.list_:
             self.labelList.addItem(label[0])
         self.labelList.setInputMaxWidthF()
@@ -350,11 +352,39 @@ class ThUiToolBoxRotateOrder(ThUiToolBox):
         button.clicked.connect(self.applyF)
         layout1.addWidget(button, 60)
 
+    @classmethod
+    def rotateOrderEnumF(cls, label):
+        """rotate order 字串轉 Maya enum；找不到時報錯，不默默套用。"""
+        for itemLabel, enum in cls.ROTATE_ORDER_DATA:
+            if itemLabel == label:
+                return enum
+        raise ValueError('未知的 rotate order: {!r}'.format(label))
+
+    @classmethod
+    def rotateOrderLabelF(cls, index):
+        """Maya enum 轉 rotate order 字串；找不到時報錯。"""
+        for itemLabel, enum in cls.ROTATE_ORDER_DATA:
+            if enum == index:
+                return itemLabel
+        raise ValueError('未知的 rotate order enum: {!r}'.format(index))
+
+    @staticmethod
+    @thDoUndoF
+    def applyRotateOrderF(objs, index):
+        """對物件套用 rotateOrder；一次 undo 還原全部，回傳套不上的 [[物件, 原因], ...]。"""
+        errorList = []
+        for n in objs:
+            try:
+                cmds.setAttr('{}.rotateOrder'.format(n), index)
+            except RuntimeError as err:
+                errorList.append([n, str(err)])
+        if errorList:
+            cmds.warning('無法設定 rotateOrder: {}'.format(errorList))
+        return errorList
+
     def applyF(self):
-        sel = cmds.ls(sl=True)
-        index = self.labelList.currentIndex()
-        for n in sel:
-            cmds.setAttr(n + '.rotateOrder', self.list_[index][1])
+        return self.applyRotateOrderF(
+            cmds.ls(sl=True), self.rotateOrderEnumF(self.labelList.currentText()))
 
 
 class ThUiToolBoxLimitInformation(ThUiToolBox):

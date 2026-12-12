@@ -1217,11 +1217,9 @@ def thReAnimAttrAppF():
 
 def thTimeToFrameF(hour=0, minute=0, second=0, frame=0, fps=30, addFrame=0):
     """時間換算影格"""
-    minute = (hour * 60) + minute
-    second = (minute * 60) + second
-    frame = (second * fps) + frame
-    frame += addFrame
-    sys.stdout.write(str(frame))
+    from .core_anim import ThFrameToTime
+    sys.stdout.write(str(ThFrameToTime.timeToFrameF(
+        hour, minute, second, frame, fps, addFrame)))
 
 
 def thBatchSetKeyToFrameF(selectList=None, attrList=None, startTime=0):
