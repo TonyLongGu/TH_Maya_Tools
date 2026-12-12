@@ -224,6 +224,98 @@ def assertUniqueNamesF(objs, message=''):
     return names
 
 
+def moveVertexF(mesh, index, delta):
+    """把 mesh 的單一 vertex 往 delta 移動（relative）。"""
+    cmds.select('%s.vtx[%d]' % (mesh, index))
+    cmds.move(delta[0], delta[1], delta[2], relative=True)
+
+
+def meshPointsF(mesh, space='world'):
+    """回傳每個 vertex 的座標 tuple（小數 4 位）；幾何比對用。"""
+    out = []
+    for i in range(len(cmds.ls(mesh + '.vtx[*]', fl=True))):
+        out.append(tuple(round(v, 4) for v in cmds.xform(
+            '%s.vtx[%d]' % (mesh, i), q=True,
+            worldSpace=(space == 'world'), translation=True)))
+    return out
+
+
+def assertMeshPointsCloseF(mesh, expected, delta=1e-4, message=''):
+    """斷言 mesh 每個 vertex 座標都等於 expected（meshPointsF 格式）。"""
+    got = meshPointsF(mesh)
+    if len(got) != len(expected):
+        raise AssertionError('{}vertex 數不符：{} vs {}'
+                             .format(message, len(got), len(expected)))
+    for i, (g, e) in enumerate(zip(got, expected)):
+        for a, b in zip(g, e):
+            if abs(a - b) > delta:
+                raise AssertionError('{}vtx[{}] 座標不符：got={} expected={}'
+                                     .format(message, i, g, e))
+
+
+# 每個 target 依名稱移動固定的 vertex，讓各 target 的差異可辨識。
+TARGET_OFFSETS = {
+    'targetA': [(0, (0.0, 0.5, 0.0)), (1, (0.0, 0.5, 0.0))],
+    'targetB': [(2, (0.0, 0.0, 0.3))],
+    'targetC': [(3, (0.2, 0.0, 0.0))],
+    'targetD': [(4, (0.0, 0.0, 0.4))],
+}
+
+
+def duplicateTargetF(base, name):
+    """複製 base 當 target（同工具 rr/rc 參數），並依名稱位移。"""
+    target = cmds.duplicate(base, rr=True, rc=True, name=name)[0]
+    for index, delta in TARGET_OFFSETS.get(name, []):
+        moveVertexF(target, index, delta)
+    return target
+
+
+def blendShapeSceneF(names=('targetA', 'targetB')):
+    """建立 base cube 與指定 target，回傳 (base, targets)。"""
+    base = polyCubeF('base')
+    return base, [duplicateTargetF(base, name) for name in names]
+
+
+def blendShapeNodeF(mesh):
+    """回傳 mesh 歷史上第一個 blendShape 節點；沒有時 None。"""
+    for node in cmds.listHistory(mesh) or []:
+        if cmds.nodeType(node) == 'blendShape':
+            return node
+    return None
+
+
+def blendShapeAliasF(node):
+    """回傳 [(alias, weight index), ...]，順序同 aliasAttr。"""
+    raw = cmds.aliasAttr(node, q=True) or []
+    return [(raw[i], int(raw[i + 1][7:-1])) for i in range(0, len(raw), 2)]
+
+
+def blendShapeWeightsF(node):
+    """回傳 {alias: weight}。"""
+    return dict((a, cmds.getAttr('{}.{}'.format(node, a)))
+                for a, _i in blendShapeAliasF(node))
+
+
+def blendShapeTargetF(node, index):
+    """回傳某個 weight index 連接的 target shape plug；沒有時 None。"""
+    plug = ('{}.inputTarget[0].inputTargetGroup[{}]'
+            '.inputTargetItem[6000].inputGeomTarget'.format(node, index))
+    conns = cmds.listConnections(plug, source=True, destination=False, plugs=True)
+    return conns[0] if conns else None
+
+
+def assertBlendShapeWeightsF(node, expected, delta=1e-6, message=''):
+    """斷言 blendShape 的 alias→weight 與 expected 相同（含 alias 集合）。"""
+    got = blendShapeWeightsF(node)
+    if sorted(got) != sorted(expected):
+        raise AssertionError('{}alias 不符：{} vs {}'
+                             .format(message, sorted(got), sorted(expected)))
+    for alias, value in expected.items():
+        if abs(got[alias] - value) > delta:
+            raise AssertionError('{}{}.{} 權重不符：got={} expected={}'
+                                 .format(message, node, alias, got[alias], value))
+
+
 @contextlib.contextmanager
 def undoChunkF():
     """把區塊內所有 cmds 操作收進同一個 undo chunk（等同 thDoUndoF）。"""
