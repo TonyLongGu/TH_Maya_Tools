@@ -183,8 +183,18 @@ class TestAttributesAndConnections(_IkCase):
         self.assertEqual(wires, ['arm_wire_node1'])
         self.assertEqual(cmds.getAttr(wires[0] + '.dropoffDistance[0]'), 5)
         wireInputs = cmds.listConnections(wires[0], s=True, d=False, plugs=True) or []
+        # 2024／2026 的 Orig shape 同時接 local 與 worldSpace；2027 GUI 只列 local。
+        # 只驗「5 條 Orig shape 都有接到 wire dropoff」，不綁插槽命名。
+        origInputs = [plug for plug in wireInputs
+                      if plug.startswith('arm_IK_elasticity_curveShape') and 'Orig.' in plug]
         for idx in range(1, 6):
-            self.assertIn('arm_IK_elasticity_curveShape%dOrig.worldSpace' % idx, wireInputs)
+            prefix = 'arm_IK_elasticity_curveShape%dOrig.' % idx
+            hits = [plug for plug in origInputs if plug.startswith(prefix)]
+            self.assertTrue(hits, 'Orig shape %d 沒有接到 wire：%s' % (idx, wireInputs))
+            for plug in hits:
+                self.assertIn(plug[len(prefix):], ('local', 'worldSpace'),
+                              '非預期的 wire 插槽：%s' % plug)
+        self.assertEqual(len({plug.split('Orig.')[0] for plug in origInputs}), 5)
         self.assertIn(cmds.listRelatives(ike.curve, s=True)[0] + '.worldSpace', wireInputs)
 
 
