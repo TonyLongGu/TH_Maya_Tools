@@ -405,9 +405,8 @@ QPushButton:disabled:hover {
 }
 """
 
-    def __init__(self, text='', pxSize=ThUiConfig.pxSize):
+    def __init__(self, text=''):
         super().__init__(text)
-        ThUiConfig.pxSize = pxSize
         self.setObjectName('appBtn')
         self.setSizePolicy(
             QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Minimum))

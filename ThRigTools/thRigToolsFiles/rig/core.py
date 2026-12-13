@@ -104,9 +104,9 @@ QHeaderView::section {{
     background-color: rgb(70,70,70); /* 標題背景色 */
     color: rgb(230,190,140); /* 標題文字顏色 */
     border: 1px solid rgb(50,50,50); /* 邊框顏色 */
-    font-weight: bold; /* 標題加粗 */
-    padding: 1px; /* 內邊距 */
-    padding-left: 4px; /* 單元格文字向右偏移 */
+    font-weight: normal;
+    padding: {2 * ThUiConfig.pxSize}px; /* 內邊距 */
+    height: {20 * ThUiConfig.pxSize}px;
 }}
 
 /********** QTreeWidget **********/
@@ -671,7 +671,6 @@ QPlainTextEdit,
 QDoubleSpinBox, 
 QComboBox#thQComboBox {{
     font-size: {12 * ThUiConfig.pxSize}px;
-    font-weight: Light;
     font-family: Noto Sans TC;
 }}
 
@@ -733,12 +732,6 @@ QTableWidget {{
     background-color: rgb(50,50,50);
     alternate-background-color: rgb(45,45,45);
     color: rgb(150,200,210);
-}}
-QHeaderView::section {{
-    font-weight: normal;
-    padding: {2 * ThUiConfig.pxSize}px;
-    height: {20 * ThUiConfig.pxSize}px;
-    background-color: rgb(70,70,70);
 }}
 '''
         return data
@@ -5414,15 +5407,6 @@ def thGetParentMainWindowF():
 
 class ThInitUi:
     preferences = {}  # 給預設值，避免未定義
-
-    @staticmethod
-    def highDpF():
-        # 這些屬性建議在 QApplication 建立前設定
-        # 雖然 Qt6 預設開啟 (AA_UseHighDpiPixmaps 已被棄用且預設為 True)，
-        # 但手動指定 PassThrough 政策仍是好的做法
-        if hasattr(QtCore.Qt, 'HighDpiScaleFactorRoundingPolicy'):
-            QtWidgets.QApplication.setHighDpiScaleFactorRoundingPolicy(
-                QtCore.Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
 
     @classmethod
     def _loadPreferencesF(cls):

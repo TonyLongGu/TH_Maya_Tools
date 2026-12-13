@@ -160,7 +160,8 @@ tooltip 寫度／秒），標籤文字留在 4–6 個字以內。
 | `QCheckBox::indicator:disabled` | 停用勾選框變暗 |
 
 顏色、間距都走 QSS；**不要在工具裡寫 `setStyleSheet('color: ...')` 蓋掉版型**，
-只有狀態色（例如狀態列紅／綠）例外。
+只有狀態色（例如狀態列紅／綠）例外。不指定字重（Qt 的 `Light` 這類關鍵字不生效，
+數字字重會讓 2024/Qt5 與 2025+/Qt6 不一致）；要調字重先確認兩個版本的實際結果。
 
 ## 5. 冒號與翻譯（i18n）怎麼做才是正統
 
@@ -251,3 +252,9 @@ combo.addItem(ThLanguage.tr(LAYER_COUNT_TEXT) % value, value)
   整列停用，未掛載時標籤也變灰（QSS 早就有了，缺的是把標籤一起停用）；鏈清單點一下
   ＝在場景選取那一節；觸手波動的「主彎曲軸」移到「根控制器」正下方。
   翻譯：新增 3 條（897 條），`en.qm`／`zh_CN.qm` 用 lrelease 6.10.3 重出。
+* 2026-12-13 修正 UI 縮放與 QSS 字重：`ThUiAppPushButton` 不再把全域
+  `ThUiConfig.pxSize` 重設成 1，`preferences.json` 的 `UI Size` 從主視窗路徑真的
+  生效（`main.py` 先建按鈕、後 `getQss()` 也沒問題）；刪除無效的
+  `font-weight: Light`（不指定字重、維持 Qt 預設 400，避免 Qt5／Qt6 不一致）；
+  合併重複的 `QHeaderView::section`；刪除從未被呼叫、在 Maya 內也無效的
+  `ThInitUi.highDpF()`。測試：`tests/test_ui_theme_px.py`。
