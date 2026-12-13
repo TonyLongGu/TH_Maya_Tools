@@ -214,6 +214,8 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
 
     def showEvent(self, e):
         super().showEvent(e)
+        # show 後 QSS 字型才 polish；dock 也可能在這之後才給真正寬度。
+        QtCore.QTimer.singleShot(0, self._fitWidthF)
 
     def _fitWidthF(self):
         """UI Size > 1 時把最小寬度撐到能容納最長按鈕文字。
@@ -236,6 +238,59 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             self.setMinimumWidth(width)
         if width > self.width():
             self.resize(width, self.height())
+        # 視窗變寬不等於內容變寬：讓捲動區的內容與最長按鈕一起跟上。
+        self.layout.invalidate()
+        self.layout.activate()
+        self._syncContentWidthF(width)
+
+    def _syncContentWidthF(self, width):
+        """把主捲動區的內容與長按鈕撐到 ``width``（只改寬度，不動高度）。
+
+        `QScrollArea(widgetResizable=True)` 只會在可見、layout 真的跑過時把內容
+        拉成 viewport 寬；`ThUiMain` 先建好、之後才 show（或另一個沒 show 的實例
+        被量測）時，內容會停在建立當下的 640，按鈕文字就被裁。這裡把內容 widget
+        與長按鈕的最小寬度補上，並在 layout 還是舊寬度時手動跑一次幾何配置。
+        """
+        area = self.findChild(QtWidgets.QScrollArea, 'mainScrollArea')
+        if area is None:
+            return
+        content = area.widget()
+        if content is None:
+            return
+        # 留 8px 給捲軸／邊框，避免內容比視窗寬反而出現不必要的水平捲軸。
+        buttons = content.findChildren(QtWidgets.QPushButton)
+        maxHint = max([button.sizeHint().width() for button in buttons] or [0])
+        target = max(ThUiConfig.pxF(200), maxHint + ThUiConfig.pxF(16))
+        target = min(target, max(ThUiConfig.pxF(200), width - ThUiConfig.pxF(8)))
+        content.setMinimumWidth(target)
+        # 內容 + 垂直捲軸 + 邊框；這個值仍要小於視窗寬，否則會多出水平捲軸。
+        area.setMinimumWidth(min(width, target + ThUiConfig.pxF(15) + ThUiConfig.pxF(8)))
+        for button in buttons:
+            hint = button.sizeHint().width()
+            if hint > button.minimumWidth():
+                button.setMinimumWidth(hint)
+        # 可見且 layout 已是新寬度時，Qt 自己會排；只有還沒 show／layout 仍是
+        # 舊寬度（使用者回報的 640）才需要手動把幾何撐開。
+        if (self.isVisible()
+                and self.layout.geometry().width() >= self.width() - 1):
+            return
+        content.resize(max(content.width(), target), content.height())
+        for button in buttons:
+            hint = button.sizeHint().width()
+            if hint <= button.width():
+                continue
+            parent = button.parentWidget()
+            while parent is not None and parent is not content:
+                parent.resize(max(parent.width(), target), parent.height())
+                parent = parent.parentWidget()
+        for group in content.findChildren(QtWidgets.QGroupBox):
+            group.resize(max(group.width(), target), group.height())
+            layout = getattr(group, 'layout', None)
+            if isinstance(layout, QtWidgets.QLayout):
+                layout.activate()
+        layout = getattr(content, 'layout', None)
+        if isinstance(layout, QtWidgets.QLayout):
+            layout.activate()
 
     def floatingChanged(self, isFloating):
         super().floatingChanged(isFloating)

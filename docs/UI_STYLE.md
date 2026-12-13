@@ -179,7 +179,8 @@ self.resize(ThUiConfig.pxF(300), ThUiConfig.pxF(500))
 * 清單高度滑桿的語意是「滑桿值＝幾 px（在倍率 1 時）」，實際高度＝值 × `pxSize`
   （`ThUiListWidget.setHeightFromSliderF()`）。
 * `ThUiMain` 在 `pxSize > 1` 時會依最長按鈕的 `sizeHint` 把最小寬度／視窗寬度撐開
-  （`_fitWidthF()`），避免 2 倍字型下「工具集」長字串按鈕被截；1 倍完全不調整。
+  （`_fitWidthF()`），並用 `_syncContentWidthF()` 同步捲動區內容與長按鈕的最小寬度；
+  避免「先 640、後來才撐到 1031」時內容圖層沒跟著寬、字仍被裁。1 倍完全不調整。
 * 內距、間距、分隔線粗細、視窗初始／最小尺寸都算尺寸，一樣要乘。
 * QSS 的 `font-size`、`padding`、`height` 由 `build(pxSize)` 自動換算，不要另外乘。
 
@@ -358,3 +359,7 @@ combo.addItem(ThLanguage.tr(LAYER_COUNT_TEXT) % value, value)
   寫死尺寸（`resize(300,500)`、日誌 60、`setMinimumHeight(115/75/40)`、清單滑桿
   150/200/140 等）全部改走 `ThUiConfig.pxF()`，`UI Size = 2` 時版面與清單高度一起
   放大、`pxSize = 1` 逐像素不變。測試：`tests/test_ui_theme_px.py`。
+* 2026-12-13 主題 B 第二輪：`ThUiMain._fitWidthF()` 撐寬後補
+  `_syncContentWidthF()`，同步主捲動區內容與長按鈕的最小寬度；未 show／dock 尚未
+  重排時手動跑一次內容幾何，修掉「視窗 1031、內容還停在 640」的截字。
+  驗收腳本：`.smoke-evidence/theme2b/verify_640_to_1031.py`。
