@@ -143,7 +143,53 @@ def _alignFieldLabelsF(self):
 標籤太長時**不要**讓它把滑桿壓短：把單位搬到 tooltip（例如「角速度上限」＋
 tooltip 寫度／秒），標籤文字留在 4–6 個字以內。
 
-## 4. 預設樣式（QSS，`ThUiConfig.getQss()`）
+## 4. 預設樣式（`files/style/th_theme.qss`，由 `thRigToolsFiles/th_theme.py` 產生）
+
+主題只有一份原稿：`ThRigTools/thRigToolsFiles/files/style/th_theme.qss`——就是**縮放倍率 1**
+的樣子（127 條規則、151 個 px 值），顏色與數值不要在這裡以外的地方改。
+`ThRigTools/thRigToolsFiles/th_theme.py` 只 import PySide（PySide6，退回 PySide2）與標準庫，
+**不 import maya**，負責讀檔、換算：
+
+| 呼叫 | 結果 |
+|---|---|
+| `th_theme.build(1)` | 與改版前 `ThUiConfig.getQss()` 逐字元相同（`tests/fixtures/qss_scale1.txt` 釘住） |
+| `th_theme.build(2)` | 每個 px ×2；顏色、規則順序、`rgb(...)`／`stop: 0`／`0px` 全部不動 |
+| `th_theme.apply(widget, scale)` | 等於 `widget.setStyleSheet(th_theme.build(scale))` |
+
+主工具走同一條路：`ThUiConfig.getQss()` 就是 `th_theme.build(ThUiConfig.pxSize)`，
+所以 `preferences.json` 的 `UI Size` 行為不變。換算只認 `-?數字px`，四捨五入到整數。
+
+### 在別的工具裡重用（不需要 Maya）
+
+三段都可以直接貼，選一個符合你情況的：
+
+```python
+# 1) 自己的 PySide 程式：把 thRigToolsFiles 加進 sys.path，一行套上去
+import sys
+sys.path.insert(0, r"<...>\ThRigTools")       # thRigToolsFiles 的上一層
+from thRigToolsFiles import th_theme
+
+th_theme.apply(self)                          # 1 倍，跟主工具一模一樣
+th_theme.apply(self, 1.5)                     # 1.5 倍
+th_theme.apply(None, 2)                       # 整支程式（目前的 QApplication）
+```
+
+```python
+# 2) Maya 裡的新工具／工具箱分頁：跟著主視窗的全域倍率走
+from thRigToolsFiles.rig.core import ThUiConfig
+
+self.setStyleSheet(ThUiConfig.getQss())       # 與主視窗同一個倍率
+```
+
+```python
+# 3) 只想要這份外觀、不想裝整套：把 th_theme.py 與 files/style/th_theme.qss
+#    照原相對位置複製進自己的套件，路徑由 __file__ 推算，不必改程式
+import th_theme
+
+app.setStyleSheet(th_theme.build(1))          # 只要字串時用 build()，自己 setStyleSheet
+```
+
+### 這些樣式管到什麼
 
 | 選擇器 | 作用 |
 |---|---|
@@ -258,3 +304,9 @@ combo.addItem(ThLanguage.tr(LAYER_COUNT_TEXT) % value, value)
   `font-weight: Light`（不指定字重、維持 Qt 預設 400，避免 Qt5／Qt6 不一致）；
   合併重複的 `QHeaderView::section`；刪除從未被呼叫、在 Maya 內也無效的
   `ThInitUi.highDpF()`。測試：`tests/test_ui_theme_px.py`。
+* 2026-12-13 QSS 抽成獨立主題檔：`rig/core.py` 裡 15 KB 的 f-string（127 條規則、
+  151 個 px 值）原封搬成 `thRigToolsFiles/files/style/th_theme.qss`（數值不動），
+  新增 `thRigToolsFiles/th_theme.py`（只吃 PySide 與標準庫，提供 `build(scale)`／
+  `apply(widget, scale)`，路徑由 `__file__` 推算）；`ThUiConfig.getQss()` 改成
+  `th_theme.build(ThUiConfig.pxSize)`，`build(1)` 與舊輸出逐字元相同（fixture
+  `tests/fixtures/qss_scale1.txt`）。測試：`tests/test_theme_file.py`。
