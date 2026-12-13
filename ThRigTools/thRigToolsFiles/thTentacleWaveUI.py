@@ -658,7 +658,9 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         """
         group = QtWidgets.QGroupBox(ThLanguage.tr('場景中已安裝的效果'))
         layout = QtWidgets.QVBoxLayout()
-        layout.setContentsMargins(4, 4, 4, 4)
+        layout.setContentsMargins(
+            ThUiConfig.pxF(4), ThUiConfig.pxF(4),
+            ThUiConfig.pxF(4), ThUiConfig.pxF(4))
         layout.setSpacing(2 * ThUiConfig.pxSize)
         group.setLayout(layout)
         self.layout.addWidget(group)
@@ -812,7 +814,7 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         self.layout.addWidget(group)
 
         self.chainList = ThUiListWidget()
-        self.chainList.setFixedHeight(140 * ThUiConfig.pxSize)
+        self.chainList.setHeightFromSliderF(140)
         self.chainList.setToolTip(ThLanguage.tr('點一下＝在場景選取這一節'))
         self.chainList.itemClicked.connect(self._selectChainItemF)
         layout.addWidget(self.chainList)
@@ -823,7 +825,7 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         self.listSlider.setValue(140)
         self.listSlider.setToolTip(ThLanguage.tr('拖動可調整上面清單的高度'))
         layout.addWidget(self.listSlider)
-        self.listSlider.valueChanged.connect(self.chainList.setFixedHeight)
+        self.listSlider.valueChanged.connect(self.chainList.setHeightFromSliderF)
 
         row = QtWidgets.QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)

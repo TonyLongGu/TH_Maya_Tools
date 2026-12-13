@@ -88,5 +88,56 @@ class TestUiPxSize(unittest.TestCase):
         self.assertNotIn('font-weight', fontBlock)
 
 
+class TestUiSizeScaling(unittest.TestCase):
+    """`ThUiConfig.pxF` 與清單高度滑桿：1 倍不變、2 倍正好兩倍。"""
+
+    def setUp(self):
+        self._pxSize = ThUiConfig.pxSize
+        self.addCleanup(ThUiConfig.setPxSizeF, self._pxSize)
+
+    def _buildListWidgetF(self):
+        """建 ThUiListWidget，但不碰真 Qt 物件（batch 沒有 QApplication）。"""
+        listWidget = widgets.QtWidgets.QListWidget
+        self.heights = []
+        stubs = {
+            '__init__': lambda self, *_a, **_k: None,
+            'setSizePolicy': lambda *_a, **_k: None,
+            'setFixedHeight': lambda self, value: self._testHeights.append(('fixed', value)),
+            'setMinimumHeight': lambda self, value: self._testHeights.append(('min', value)),
+        }
+        for name, stub in stubs.items():
+            self.addCleanup(setattr, listWidget, name,
+                            getattr(listWidget, name))
+            setattr(listWidget, name, stub)
+        widget = widgets.ThUiListWidget()
+        widget._testHeights = self.heights
+        return widget
+
+    def test_px_helper_is_identity_at_scale_one(self):
+        ThUiConfig.setPxSizeF(1)
+        self.assertEqual(ThUiConfig.pxF(60), 60)
+        self.assertEqual(ThUiConfig.pxF(150), 150)
+        ThUiConfig.setPxSizeF(2)
+        self.assertEqual(ThUiConfig.pxF(60), 120)
+        self.assertEqual(ThUiConfig.pxF(150), 300)
+
+    def test_list_height_slider_doubles_at_scale_two(self):
+        """滑桿值 150：pxSize=1 設 150px，pxSize=2 設 300px（不是固定 150）。"""
+        ThUiConfig.setPxSizeF(1)
+        widgetOne = self._buildListWidgetF()
+        widgetOne.setHeightFromSliderF(150)
+        widgetOne.setMinimumHeightFromSliderF(60)
+        heightsOne = list(self.heights)
+
+        ThUiConfig.setPxSizeF(2)
+        widgetTwo = self._buildListWidgetF()
+        widgetTwo.setHeightFromSliderF(150)
+        widgetTwo.setMinimumHeightFromSliderF(60)
+        heightsTwo = list(self.heights)
+
+        self.assertEqual(heightsOne, [('fixed', 150), ('min', 60)])
+        self.assertEqual(heightsTwo, [('fixed', 300), ('min', 120)])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

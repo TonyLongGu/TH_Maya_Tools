@@ -9,6 +9,10 @@
 2. `build(2)` 裡的每個 px 正好是 `build(1)` 對應值的兩倍，數量相同。
 3. `th_theme.py` 原始碼沒有 `import maya`（別的 PySide 程式可以直接用）。
 4. `ThUiConfig.setPxSizeF(2)` 後 `getQss() == th_theme.build(2)`，測完還原全域倍率。
+5. `th_theme.palette()` 的 Window／Base／Text／Highlight 沿用現有調色盤；
+   `apply()` 同時換掉 widget 的 styleSheet 與 palette。
+6. 原始碼不得出現 `QApplication.setStyleSheet`／`QApplication.setPalette`
+   （Maya 的 QApplication 共用的，會改到主人整套介面）。
 
 `ThUiConfig.getQss()` 現在只剩一行轉呼叫，所以第 1、2 條同時也保護了主工具。
 """
@@ -19,23 +23,37 @@ import os
 import re
 import unittest
 
+try:
+    from PySide6 import QtGui
+except ImportError:
+    from PySide2 import QtGui
+
 import thRigToolsFiles.th_theme as th_theme
 from thRigToolsFiles.rig.core import ThUiConfig
 
 TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
+TH_TOOLS_DIR = os.path.dirname(TESTS_DIR)
 QSS_FIXTURE = os.path.join(TESTS_DIR, 'fixtures', 'qss_scale1.txt')
 
 # 跟 th_theme 內部同一個規則：只認「-?數字px」（負號一起吃）。
 PX_PATTERN = re.compile(r'-?\d+px')
 
+# 原始碼掃描：不能有 QApplication 層級的樣式／調色盤設定（只看實際呼叫）。
+_APP_STYLE_RE = re.compile(
+    r'QApplication\s*\.\s*(?:setStyleSheet|setPalette)\s*\(')
+
 
 class _DummyWidget(object):
-    """只實作 `setStyleSheet`，用來驗 `apply()` 真的套 build(scale)。"""
+    """只實作 `setStyleSheet`／`setPalette`，用來驗 `apply()` 真的兩者都套。"""
 
     styleSheet = None
+    palette = None
 
     def setStyleSheet(self, qss):
         self.styleSheet = qss
+
+    def setPalette(self, palette):
+        self.palette = palette
 
 
 class TestThemeFile(unittest.TestCase):
@@ -88,6 +106,52 @@ class TestThemeFile(unittest.TestCase):
         widget = _DummyWidget()
         th_theme.apply(widget, 2)
         self.assertEqual(widget.styleSheet, th_theme.build(2))
+
+    def test_apply_sets_palette(self):
+        """`apply()` 除了 QSS 也要換 palette，原生控件才不會亮回來。"""
+        widget = _DummyWidget()
+        th_theme.apply(widget, 2)
+        self.assertIsNotNone(widget.palette)
+        self.assertEqual(
+            widget.palette.color(QtGui.QPalette.Base),
+            QtGui.QColor(40, 40, 40))
+
+    def test_apply_refuses_qapplication(self):
+        """`apply(None)` 以前會套到共用 QApplication；現在必須直接拒絕。"""
+        with self.assertRaises(RuntimeError):
+            th_theme.apply(None, 1)
+
+    def test_palette_colors(self):
+        """palette 的關鍵角色要沿用現有調色盤，不要發明新色。"""
+        pal = th_theme.palette()
+        expected = {
+            QtGui.QPalette.Window: (50, 50, 50),
+            QtGui.QPalette.Base: (40, 40, 40),
+            QtGui.QPalette.Text: (222, 222, 222),
+            QtGui.QPalette.Highlight: (80, 125, 135),
+        }
+        for role, rgb in expected.items():
+            color = pal.color(role)
+            self.assertEqual(
+                (color.red(), color.green(), color.blue()), rgb,
+                'QPalette role %s 不是預期顏色' % role)
+
+    def test_source_never_sets_qapplication_palette_or_stylesheet(self):
+        """掃全部程式：不得有 QApplication 層級的 setStyleSheet／setPalette。"""
+        offenders = []
+        for dirpath, dirnames, filenames in os.walk(TH_TOOLS_DIR):
+            dirnames[:] = [d for d in dirnames if d != '__pycache__']
+            for filename in filenames:
+                if not filename.endswith('.py'):
+                    continue
+                path = os.path.join(dirpath, filename)
+                with io.open(path, 'r', encoding='utf-8') as stream:
+                    for lineNo, line in enumerate(stream, 1):
+                        if _APP_STYLE_RE.search(line):
+                            offenders.append('%s:%d' % (path, lineNo))
+        self.assertEqual(
+            offenders, [],
+            '不得呼叫 QApplication.setStyleSheet／setPalette：%s' % offenders)
 
     def test_get_qss_follows_global_px_size(self):
         """`ThUiConfig.getQss()` 就是 `th_theme.build(pxSize)`，對外行為不變。"""

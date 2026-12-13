@@ -662,3 +662,41 @@ QTableWidget {
     alternate-background-color: rgb(45,45,45);
     color: rgb(150,200,210);
 }
+
+/********** QAbstractScrollArea 捲軸交角 **********/
+/* 兩條捲軸交會的小方塊不在 QScrollBar 規則裡，沒補會露出系統亮色 */
+QAbstractScrollArea::corner {
+    background: rgb(50,50,50);
+    border: none;
+}
+
+/********** QTableWidget / QTableView **********/
+QTableWidget::item,
+QTableView::item {
+    padding: 2px;
+    border: none;
+    color: rgb(150,200,210);
+}
+QTableWidget::item:selected,
+QTableView::item:selected {
+    background: rgb(80,125,135);
+    color: rgb(222,222,222);
+}
+QTableWidget::item:hover,
+QTableView::item:hover {
+    background: rgb(80,125,135);
+}
+QTableCornerButton::section {
+    background: rgb(70,70,70);
+    border: 1px solid rgb(50,50,50);
+}
+
+/********** QMessageBox **********/
+/* 內距與標籤：不補的話標籤會用系統預設的深字／亮底 */
+QMessageBox {
+    background: rgb(50,50,50);
+}
+QMessageBox QLabel {
+    color: rgb(230,190,140);
+    padding: 4px;
+}

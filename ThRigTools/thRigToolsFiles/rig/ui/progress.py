@@ -22,20 +22,22 @@ class ThUiProgressBar(QtWidgets.QDialog):
         #
         self.setWindowTitle('Progress')
         #
-        width = 15
+        width = ThUiConfig.pxF(15)
         for i in range(size):
-            width += 20
-        self.resize(500, width)
+            width += ThUiConfig.pxF(20)
+        self.resize(ThUiConfig.pxF(500), width)
         #
         self.layout1 = QtWidgets.QVBoxLayout()
-        self.layout1.setContentsMargins(10, 10, 10, 10)
+        self.layout1.setContentsMargins(
+            ThUiConfig.pxF(10), ThUiConfig.pxF(10),
+            ThUiConfig.pxF(10), ThUiConfig.pxF(10))
         self.layout1.setSpacing(2 * ThUiConfig.pxSize)
         self.setLayout(self.layout1)
         #
         self.progressList = []
         self.addProgressF(size)
         #
-        self.setStyleSheet(ThUiConfig.getQss())
+        ThUiConfig.applyThemeF(self)
         #
         QtWidgets.QApplication.processEvents()
 
@@ -54,7 +56,7 @@ class ThUiProgressBar(QtWidgets.QDialog):
         fIndex = -1
         layout2 = ThUiFormLayout()
         layout2.setContentsMargins(0, 0, 0, 0)
-        layout2.setSpacing(6)
+        layout2.setSpacing(ThUiConfig.pxF(6))
         self.layout1.addLayout(layout2)
         #
         for i in range(size):

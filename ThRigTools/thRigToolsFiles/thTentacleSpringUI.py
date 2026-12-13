@@ -300,7 +300,9 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         """
         group = QtWidgets.QGroupBox(ThLanguage.tr('場景中已安裝的效果'))
         layout = QtWidgets.QVBoxLayout()
-        layout.setContentsMargins(4, 4, 4, 4)
+        layout.setContentsMargins(
+            ThUiConfig.pxF(4), ThUiConfig.pxF(4),
+            ThUiConfig.pxF(4), ThUiConfig.pxF(4))
         layout.setSpacing(2 * ThUiConfig.pxSize)
         group.setLayout(layout)
         self.layout.addWidget(group)
@@ -340,7 +342,9 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
     def _chainSectionF(self):
         group = QtWidgets.QGroupBox(ThLanguage.tr('控制器（依選取順序）'))
         layout = QtWidgets.QVBoxLayout()
-        layout.setContentsMargins(4, 4, 4, 4)
+        layout.setContentsMargins(
+            ThUiConfig.pxF(4), ThUiConfig.pxF(4),
+            ThUiConfig.pxF(4), ThUiConfig.pxF(4))
         layout.setSpacing(2 * ThUiConfig.pxSize)
         group.setLayout(layout)
         self.layout.addWidget(group)
@@ -350,7 +354,7 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         self.chainList = ThUiListWidget()
         self.chainList.setToolTip(ThLanguage.tr('點一下就在場景選取那一節'))
         # 硬下限只留一點點，高度交給下面的滑桿控制（跟觸手波動同一套做法）
-        self.chainList.setMinimumHeight(40)
+        self.chainList.setMinimumHeight(ThUiConfig.pxF(40))
         layout.addWidget(self.chainList)
 
         self.listSlider = ThUiSlider(QtCore.Qt.Horizontal)
@@ -358,7 +362,7 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         self.listSlider.setValue(200)
         self.listSlider.setToolTip(ThLanguage.tr('拖動可調整清單高度'))
         layout.addWidget(self.listSlider)
-        self.chainList.setFixedHeight(200)
+        self.chainList.setHeightFromSliderF(200)
 
         # 鏈操作按鈕放在清單與高度滑桿**下方**（2026-11-14 使用者定案，
         # 與觸手波動一致）：讀取選取 → 補齊下游 → 選取鏈。
@@ -382,7 +386,7 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         self.selectButton.clicked.connect(self._selectChainF)
         self.extendButton.clicked.connect(self._extendChainF)
         self.chainList.itemClicked.connect(self._selectChainItemF)
-        self.listSlider.valueChanged.connect(self.chainList.setFixedHeight)
+        self.listSlider.valueChanged.connect(self.chainList.setHeightFromSliderF)
 
     def _driverSectionF(self):
         """唯讀的「驅動來源」列：告訴使用者這次是跟誰的動作。
@@ -423,7 +427,9 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
     def _paramSectionF(self):
         group = QtWidgets.QGroupBox(ThLanguage.tr('參數（存在根控制器上）'))
         outer = QtWidgets.QVBoxLayout()
-        outer.setContentsMargins(4, 4, 4, 4)
+        outer.setContentsMargins(
+            ThUiConfig.pxF(4), ThUiConfig.pxF(4),
+            ThUiConfig.pxF(4), ThUiConfig.pxF(4))
         outer.setSpacing(2 * ThUiConfig.pxSize)
         group.setLayout(outer)
         self.layout.addWidget(group)
@@ -545,7 +551,9 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
     def _bakeSectionF(self):
         group = QtWidgets.QGroupBox(ThLanguage.tr('烘焙'))
         outer = QtWidgets.QVBoxLayout()
-        outer.setContentsMargins(4, 4, 4, 4)
+        outer.setContentsMargins(
+            ThUiConfig.pxF(4), ThUiConfig.pxF(4),
+            ThUiConfig.pxF(4), ThUiConfig.pxF(4))
         outer.setSpacing(2 * ThUiConfig.pxSize)
         group.setLayout(outer)
         self.layout.addWidget(group)

@@ -2552,9 +2552,9 @@ class ThUiToolBoxDynamicsOutliner(ThUiToolBox):
         self.labelListSlider.setMaximum(600)
         defaultHeight = 150
         self.labelListSlider.setValue(defaultHeight)
-        self.labelList.setFixedHeight(defaultHeight)
+        self.labelList.setHeightFromSliderF(defaultHeight)
         self.labelListSlider.blockSignals(False)
-        self.labelListSlider.valueChanged.connect(self.labelList.setFixedHeight)
+        self.labelListSlider.valueChanged.connect(self.labelList.setHeightFromSliderF)
 
 
 

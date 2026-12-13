@@ -146,7 +146,7 @@ tooltip 寫度／秒），標籤文字留在 4–6 個字以內。
 ## 4. 預設樣式（`files/style/th_theme.qss`，由 `thRigToolsFiles/th_theme.py` 產生）
 
 主題只有一份原稿：`ThRigTools/thRigToolsFiles/files/style/th_theme.qss`——就是**縮放倍率 1**
-的樣子（127 條規則、151 個 px 值），顏色與數值不要在這裡以外的地方改。
+的樣子（134 條規則、154 個 px 值），顏色與數值不要在這裡以外的地方改。
 `ThRigTools/thRigToolsFiles/th_theme.py` 只 import PySide（PySide6，退回 PySide2）與標準庫，
 **不 import maya**，負責讀檔、換算：
 
@@ -154,10 +154,50 @@ tooltip 寫度／秒），標籤文字留在 4–6 個字以內。
 |---|---|
 | `th_theme.build(1)` | 與改版前 `ThUiConfig.getQss()` 逐字元相同（`tests/fixtures/qss_scale1.txt` 釘住） |
 | `th_theme.build(2)` | 每個 px ×2；顏色、規則順序、`rgb(...)`／`stop: 0`／`0px` 全部不動 |
-| `th_theme.apply(widget, scale)` | 等於 `widget.setStyleSheet(th_theme.build(scale))` |
+| `th_theme.palette()` | 深色 `QPalette`：Window `rgb(50,50,50)`、Base `rgb(40,40,40)`、Text `rgb(222,222,222)`、Highlight `rgb(80,125,135)`… |
+| `th_theme.apply(widget, scale)` | 等於 `widget.setStyleSheet(th_theme.build(scale))` ＋ `widget.setPalette(th_theme.palette())` |
 
 主工具走同一條路：`ThUiConfig.getQss()` 就是 `th_theme.build(ThUiConfig.pxSize)`，
 所以 `preferences.json` 的 `UI Size` 行為不變。換算只認 `-?數字px`，四捨五入到整數。
+
+**只套在自己建立的頂層視窗**（`ThUiMain`、`ThUiOther`、`ThUiProgressBar`、
+`thShowTentacleWaveWindowF` 開的視窗）。Maya 的 QApplication 是共用的，
+**絕對不要**呼叫 `QApplication.setStyleSheet`／`QApplication.setPalette`——那會改到主人
+整套 Maya 介面；`th_theme.apply(None)` 會直接報錯提醒。
+
+### UI Size（`pxSize`）換算規則
+
+`preferences.json` 的 `UI Size` 存進 `ThUiConfig.pxSize`。**新增元件的尺寸一律乘
+`pxSize`**，寫法用 `ThUiConfig.pxF(設計值)`：
+
+```python
+self.setMinimumHeight(ThUiConfig.pxF(60))     # 1 倍 60px、2 倍 120px
+self.resize(ThUiConfig.pxF(300), ThUiConfig.pxF(500))
+```
+
+* `pxF(值)` 在 `pxSize = 1` 時等於原值，所以舊版面逐像素不變；不要直接寫 `60`。
+* 清單高度滑桿的語意是「滑桿值＝幾 px（在倍率 1 時）」，實際高度＝值 × `pxSize`
+  （`ThUiListWidget.setHeightFromSliderF()`）。
+* `ThUiMain` 在 `pxSize > 1` 時會依最長按鈕的 `sizeHint` 把最小寬度／視窗寬度撐開
+  （`_fitWidthF()`），避免 2 倍字型下「工具集」長字串按鈕被截；1 倍完全不調整。
+* 內距、間距、分隔線粗細、視窗初始／最小尺寸都算尺寸，一樣要乘。
+* QSS 的 `font-size`、`padding`、`height` 由 `build(pxSize)` 自動換算，不要另外乘。
+
+### 這些 QSS 沒覆蓋到的控件
+
+2026-12-13 在 Maya 2027 深色介面實測，補了以下會冒出系統亮色的地方；顏色全部沿用
+上面既有調色盤：
+
+| 選擇器 | 作用 |
+|---|---|
+| `QAbstractScrollArea::corner` | 捲軸交角的小方塊，底色 `rgb(50,50,50)` |
+| `QTableWidget::item`／`QTableView::item` | 表格列內距、文字色、`:hover`／`:selected` 選取色 |
+| `QTableCornerButton::section` | 表格左上角（列標題與欄標題交會） |
+| `QMessageBox`／`QMessageBox QLabel` | 訊息框底色與標籤色、內距 |
+
+**QToolTip 維持 Maya／系統樣式，這是刻意的**：tooltip 是全域的，只能靠
+`QApplication.setStyleSheet` 改，而那會連主人整套 Maya 介面一起改；不值得為了一個
+提示框動全域設定。
 
 ### 在別的工具裡重用（不需要 Maya）
 
@@ -171,14 +211,14 @@ from thRigToolsFiles import th_theme
 
 th_theme.apply(self)                          # 1 倍，跟主工具一模一樣
 th_theme.apply(self, 1.5)                     # 1.5 倍
-th_theme.apply(None, 2)                       # 整支程式（目前的 QApplication）
+# self 換成你自己的頂層視窗；不要傳 None（會去改共用的 QApplication）
 ```
 
 ```python
 # 2) Maya 裡的新工具／工具箱分頁：跟著主視窗的全域倍率走
 from thRigToolsFiles.rig.core import ThUiConfig
 
-self.setStyleSheet(ThUiConfig.getQss())       # 與主視窗同一個倍率
+ThUiConfig.applyThemeF(self)                  # QSS ＋ palette，與主視窗同一個倍率
 ```
 
 ```python
@@ -186,7 +226,7 @@ self.setStyleSheet(ThUiConfig.getQss())       # 與主視窗同一個倍率
 #    照原相對位置複製進自己的套件，路徑由 __file__ 推算，不必改程式
 import th_theme
 
-app.setStyleSheet(th_theme.build(1))          # 只要字串時用 build()，自己 setStyleSheet
+myWindow.setStyleSheet(th_theme.build(1))     # 只要字串時用 build()，自己套在自建視窗
 ```
 
 ### 這些樣式管到什麼
@@ -273,6 +313,7 @@ combo.addItem(ThLanguage.tr(LAYER_COUNT_TEXT) % value, value)
 - [ ] 標籤都靠右、結尾一個冒號
 - [ ] 手排列有跑 `_alignFieldLabelsF()`（量測欄寬，不寫死）
 - [ ] 沒自己寫顏色／字級
+- [ ] 新元件的寬高、內距走 `ThUiConfig.pxF()`（`UI Size = 2` 會跟著放大）
 - [ ] 列被停用時看得出變灰（整列 `setEnabled(False)`，不是只停用欄位）
 - [ ] 清單高度滑桿放在清單下方；點清單一節＝在場景選取
 - [ ] 動到翻譯字串後跑 `mayapy docs/tools/ui_i18n_check.py`
@@ -310,3 +351,10 @@ combo.addItem(ThLanguage.tr(LAYER_COUNT_TEXT) % value, value)
   `apply(widget, scale)`，路徑由 `__file__` 推算）；`ThUiConfig.getQss()` 改成
   `th_theme.build(ThUiConfig.pxSize)`，`build(1)` 與舊輸出逐字元相同（fixture
   `tests/fixtures/qss_scale1.txt`）。測試：`tests/test_theme_file.py`。
+* 2026-12-13 主題第二片（B）：補 `QAbstractScrollArea::corner`、`QTableWidget`／
+  `QTableView::item`、`QTableCornerButton::section`、`QMessageBox` 標籤等未覆蓋控件
+  （顏色沿用既有調色盤）；`th_theme.palette()` 提供深色 `QPalette`，`apply()` 同時
+  套 QSS 與 palette（只套自建視窗，不動 QApplication）；主視窗／獨立視窗／進度條的
+  寫死尺寸（`resize(300,500)`、日誌 60、`setMinimumHeight(115/75/40)`、清單滑桿
+  150/200/140 等）全部改走 `ThUiConfig.pxF()`，`UI Size = 2` 時版面與清單高度一起
+  放大、`pxSize = 1` 逐像素不變。測試：`tests/test_ui_theme_px.py`。

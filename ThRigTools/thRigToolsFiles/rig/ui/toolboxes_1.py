@@ -175,7 +175,7 @@ class ThUiToolBoxCommonBox(ThUiToolBox):
         self.layout.addWidget(self.funcListWidget)
         self.funcLayout = QtWidgets.QVBoxLayout()
         self.funcLayout.setContentsMargins(0, 0, 0, 0)
-        self.funcLayout.setSpacing(6)
+        self.funcLayout.setSpacing(ThUiConfig.pxF(6))
         self.funcListWidget.setLayout(self.funcLayout)
         #
         line = ThUiSeparationLine('H')
@@ -743,9 +743,9 @@ class ThUiToolBoxSelectSet(ThUiToolBox):
         self.listSlider.setMaximum(600)
         defaultHeight = 150
         self.listSlider.setValue(defaultHeight)
-        self.listWidget.setFixedHeight(defaultHeight)
+        self.listWidget.setHeightFromSliderF(defaultHeight)
         self.listSlider.blockSignals(False)
-        self.listSlider.valueChanged.connect(self.listWidget.setFixedHeight)
+        self.listSlider.valueChanged.connect(self.listWidget.setHeightFromSliderF)
 
     def addItemF(self):
         """添加選擇集控件"""

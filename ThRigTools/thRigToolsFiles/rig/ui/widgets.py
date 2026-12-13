@@ -55,7 +55,7 @@ class ThUiPlainTextEdit(QtWidgets.QPlainTextEdit):
 class ThUiSplitter(QtWidgets.QSplitter):
     def __init__(self, setHandleWidth=3):
         super().__init__()
-        self.setHandleWidth(setHandleWidth)
+        self.setHandleWidth(ThUiConfig.pxF(setHandleWidth))
 
 
 class ThUiFlowLayout(QtWidgets.QLayout):
@@ -578,6 +578,14 @@ class ThUiListWidget(QtWidgets.QListWidget):
         # 阻止滾動事件傳遞給父級 (Scroll Propagation)
         event.accept()
 
+    def setHeightFromSliderF(self, value):
+        """清單高度滑桿：值是 UI Size 1 的 px，實際高度＝值 × pxSize。"""
+        self.setFixedHeight(ThUiConfig.pxF(value))
+
+    def setMinimumHeightFromSliderF(self, value):
+        """同上，但保留 Qt 依內容長高的空間（存檔列表用）。"""
+        self.setMinimumHeight(ThUiConfig.pxF(value))
+
 
 class ThUiDoubleSpinBox(QtWidgets.QDoubleSpinBox):
     """Float Box"""
@@ -624,7 +632,7 @@ class ThUiComboBox(QtWidgets.QComboBox):
             width = fontMetrics.horizontalAdvance(self.itemText(i))
             maxTextWidth = max(maxTextWidth, width)
         # 預設寬度（當 QProxyStyle 被刪除時的備用方案，字型寬度 + 額外寬度預留給下拉箭頭）
-        popupWidth = maxTextWidth + padding + 30 
+        popupWidth = maxTextWidth + ThUiConfig.pxF(padding) + ThUiConfig.pxF(30)
         try:
             # 獲取樣式內邊距
             styleOpt = QtWidgets.QStyleOptionComboBox()
@@ -634,7 +642,7 @@ class ThUiComboBox(QtWidgets.QComboBox):
                 styleOpt,
                 QtCore.QSize(maxTextWidth, 0),
                 self)
-            popupWidth = styleHint.width() + padding
+            popupWidth = styleHint.width() + ThUiConfig.pxF(padding)
         except RuntimeError:
             # 當 PySide2.QtWidgets.QProxyStyle 已被刪除時，忽略錯誤，使用估算的寬度
             pass
@@ -847,8 +855,10 @@ class ThUiToolBox(QtWidgets.QWidget):
         layoutMain.addWidget(self.widget)
         #
         self.layout = QtWidgets.QVBoxLayout()
-        self.layout.setContentsMargins(2, 6, 2, 6)
-        self.layout.setSpacing(6)
+        self.layout.setContentsMargins(
+            ThUiConfig.pxF(2), ThUiConfig.pxF(6),
+            ThUiConfig.pxF(2), ThUiConfig.pxF(6))
+        self.layout.setSpacing(ThUiConfig.pxF(6))
         self.widget.setLayout(self.layout)
         #
         if not self.check:
@@ -1008,7 +1018,7 @@ class ThUiOther(QtWidgets.QMainWindow):
         #
         self.setWindowTitle('Window')
         self.setObjectName('mainWindow')
-        self.setMinimumSize(300 * ThUiConfig.pxSize, 30 * ThUiConfig.pxSize)
+        self.setMinimumSize(ThUiConfig.pxF(300), ThUiConfig.pxF(30))
         # 主窗體
         widget1 = QtWidgets.QWidget()
         self.setCentralWidget(widget1)
@@ -1052,27 +1062,27 @@ class ThUiOther(QtWidgets.QMainWindow):
                 0, 0, QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Expanding)
             self.layout2.addItem(spacerItem)
         # 設置 color
-        self.setStyleSheet(ThUiConfig.getQss())
+        ThUiConfig.applyThemeF(self)
         #
         self.setSizeF()
 
     def setSizeF(self):
-        widthData = self.doWidth or 300
+        widthData = ThUiConfig.pxF(self.doWidth or 300)
         #
         if self.toolBox.check:
             if self.doHeight:
-                heightData = self.doHeight
+                heightData = ThUiConfig.pxF(self.doHeight)
             else:
-                heightData = self.widget2.sizeHint().height() + 4
+                heightData = self.widget2.sizeHint().height() + ThUiConfig.pxF(4)
                 # 獲取螢幕高度
                 screen = QtWidgets.QApplication.primaryScreen()
                 screenHeight = screen.geometry().height()
                 # 設定最小視窗高度，避免 UI 超過螢幕
-                minScreenHeight = screenHeight - 200
+                minScreenHeight = screenHeight - ThUiConfig.pxF(200)
                 heightData = min(heightData, minScreenHeight)
         else:
             # 如果 toolBox 是關閉狀態，高度設為 35，否則使用計算出的高度
-            heightData = 35
+            heightData = ThUiConfig.pxF(35)
         # 設定視窗大小
         self.resize(widthData, heightData)
 

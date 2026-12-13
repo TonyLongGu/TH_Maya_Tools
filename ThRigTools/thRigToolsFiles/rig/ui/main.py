@@ -24,8 +24,8 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         __class__.instanceCls = self
         #
         # self.setObjectName('mainWidget1')  # maya 不能寫這段，會覆蓋 MayaQWidgetDockableMixin 命名
-        self.setMinimumSize(300 * ThUiConfig.pxSize, 500 * ThUiConfig.pxSize)
-        self.resize(300, 500)  # 顯示時尺寸
+        self.setMinimumSize(ThUiConfig.pxF(300), ThUiConfig.pxF(500))
+        self.resize(ThUiConfig.pxF(300), ThUiConfig.pxF(500))  # 顯示時尺寸
         #
         self.setWindowTitle('TH RIG Tools')
         # 佈局
@@ -42,14 +42,17 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         self.logF()  # 日誌
         self.progressBarF()  # 進度條
         # 設置 color
-        self.setStyleSheet(ThUiConfig.getQss())
+        ThUiConfig.applyThemeF(self)
         # 停靠於 MAYA UI 上
         self.setDockableParameters(
-            area='right', width=300, widthS=-1, height=500, heightS=-1,
+            area='right', width=ThUiConfig.pxF(300), widthS=-1,
+            height=ThUiConfig.pxF(500), heightS=-1,
             x=-1, y=-1, xS=0, yS=0,
             allowedArea='all', dockable=True, floating=False)
         # 延遲初始化 Slider
         QtCore.QTimer.singleShot(0, self._initF)
+        # UI Size > 1 時量完 QSS 字型後把視窗撐到最長按鈕不被裁
+        QtCore.QTimer.singleShot(0, self._fitWidthF)
 
     def _initF(self):
         # 分割窗口比例：最後一格（log）約 10%，其餘格平分剩下的 90%（依實際格數）
@@ -74,7 +77,7 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         grpBox.setLayout(layout1)
         #
         self.log = ThUiPlainTextEdit()
-        self.log.setMinimumHeight(60)
+        self.log.setMinimumHeight(ThUiConfig.pxF(60))
         self.log.setObjectName('pteLog')
         self.log.setReadOnly(True)
         layout1.addWidget(self.log)
@@ -211,6 +214,28 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
 
     def showEvent(self, e):
         super().showEvent(e)
+
+    def _fitWidthF(self):
+        """UI Size > 1 時把最小寬度撐到能容納最長按鈕文字。
+
+        1 倍完全不做（維持原本 300px 起跳與使用者拉過的寬度）；2 倍時字型與
+        padding 都放大，長字串按鈕（工具集列表）若卡在 600px 會截字，所以在
+        第一次顯示、QSS 字型已套上後量一次 sizeHint。
+        """
+        if ThUiConfig.pxSize <= 1:
+            return
+        buttons = self.findChildren(QtWidgets.QPushButton)
+        if not buttons:
+            return
+        width = max(button.sizeHint().width() for button in buttons)
+        width += ThUiConfig.pxF(60)  # 捲軸＋版面內距
+        screen = QtWidgets.QApplication.primaryScreen()
+        if screen is not None:
+            width = min(width, screen.availableGeometry().width() - ThUiConfig.pxF(40))
+        if width > self.minimumWidth():
+            self.setMinimumWidth(width)
+        if width > self.width():
+            self.resize(width, self.height())
 
     def floatingChanged(self, isFloating):
         super().floatingChanged(isFloating)
@@ -394,8 +419,10 @@ class ThUiLogoShow(QtWidgets.QDialog):
         self.setWindowFlags(QtCore.Qt.FramelessWindowHint | QtCore.Qt.WindowStaysOnTopHint)
         #
         layout1 = QtWidgets.QVBoxLayout()
-        layout1.setContentsMargins(2, 2, 2, 2)
-        layout1.setSpacing(2)
+        layout1.setContentsMargins(
+            ThUiConfig.pxF(2), ThUiConfig.pxF(2),
+            ThUiConfig.pxF(2), ThUiConfig.pxF(2))
+        layout1.setSpacing(ThUiConfig.pxF(2))
         self.setLayout(layout1)
         #
         movie = QtGui.QMovie(f'{TH_TOOLS_FILE_PATH}/files/icons/logoShow.gif')

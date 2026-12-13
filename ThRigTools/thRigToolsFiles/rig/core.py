@@ -68,11 +68,28 @@ class ThUiConfig:
         """設定像素大小"""
         cls.pxSize = pxSize
 
+    #: 新元件的尺寸一律走這裡：值＝UI Size 1 的設計 px，回傳目前倍率的整數 px。
+    #: ``pxSize = 1`` 時與原值相同，版面逐像素不變。
+    @classmethod
+    def pxF(cls, value):
+        return int(round(float(value) * cls.pxSize))
+
     @classmethod
     def getQss(cls):
         # 外觀只有一份：thRigToolsFiles/files/style/th_theme.qss（縮放倍率 1）。
         # 原本這 15 KB 的 f-string 原封搬過去，這裡只依全域 pxSize 換算。
         return _th_theme.build(ThUiConfig.pxSize)
+
+    @classmethod
+    def getPalette(cls):
+        """深色主題的 QPalette（給 QSS 蓋不到的原生控件）。"""
+        return _th_theme.palette()
+
+    @classmethod
+    def applyThemeF(cls, widget):
+        """把 QSS ＋ QPalette 套到自建視窗；不要傳 None（Maya 共用 QApplication）。"""
+        _th_theme.apply(widget, cls.pxSize)
+        return widget
 
 
 # ————————————————————————————————————————————————————————————————————————————————

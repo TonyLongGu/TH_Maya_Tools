@@ -259,7 +259,7 @@ class ThUiAuthorInformation(ThUiToolBox):
         grpBox.setLayout(layout1)
         #
         self.textWidget1 = ThUiPlainTextEdit()
-        self.textWidget1.setMinimumHeight(115)
+        self.textWidget1.setMinimumHeight(ThUiConfig.pxF(115))
         self.textWidget1.setReadOnly(True)
         self.textWidget1.setPlainText(
             ThLanguage.tr(
@@ -280,7 +280,7 @@ class ThUiAuthorInformation(ThUiToolBox):
         grpBox.setLayout(layout1)
         #
         self.textWidget2 = ThUiPlainTextEdit()
-        self.textWidget2.setMinimumHeight(75)
+        self.textWidget2.setMinimumHeight(ThUiConfig.pxF(75))
         self.textWidget2.setReadOnly(True)
         self.textWidget2.setPlainText(
             ThLanguage.tr(
@@ -914,8 +914,8 @@ class ThUiToolBoxMirrorTransform(ThUiToolBox):
         self.saveList = ThUiListWidget()
         self.saveList.setSelectionMode(
             QtWidgets.QAbstractItemView.ExtendedSelection)
-        self.saveList.setMinimumWidth(50)
-        self.saveList.setMinimumHeight(100)
+        self.saveList.setMinimumWidth(ThUiConfig.pxF(50))
+        self.saveList.setMinimumHeight(ThUiConfig.pxF(100))
         sizePolicy = QtWidgets.QSizePolicy(
             QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Minimum)
         self.saveList.setSizePolicy(sizePolicy)
@@ -1096,9 +1096,9 @@ class ThUiToolBoxMirrorTransform(ThUiToolBox):
         print('執行鏡像完成')
 
     def listWidgetWidthF(self):
-        """調整 listWidget 高度"""
+        """調整 listWidget 高度（滑桿值＝UI Size 1 的 px，實際值 × pxSize）"""
         pos = self.saveListSlider.value()
-        self.saveList.setMinimumHeight(pos)
+        self.saveList.setMinimumHeightFromSliderF(pos)
 
 
 class ThUiToolBoxListTool(ThUiToolBox):
