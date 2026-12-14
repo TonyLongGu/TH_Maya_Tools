@@ -9,8 +9,10 @@ r"""髮片轉曲線（thHairCard2Curve）的行為測試。
 預期值一律用幾何自己算（卡片長度、CV 到卡面的最近距離），不重用被測模組的
 內部函式；所以曲線偏掉、長度不對、群組疊資料都會在這裡轉紅。
 
-另外有一組「版面契約」測試（HairCard2CurveLayoutTest）：參數表必須是真正的
-兩欄表格——標籤同 x 同寬、欄位同 x 同寬同高、說明文字不被視窗底邊切掉。
+另外有一組「版面契約」測試（HairCard2CurveLayoutTest）：參數表必須是框架的
+``ThUiFormLayout`` 兩欄表單——標籤的冒號線（右緣）對齊、欄位格同 x／寬／高、
+列距一致、scalp 列是一個組合控件、說明文字不被視窗底邊切掉，而且本檔不得
+自己覆寫 QGroupBox 標題或把中文字串寫在 ``ThLanguage.tr()`` 外面。
 這組要能建 Qt widget 才跑得起來：Maya GUI 直接跑，或 mayapy 用 offscreen Qt
 （**QApplication 要在 maya.standalone.initialize 之前建立**）::
 
@@ -21,6 +23,7 @@ run_tests.py 的 mayapy 環境只有 QGuiApplication，建不了 widget，這組
 （不是通過，是那條路徑測不到），其餘測試照跑。
 """
 
+import ast
 import math
 import os
 import sys
@@ -255,11 +258,14 @@ def _widgetAppF():
 
 
 class HairCard2CurveLayoutTest(unittest.TestCase):
-    """版面契約：參數表是兩欄表格，不是手擺座標。
+    """版面契約：參數表是框架的 ThUiFormLayout 兩欄表單（不是手擺座標）。
 
-    量的是真的 ``geometry()``（不是 sizeHint），所以「標籤被擠歪、spin box
-    只有 58px、說明文字被視窗底邊切掉」這些都會在這裡轉紅。
+    量的是真的 ``geometry()``，所以「標籤冒號線沒對齊、欄位格不一樣寬、列距
+    跳行、scalp 列比較高、說明文字被視窗底邊切掉」都會在這裡轉紅。
     """
+
+    #: 表單列數（每條點數／最短長度／髮根方向／scalp 物件／檔名前綴）
+    ROW_COUNT = 5
 
     @classmethod
     def setUpClass(cls):
@@ -275,7 +281,10 @@ class HairCard2CurveLayoutTest(unittest.TestCase):
             return
         cls.QtWidgets = _qtWidgetsF()
         import thRigToolsFiles.thHairCard2CurveUI as ui
+        from thRigToolsFiles.rig.ui.widgets import ThUiConfig, ThUiFormLayout
         cls.ui = ui
+        cls.ThUiConfig = ThUiConfig
+        cls.ThUiFormLayout = ThUiFormLayout
         cls.parent = cls.QtWidgets.QMainWindow()
         cls.window = ui.thShowHairCard2CurveWindowF(cls.parent)
         cls.box = cls.window.toolBox
@@ -302,9 +311,15 @@ class HairCard2CurveLayoutTest(unittest.TestCase):
 
     # ------------------------------------------------------------ 小工具
 
-    def _labelGeometryF(self):
-        return [(label.text(), label.geometry().x(), label.geometry().width())
-                for label in self.box._fieldLabels]
+    def _rowsF(self):
+        """回傳 [(列號, 標籤 widget, 欄位格 geometry)]，全部取自表單本身。"""
+        form = self.box.formLayout
+        rows = []
+        for index in range(form.rowCount()):
+            labelItem = form.itemAt(index, self.QtWidgets.QFormLayout.LabelRole)
+            cellItem = form.itemAt(index, self.QtWidgets.QFormLayout.FieldRole)
+            rows.append((index, labelItem.widget(), cellItem.geometry()))
+        return rows
 
     def _bottomInWindowF(self, widget):
         topLeft = widget.mapTo(self.window, widget.rect().topLeft())
@@ -318,59 +333,142 @@ class HairCard2CurveLayoutTest(unittest.TestCase):
         self.window.resize(width, height)
         self._settleF()
 
-    # ------------------------------------------------------------ 兩欄
+    @staticmethod
+    def _rawCjkStringsF(source):
+        """找出沒有經過翻譯機制的字串（docstring 與 exception 訊息不算）。
 
-    def test_label_column_has_one_x_and_one_width(self):
-        """所有標籤同一個 x、同一個寬度（不是每列各自貼左／貼右）。"""
-        rows = self._labelGeometryF()
-        self.assertEqual(len(rows), 5, rows)
-        xs = {row[1] for row in rows}
-        widths = {row[2] for row in rows}
+        允許：``ThLanguage.tr(...)``、``QT_TRANSLATE_NOOP(...)``（模組層常數，
+        lupdate 掃描用）、docstring、``raise ...(...)`` 的訊息。
+        """
+        tree = ast.parse(source)
+        allowed = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) \
+                    and node.func.attr in ('tr', 'QT_TRANSLATE_NOOP'):
+                for arg in node.args:
+                    for sub in ast.walk(arg):
+                        if isinstance(sub, ast.Constant):
+                            allowed.add(id(sub))
+            if isinstance(node, ast.Raise):
+                for sub in ast.walk(node):
+                    if isinstance(sub, ast.Constant):
+                        allowed.add(id(sub))
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.Module, ast.FunctionDef, ast.ClassDef)):
+                if not node.body:
+                    continue
+                first = node.body[0]
+                if (isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant)
+                        and isinstance(first.value.value, str)):
+                    allowed.add(id(first.value))
+        bad = []
+        for node in ast.walk(tree):
+            if (isinstance(node, ast.Constant) and isinstance(node.value, str)
+                    and id(node) not in allowed
+                    and any('\u4e00' <= char <= '\u9fff' for char in node.value)):
+                bad.append(node.value)
+        return bad
+
+    # ------------------------------------------------------------ 框架表單
+
+    def test_form_is_the_framework_form_layout(self):
+        """參數表是 ThUiFormLayout、區段是 thUiSectionF 建的 QGroupBox。"""
+        self.assertIsInstance(self.box.formLayout, self.ThUiFormLayout)
+        self.assertEqual(self.box.formLayout.rowCount(), self.ROW_COUNT,
+                         '表單列數變了')
+        group = self.box.formLayout.parentWidget()
+        self.assertIsInstance(group, self.QtWidgets.QGroupBox,
+                              '區段應該是 thUiSectionF 建的 QGroupBox')
+        self.assertTrue(group.title(), '區段沒有標題（thUiSectionF 要傳 title）')
+
+    def test_labels_share_one_colon_line(self):
+        """標籤右緣（冒號線）全部對齊，寬度 >= ThUiConfig.fieldLabelWidth。"""
+        rows = self._rowsF()
+        self.assertEqual(len(rows), self.ROW_COUNT)
+        rights = {label.x() + label.width() for _, label, _ in rows}
+        self.assertEqual(len(rights), 1,
+                         '標籤右緣不一致（冒號線沒對齊）: %s'
+                         % [(label.text(), label.x() + label.width())
+                            for _, label, _ in rows])
+        for _index, label, _cell in rows:
+            self.assertIs(type(label), self.QtWidgets.QLabel,
+                          '標籤要用框架的 QLabel（LabelRole），不是自製控件')
+            self.assertGreaterEqual(
+                label.width(), self.ThUiConfig.fieldLabelWidth,
+                '標籤 %r 只有 %dpx，比 fieldLabelWidth(%d) 窄'
+                % (label.text(), label.width(), self.ThUiConfig.fieldLabelWidth))
+            need = label.fontMetrics().horizontalAdvance(label.text())
+            self.assertLessEqual(need, label.width(),
+                                 '標籤 %r 文字 %dpx > 配置 %dpx（會被截字）'
+                                 % (label.text(), need, label.width()))
+
+    def test_field_cells_are_one_column_with_one_pitch(self):
+        """每個欄位格的 x／寬／高相同，而且列距一致（scalp 列沒有比較高）。"""
+        cells = [cell for _index, _label, cell in self._rowsF()]
+        xs = {(cell.x(), cell.width(), cell.height()) for cell in cells}
         self.assertEqual(len(xs), 1,
-                         '標籤欄的 x 不一致（每一列各自貼邊就是這個症狀）: %s' % (rows,))
-        self.assertEqual(len(widths), 1, '標籤欄的寬度不一致: %s' % (rows,))
+                         '欄位格不一致（x, 寬, 高）: %s'
+                         % [((cell.x(), cell.width(), cell.height())) for cell in cells])
+        pitches = [cells[i + 1].y() - cells[i].y() for i in range(len(cells) - 1)]
+        self.assertEqual(len(set(pitches)), 1, '列距不一致: %s' % (pitches,))
 
-    def test_widest_label_fits_without_clipping(self):
-        """最長的那個標籤（scalp 物件:）文字寬 <= 配置寬，左右都不會被切。"""
-        widest = max(self.box._fieldLabels, key=self.box._textWidthF)
-        need = self.box._textWidthF(widest)
-        self.assertLessEqual(
-            need, widest.width(),
-            '標籤 %r 需要 %dpx，只配置 %dpx → 會被截字'
-            % (widest.text(), need, widest.width()))
+    def test_every_field_fills_its_cell(self):
+        """Spin box／combo／line edit 各自貼滿自己的欄位格（不是自己一個窄框）。"""
+        rows = self._rowsF()
+        for index, field in ((0, self.box.samplesSpin), (1, self.box.minLenSpin),
+                             (2, self.box.orientCombo), (4, self.box.prefixEdit)):
+            cell = rows[index][2]
+            geo = field.geometry()
+            self.assertEqual((geo.x(), geo.width(), geo.height()),
+                             (cell.x(), cell.width(), cell.height()),
+                             '%s 沒有貼滿欄位格' % type(field).__name__)
 
-    def test_field_column_has_one_x_width_and_height(self):
-        """所有輸入控件同一個 x、寬度、高度（spin box 不再另外一個寬）。"""
-        fields = self.box._fields
-        self.assertEqual(len(fields), 5)
-        xs = {field.geometry().x() for field in fields}
-        widths = {field.geometry().width() for field in fields}
-        heights = {field.geometry().height() for field in fields}
-        self.assertEqual(len(xs), 1, '欄位欄的 x 不一致: %s'
-                         % [(type(f).__name__, f.geometry().x()) for f in fields])
-        self.assertEqual(len(widths), 1, '欄位欄的寬度不一致: %s'
-                         % [(type(f).__name__, f.geometry().width()) for f in fields])
-        self.assertEqual(len(heights), 1, '欄位欄的高度不一致: %s'
-                         % [(type(f).__name__, f.geometry().height()) for f in fields])
+    # ------------------------------------------------------------ scalp 列
 
-    def test_spin_boxes_use_the_full_field_width(self):
-        """兩個 spin box 不再自己一個 58px 的窄框，跟 combo／line edit 一樣寬。"""
-        reference = self.box.orientCombo.geometry().width()
-        for spin in (self.box.samplesSpin, self.box.minLenSpin):
-            self.assertEqual(spin.geometry().width(), reference,
-                             '%s 沒有吃到欄位寬度' % type(spin).__name__)
-
-    def test_pick_button_sits_beside_scalp_field(self):
-        """「取選取」在同一列右側，line edit 沒有被按鈕擠短。"""
-        scalp = self.box.scalpEdit.geometry()
+    def test_scalp_row_is_one_compound_control(self):
+        """scalp 列＝唯讀 line edit ＋ 小按鈕，都在同一個欄位格裡、不撐高列。"""
+        rows = self._rowsF()
+        cell = rows[3][2]
+        edit = self.box.scalpEdit.geometry()
         pick = self.box.pickButton.geometry()
-        prefix = self.box.prefixEdit.geometry()
-        self.assertEqual(scalp.width(), prefix.width(),
-                         'scalp 欄位被按鈕擠窄了：%d vs %d'
-                         % (scalp.width(), prefix.width()))
-        self.assertGreaterEqual(pick.x(), scalp.x() + scalp.width(),
-                                '按鈕壓到 scalp 欄位')
-        self.assertEqual(pick.y(), scalp.y(), '按鈕沒有跟 scalp 欄位同一列')
+
+        self.assertTrue(self.box.scalpEdit.isReadOnly(), 'scalp 欄位應為唯讀')
+        self.assertGreaterEqual(edit.x(), cell.x(), 'line edit 跑出欄位格')
+        self.assertGreaterEqual(pick.x(), edit.x() + edit.width(),
+                                '按鈕壓到 line edit')
+        self.assertLessEqual(pick.x() + pick.width(), cell.x() + cell.width(),
+                             '按鈕超出欄位格右緣')
+        self.assertEqual(edit.height(), pick.height(), '按鈕與 line edit 不同高')
+        self.assertEqual(cell.height(), rows[0][2].height(),
+                         'scalp 列比其他列高（按鈕撐高了列）')
+        self.assertGreater(edit.width(), pick.width(),
+                           'line edit 被按鈕擠成一小截')
+        self.assertEqual(self.box.pickButton.text(), '用選取')
+        self.assertTrue(self.box.pickButton.toolTip().strip(),
+                        '「用選取」沒有 tooltip')
+        self.assertLessEqual(self.box.pickButton.width(),
+                             self.ThUiConfig.pxF(64),
+                             '按鈕太寬，失去「窄按鈕」的目的')
+
+    def test_scalp_autofill_from_single_selection(self):
+        """開窗時剛好選一個物件 → 自動填進 scalp；不是一個就不動。"""
+        cmds.file(new=True, force=True)
+        node = cmds.polySphere(name='head_geo')[0]
+        cmds.select(node, replace=True)
+        box = self.ui.ThUiToolBoxHairCard2Curve(None, True)
+        try:
+            self.assertEqual(box.scalpEdit.text(), 'head_geo')
+        finally:
+            box.deleteLater()
+
+        cmds.polySphere(name='other_geo')
+        cmds.select(['head_geo', 'other_geo'], replace=True)
+        box = self.ui.ThUiToolBoxHairCard2Curve(None, True)
+        try:
+            self.assertEqual(box.scalpEdit.text(), self.ui.h2c.DEFAULT_SCALP,
+                             '選了兩個物件時不該自動填')
+        finally:
+            box.deleteLater()
 
     def test_prefix_field_is_empty_with_placeholder(self):
         """檔名前綴是空的欄位，提示文字用 placeholder，不是欄位的值。"""
@@ -380,21 +478,27 @@ class HairCard2CurveLayoutTest(unittest.TestCase):
 
     # ------------------------------------------------------------ 日誌框
 
-    def test_log_has_placeholder_and_sane_height(self):
+    def test_log_has_placeholder_and_uses_framework_widget(self):
+        """日誌是框架的 ThUiPlainTextEdit（不是私有子類），有 placeholder 與上限。"""
         log = self.box.resultEdit
+        self.assertIsInstance(log, self.ui.ThUiPlainTextEdit)
         self.assertTrue(log.placeholderText().strip(), '日誌框沒有 placeholder')
         self.assertGreaterEqual(log.minimumHeight(), 80, '日誌框最小高度太小')
-        self.assertGreaterEqual(log.height(), log.minimumHeight())
+        self.assertGreaterEqual(log.maximumHeight(), log.minimumHeight(),
+                                '日誌框上限比下限還小')
+        self.assertLessEqual(log.height(), log.maximumHeight(), '日誌框超過上限')
 
     def test_log_grows_with_the_window(self):
-        """空日誌框不再吃掉固定四成：視窗變高時由它吸收多出來的空間。"""
+        """空日誌框不再吃掉固定四成：視窗變高時由它吸收（到上限為止）。"""
         self._restoreSizeF()
-        before = self.box.resultEdit.height()
+        log = self.box.resultEdit
+        before = log.height()
         self._resizeWindowF(self.window.width(), self.window.height() + 160)
+        expected = min(before + 120, log.maximumHeight())
         self.assertGreaterEqual(
-            self.box.resultEdit.height(), before + 120,
+            log.height(), expected,
             '視窗加高 160px，日誌框只長了 %d px（沒有吸收空間）'
-            % (self.box.resultEdit.height() - before))
+            % (log.height() - before))
 
     # ------------------------------------------------------------ 說明文字
 
@@ -431,6 +535,34 @@ class HairCard2CurveLayoutTest(unittest.TestCase):
         scrollAreas = self.window.findChildren(self.QtWidgets.QScrollArea)
         self.assertEqual(len(scrollAreas), 0,
                          '短表單不需要捲軸區（會出現水平捲軸）')
+
+    # ------------------------------------------------------------ 框架一致性
+
+    def test_no_local_group_title_override(self):
+        """不在本檔覆寫 QGroupBox::title（標題置中由共用 QSS 決定）。"""
+        with open(self.ui.__file__, encoding='utf-8') as handle:
+            source = handle.read()
+        self.assertNotIn('QGroupBox::title', source,
+                         '本檔不該自己改 group box 標題樣式')
+        self.assertNotIn('subcontrol-position', source,
+                         '本檔不該自己改 group box 標題位置')
+        self.assertNotIn('QGridLayout', source,
+                         '表單要用框架的 ThUiFormLayout，不是自製 grid')
+        self.assertNotIn('class _ThUi', source,
+                         '不要私自子類框架 widget（要客製就回報框架）')
+
+    def test_user_strings_go_through_language_tr(self):
+        """所有中文字串都要走 ThLanguage.tr()（docstring 除外）。"""
+        with open(self.ui.__file__, encoding='utf-8') as handle:
+            source = handle.read()
+        self.assertEqual(self._rawCjkStringsF(source), [],
+                         '有中文字串沒有經過 ThLanguage.tr()')
+
+    def test_raw_string_scanner_is_not_vacuous(self):
+        """掃描器本身要被驗證：tr() 外的中文字串一定要抓得到。"""
+        sample = "x = '中文'\ny = ThLanguage.tr('中文')\n"
+        self.assertEqual(self._rawCjkStringsF(sample), ['中文'])
+
 
 
 class _FakeShelfF(object):

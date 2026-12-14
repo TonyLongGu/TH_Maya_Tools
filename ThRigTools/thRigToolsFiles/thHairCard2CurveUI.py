@@ -24,19 +24,19 @@ B) 併進主工具列（模組化）::
 
     就會跟其他工具一樣出現在 ThUiMain 的分頁裡，右上角 ``+`` 可另外開成小視窗。
 
-版面規則（為什麼是一個 QGridLayout）
-------------------------------------
-參數列是真正的兩欄表格：標籤欄（``ThUiFieldLabel``，右對齊）與欄位欄，
-兩欄都靠版面配置定位，不手擺座標。
-
-* 標籤欄：所有標籤同一個 x、同一個寬度，寬度用 ``QFontMetrics`` 量最長的
-  那一個（``scalp 物件:``）再留 QSS 的 padding-right，所以不會被截字。
-* 欄位欄：所有輸入控件同一個 x、同一個寬度（欄位欄吃 stretch），高度統一用
-  量測出來的最大值。Spin box 不再固定 58px——那是「控件自己一個寬」的來源。
-* 第三欄只放 scalp 那一列的「取選取」，其他列留空；line edit 因此跟其他欄位
-  一樣寬，不會被按鈕擠成一小截。
-* 說明文字用 ``ThUiLabelAnnotation``（wordWrap），高度用 ``heightForWidth``
-  依實際寬度補足，換行後不會被視窗底邊切掉。
+版面全部走 ``rig/ui/`` 的框架（跟 ``ThUiToolBoxSelectType`` 同一套）
+------------------------------------------------------------------------
+* 區段：``thUiSectionF(self.layout, 標題)`` → ``ThUiFrameGrp``／``QGroupBox``，
+  標題置中由共用 QSS 決定，這裡不覆寫任何樣式。
+* 表單：``ThUiFormLayout``（右對齊標籤 + ``AllNonFixedFieldsGrow``），
+  每一列 ``setWidget(LabelRole, QLabel(...))`` ＋ ``setWidget(FieldRole, ...)``。
+  標籤的「冒號線」對齊（右緣），不是左緣——這是其他工具看起來一致的原因。
+* scalp 列：欄位是一個組合控件（``QHBoxLayout``：唯讀 line edit ＋ ``用選取``
+  小按鈕），做法同 ``ThUiToolBoxSelectType`` 的 ``customType`` 列。
+* 按鈕：``thUiButtonF``／``thUiButtonRowF``。
+* 日誌：框架的 ``ThUiPlainTextEdit``（不另外包子類），高度用
+  ``setMaximumHeight`` 封頂、``Expanding`` 撐開。
+* 間距與尺寸：一律 ``ThUiConfig.pxSize``／``ThUiConfig.pxF()``。
 """
 
 import maya.cmds as cmds
@@ -51,17 +51,18 @@ try:
         QtCore,
         QtWidgets,
         ThLanguage,
-        ThUiAppPushButton,
         ThUiComboBox,
         ThUiConfig,
         ThUiDoubleSpinBox,
-        ThUiFieldLabel,
+        ThUiFormLayout,
         ThUiLabelAnnotation,
         ThUiOther,
         ThUiPlainTextEdit,
-        ThUiPushButton,
         ThUiSpinBox,
         ThUiToolBox,
+        thUiButtonF,
+        thUiButtonRowF,
+        thUiSectionF,
     )
 except ImportError as _importErr:  # pragma: no cover - 只在安裝不完整時發生
     raise ImportError(
@@ -80,30 +81,21 @@ STATUS_COLOR_OK = 'rgb(150,200,170)'
 STATUS_COLOR_ERROR = 'rgb(220,150,140)'
 
 #: 髮根方向下拉：值就是核心的 orient 參數。
-#: 文字刻意短（窄到 304px 的欄位也放得下，不會被裁掉），完整說明在 tooltip。
+#: 文字刻意短（窄到 304px 的欄位也放得下，不會被裁掉），完整說明在 tooltip；
+#: 字串包 QT_TRANSLATE_NOOP 是為了讓 lupdate 掃得到（repo 既有慣例），
+#: 真正的翻譯發生在 addItem 時的 ThLanguage.tr。
 ORIENT_ITEMS = (
-    ('y', 'Y 較高（建議）'),
-    ('scalp', '靠近 scalp'),
-    ('none', '不調整'),
+    ('y', QtCore.QT_TRANSLATE_NOOP('ThLanguage', 'Y 較高（建議）')),
+    ('scalp', QtCore.QT_TRANSLATE_NOOP('ThLanguage', '靠近 scalp')),
+    ('none', QtCore.QT_TRANSLATE_NOOP('ThLanguage', '不調整')),
 )
 
 WINDOW_TITLE = 'Hair Card 2 Curve'
 
-#: 日誌框的最小高度（px）；預設視窗就看得出一行結果，放大視窗時再跟著長高
+#: 日誌框高度（邏輯像素，套用時走 ThUiConfig.pxF）：
+#: 最小＝看得出一行結果；最大＝封頂，避免空的時候吃掉整個視窗。
 LOG_MIN_HEIGHT = 96
-
-
-class _ThUiLogEdit(ThUiPlainTextEdit):
-    """日誌框：sizeHint 只報「最小高度」，空的時候不佔版面。
-
-    ``QPlainTextEdit`` 內建的 sizeHint 很高（約 200px），ThUiOther 又是用
-    sizeHint 決定視窗高度，所以不覆寫的話空日誌框一開窗就吃掉四成高度。
-    這裡讓 sizeHint 等於最小高度，視窗變高時再由 Expanding 吸收多出來的空間。
-    """
-
-    def sizeHint(self):
-        hint = super().sizeHint()
-        return QtCore.QSize(hint.width(), self.minimumHeight())
+LOG_MAX_HEIGHT = 400
 
 
 class ThUiToolBoxHairCard2Curve(ThUiToolBox):
@@ -121,51 +113,52 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
         self.topBotton.connShowOtherWinF(self.__class__)
         if parent is not None:
             parent.addWidget(self)
-
-        #: 表單的標籤（同一欄）與輸入控件（同一欄），排版統一由 _alignFormF 量測
-        self._fieldLabels = []
-        self._fields = []
-        #: 表單用的 QGridLayout（0＝標籤、1＝欄位、2＝列尾小按鈕）
-        self.formGrid = None
         self._buildUiF()
 
     # ---------------------------------------------------------- 介面組裝
 
     def _buildUiF(self):
-        self._optionSectionF()
+        self._formSectionF()
         self._actionSectionF()
         self._statusSectionF()
         self._resultSectionF()
         self._helpSectionF()
-        self._alignFormF()
+        self._alignRowHeightsF()
+        self._syncScalpFromSelectionF()
 
-    def _optionSectionF(self):
-        """參數表：一個 QGridLayout 對齊三欄，標籤與欄位都不手擺座標。"""
-        group = QtWidgets.QGroupBox(ThLanguage.tr('轉換選項'))
-        # 區段標題靠左（QSS 的預設是 top center）；只改位置，顏色／字級沿用全域 QSS
-        group.setStyleSheet('QGroupBox::title { subcontrol-position: top left; }')
-        grid = QtWidgets.QGridLayout()
-        grid.setContentsMargins(
-            ThUiConfig.pxF(4), ThUiConfig.pxF(6),
-            ThUiConfig.pxF(4), ThUiConfig.pxF(4))
-        grid.setHorizontalSpacing(ThUiConfig.pxF(2))
-        grid.setVerticalSpacing(ThUiConfig.pxF(2))
-        group.setLayout(grid)
-        self.layout.addWidget(group)
-        self.formGrid = grid
+    def _formSectionF(self):
+        """參數表：thUiSectionF（標題置中）＋ ThUiFormLayout 的兩欄表單。"""
+        grpBox, layout1 = thUiSectionF(self.layout, ThLanguage.tr('轉換選項'))
 
+        layout2 = ThUiFormLayout()
+        layout2.setContentsMargins(0, 0, 0, 0)
+        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout1.addLayout(layout2)
+        self.formLayout = layout2
+
+        # 1) 每條點數（spin box）
+        layout2.setWidget(0, QtWidgets.QFormLayout.LabelRole,
+                          QtWidgets.QLabel(ThLanguage.tr('每條點數:')))
         self.samplesSpin = ThUiSpinBox(h2c.DEFAULT_SAMPLES, 4, 60)
         self.samplesSpin.setToolTip(ThLanguage.tr(
             '每條曲線的 CV 數。點數少＝曲線輕、XGen 好操作；'
             '點數多＝貼合卡片。預設 12（驗證過的設定）'))
+        layout2.setWidget(0, QtWidgets.QFormLayout.FieldRole, self.samplesSpin)
 
+        # 2) 最短長度（double spin box）
+        layout2.setWidget(1, QtWidgets.QFormLayout.LabelRole,
+                          QtWidgets.QLabel(ThLanguage.tr('最短長度:')))
         self.minLenSpin = ThUiDoubleSpinBox(
             h2c.DEFAULT_MIN_LEN, 0.0, 10000.0, 2)
         self.minLenSpin.setSingleStep(0.5)
         self.minLenSpin.setToolTip(ThLanguage.tr(
             '比這個長度短的卡片直接跳過（場景單位）。0＝全部收；'
             '預設 3.0 是拿來濾掉斷面／碎片的'))
+        layout2.setWidget(1, QtWidgets.QFormLayout.FieldRole, self.minLenSpin)
 
+        # 3) 髮根方向（下拉）
+        layout2.setWidget(2, QtWidgets.QFormLayout.LabelRole,
+                          QtWidgets.QLabel(ThLanguage.tr('髮根方向:')))
         self.orientCombo = ThUiComboBox()
         for value, text in ORIENT_ITEMS:
             self.orientCombo.addItem(ThLanguage.tr(text), value)
@@ -176,64 +169,52 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
         self.orientCombo.setToolTip(ThLanguage.tr(
             '哪一端當髮根。Y＝Y 較高的一端（往上長的頭髮）；'
             'scalp＝離 scalp 物件近的一端；不調整＝保持幾何推導的順序'))
+        layout2.setWidget(2, QtWidgets.QFormLayout.FieldRole, self.orientCombo)
 
+        # 4) scalp 物件：欄位是一個組合控件（唯讀 line edit ＋ 用選取），
+        #    做法同 ThUiToolBoxSelectType 的 customType 列。
+        layout2.setWidget(3, QtWidgets.QFormLayout.LabelRole,
+                          QtWidgets.QLabel(ThLanguage.tr('scalp 物件:')))
+        layout3 = QtWidgets.QHBoxLayout()
+        layout3.setContentsMargins(0, 0, 0, 0)
+        layout3.setSpacing(2 * ThUiConfig.pxSize)
+        layout2.setLayout(3, QtWidgets.QFormLayout.FieldRole, layout3)
         self.scalpEdit = QtWidgets.QLineEdit(h2c.DEFAULT_SCALP)
+        # 這裡存的是物件名稱，不是自由輸入：唯讀，只能由「用選取」或開窗同步填入
+        self.scalpEdit.setReadOnly(True)
         self.scalpEdit.setToolTip(ThLanguage.tr(
-            '給「離 scalp 近的一端」用的生長面；場景裡沒有這個物件時'
-            '會退回用 Y 判斷。可以在場景選好物件再按「取選取」'))
+            '給「靠近 scalp」用的生長面；場景裡沒有這個物件時會退回用 Y 判斷'))
+        layout3.addWidget(self.scalpEdit, 55)
+        # 不給 stretch：按鈕維持自己的寬度（36px 文字 + padding），不隨視窗變寬
+        self.pickButton = thUiButtonF(
+            layout3, ThLanguage.tr('用選取'), self._pickScalpF)
+        self.pickButton.setToolTip(ThLanguage.tr('把目前選取的物件填入欄位'))
+        # 窄、不撐高列：寬度用 pxSize 給下限，垂直維持 Fixed
+        self.pickButton.setMinimumWidth(ThUiConfig.pxF(36))
+        self.pickButton.setSizePolicy(
+            QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Fixed)
 
-        self.pickButton = ThUiPushButton(ThLanguage.tr('取選取'))
-        self.pickButton.setToolTip(ThLanguage.tr('把目前選取的第一個物件填進來'))
-        self.pickButton.clicked.connect(self._pickScalpF)
-
+        # 5) 檔名前綴（line edit；提示在 placeholder，不是欄位的值）
+        layout2.setWidget(4, QtWidgets.QFormLayout.LabelRole,
+                          QtWidgets.QLabel(ThLanguage.tr('檔名前綴:')))
         self.prefixEdit = QtWidgets.QLineEdit('')
-        # 提示是 placeholder，不是欄位的值：欄位本來就是空的
-        # （短到 304px 的欄位也完整看得到，完整說明放 tooltip）
         self.prefixEdit.setPlaceholderText(ThLanguage.tr('留空＝mesh 名'))
         self.prefixEdit.setToolTip(ThLanguage.tr(
             '曲線前綴：留空＝用 mesh 名第一個底線前的字，'
             'Bangs02_lod0_mesh 會變成 Bangs02_guide_01'))
-
-        rows = (
-            ('每條點數', self.samplesSpin, None),
-            ('最短長度', self.minLenSpin, None),
-            ('髮根方向', self.orientCombo, None),
-            ('scalp 物件', self.scalpEdit, self.pickButton),
-            ('檔名前綴', self.prefixEdit, None),
-        )
-        for index, (text, field, trailing) in enumerate(rows):
-            label = ThUiFieldLabel(ThLanguage.tr(text))
-            self._fieldLabels.append(label)
-            self._fields.append(field)
-            grid.addWidget(label, index, 0)
-            grid.addWidget(field, index, 1)
-            if trailing is not None:
-                grid.addWidget(trailing, index, 2)
-        # 欄位欄吃掉所有多的寬度；標籤欄與列尾欄維持量出來的大小
-        grid.setColumnStretch(1, 1)
-        grid.setColumnStretch(0, 0)
-        grid.setColumnStretch(2, 0)
+        layout2.setWidget(4, QtWidgets.QFormLayout.FieldRole, self.prefixEdit)
 
     def _actionSectionF(self):
-        row = QtWidgets.QHBoxLayout()
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(ThUiConfig.pxF(2))
-        self.layout.addLayout(row)
-
-        # 主要動作：漸變按鈕（ThUiAppPushButton）＋吃掉多的寬度
-        self.runButton = ThUiAppPushButton(ThLanguage.tr('轉換選取'))
+        _, buttons = thUiButtonRowF(self.layout, [
+            (ThLanguage.tr('轉換選取'), self._runF, 1),
+            (ThLanguage.tr('重置'), self._resetF),
+        ])
+        self.runButton, self.resetButton = buttons
         self.runButton.setToolTip(ThLanguage.tr(
             '把選取的髮片 mesh 一次轉成曲線（一張卡片一條，'
             '輸出到 <mesh>_NURBS_grp；一次 undo 可全部還原）'))
-        self.runButton.clicked.connect(self._runF)
-        row.addWidget(self.runButton, 1)
-
-        # 次要動作：一般按鈕（ThUiPushButton）＋只佔自己的寬度
-        self.resetButton = ThUiPushButton(ThLanguage.tr('重置'))
         self.resetButton.setToolTip(ThLanguage.tr(
             '選項回到預設值、清空摘要；只重置這個面板，場景裡的曲線不會被刪'))
-        self.resetButton.clicked.connect(self._resetF)
-        row.addWidget(self.resetButton, 0)
 
     def _statusSectionF(self):
         self.statusLabel = ThUiLabelAnnotation('')
@@ -247,11 +228,13 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
         self._statusF(ThLanguage.tr('選取髮片 mesh（可多選）後按「轉換選取」。'))
 
     def _resultSectionF(self):
-        self.resultEdit = _ThUiLogEdit()
+        self.resultEdit = ThUiPlainTextEdit()
         self.resultEdit.setReadOnly(True)
         # 空的時候看得出來「這裡是結果」，不是一個吃掉半個視窗的黑洞
         self.resultEdit.setPlaceholderText(ThLanguage.tr('尚無結果'))
         self.resultEdit.setMinimumHeight(ThUiConfig.pxF(LOG_MIN_HEIGHT))
+        # 框架的 QPlainTextEdit sizeHint 偏高（約 200px）：封頂，不讓它撐高視窗
+        self.resultEdit.setMaximumHeight(ThUiConfig.pxF(LOG_MAX_HEIGHT))
         self.resultEdit.setSizePolicy(
             QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
         self.resultEdit.setToolTip(ThLanguage.tr('每個 mesh 的轉換摘要（完成後才有內容）'))
@@ -259,7 +242,7 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
         self.layout.addWidget(self.resultEdit, 1)
 
     def _helpSectionF(self):
-        # 刻意簡短：預設寬 380 與 -20%（304）都只佔兩行，底邊不會被切掉
+        # 刻意簡短：預設寬 380 與 -20%（304）都只佔固定的幾行，底邊不會被切掉
         self.helpLabel = ThUiLabelAnnotation(ThLanguage.tr(
             '輸出 <mesh>_NURBS_grp／<prefix>_guide_##，重跑改 _NURBS_grp1…'))
         self.helpLabel.setWordWrap(True)
@@ -268,48 +251,21 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
             QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
         self.layout.addWidget(self.helpLabel, 0)
 
-    # ---------------------------------------------------------- 表單對齊
+    # ---------------------------------------------------------- 版面收尾
 
-    @staticmethod
-    def _textWidthF(widget):
-        """控件目前字型下，文字實際需要的寬度（PySide2/6 都有的量法）。"""
-        metrics = widget.fontMetrics()
-        advance = getattr(metrics, 'horizontalAdvance', None) or metrics.width
-        return advance(widget.text())
+    def _alignRowHeightsF(self):
+        """所有欄位同高：QFormLayout 的列高是「該列最高控件」，高度不一就會跳行。
 
-    def _alignFormF(self):
-        """把參數表對成「標籤同欄、欄位同欄」；全部用實際字型量，不寫死像素。"""
-        if not self._fieldLabels or self.formGrid is None:
-            return
-
-        # 1) 標籤欄：取最長的那個標籤，加 QSS 的 padding-right 與一點餘裕；
-        #    全部設成同一個固定寬（右對齊由 ThUiFieldLabel 負責）。
-        labelWidth = max(self._textWidthF(label) for label in self._fieldLabels)
-        labelWidth += ThUiConfig.pxF(6)
-        for label in self._fieldLabels:
-            label.setFixedWidth(labelWidth)
-        self.formGrid.setColumnMinimumWidth(0, labelWidth)
-
-        # 2) 欄位欄：全部水平 Expanding（吃滿欄寬）、垂直固定；
-        #    高度統一用最高那個控件的 sizeHint，四列看起來才會一樣高。
-        height = max(field.sizeHint().height() for field in self._fields)
-        for field in self._fields:
-            field.setSizePolicy(
-                QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
+        高度用控件自己的 sizeHint 取最大值（不是寫死像素），spin box 比 line
+        edit 高一點時其他列跟上，列距才會一致。
+        """
+        fields = (self.samplesSpin, self.minLenSpin, self.orientCombo,
+                  self.scalpEdit, self.prefixEdit)
+        height = max(field.sizeHint().height() for field in fields)
+        for field in fields:
             field.setFixedHeight(height)
-
-        # 3) 列尾的「取選取」只佔自己的自然寬，不跟欄位搶
-        self.pickButton.setFixedWidth(
-            max(self.pickButton.sizeHint().width(), ThUiConfig.pxF(48)))
+        # 按鈕跟著欄位同高，才不會把 scalp 那一列撐高
         self.pickButton.setFixedHeight(height)
-
-        # 4) 動作列：主要／次要按鈕跟欄位同高；重置只佔自己的寬（次要動作）
-        self.runButton.setFixedHeight(height)
-        self.resetButton.setFixedHeight(height)
-        self.resetButton.setFixedWidth(
-            max(self.resetButton.sizeHint().width(), ThUiConfig.pxF(56)))
-
-        # 5) 換行文字（狀態、說明）依目前寬度補足高度，避免底邊被切掉
         self._fitWrappedLabelF(self.helpLabel)
         self._fitWrappedLabelF(self.statusLabel)
 
@@ -328,7 +284,9 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
         except Exception:
             pass
         # QSS 的字型／padding 要等第一次 polish 才定案，寬高在這裡重算一次
-        self._alignFormF()
+        self._alignRowHeightsF()
+        # 開窗時剛好選了一個物件 → 直接填進 scalp（欄位唯讀，只能這樣填）
+        self._syncScalpFromSelectionF()
 
     def resizeEvent(self, event):
         try:
@@ -340,6 +298,12 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
         self._fitWrappedLabelF(self.statusLabel)
 
     # ---------------------------------------------------------- 操作
+
+    def _syncScalpFromSelectionF(self):
+        """場景剛好選了一個物件時，自動填進 scalp 欄位。"""
+        selected = cmds.ls(selection=True) or []
+        if len(selected) == 1:
+            self.scalpEdit.setText(selected[0].split('|')[-1])
 
     def _pickScalpF(self):
         selected = cmds.ls(selection=True) or []
@@ -390,16 +354,16 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
         """把核心回傳的統計寫進摘要欄（一個 mesh 兩行：身分＋數字）。"""
         lines = []
         for index, stats in enumerate(results, 1):
-            lines.append('%02d  %s  →  %s' % (
+            lines.append(ThLanguage.tr('%02d  %s  →  %s') % (
                 index, stats['mesh'], stats['group']))
-            lines.append(
+            lines.append(ThLanguage.tr(
                 '     %d 條（跳過 %d）、長度 %.2f~%.2f、'
-                '離卡面 中位 %.2f / 最大 %.2f' % (
+                '離卡面 中位 %.2f / 最大 %.2f') % (
                     stats['curves'], stats['skipped'],
                     stats['length_min'], stats['length_max'],
                     stats['offset_median'], stats['offset_max']))
         lines.append('')
-        lines.append('合計：%d 個 mesh、%d 條曲線' % (
+        lines.append(ThLanguage.tr('合計：%d 個 mesh、%d 條曲線') % (
             len(results), sum(item['curves'] for item in results)))
         self.resultEdit.setPlainText('\n'.join(lines))
 
@@ -473,8 +437,16 @@ def thShowHairCard2CurveWindowF(parent=None):
         app.processEvents()
     # 版面定寬後再算一次高度：說明文字換行後的高度才算得準
     try:
-        window.toolBox._alignFormF()
+        box = window.toolBox
+        box._alignRowHeightsF()
         window.setSizeF()
+        # 開窗時日誌框只留最小高度：框架 QPlainTextEdit 的 sizeHint 約 200px，
+        # 照 hint 開窗會讓空日誌框吃掉四成高度；視窗變高時它會再長（到上限）。
+        log = box.resultEdit
+        extra = log.sizeHint().height() - log.minimumHeight()
+        if extra > 0:
+            window.resize(window.width(), max(window.minimumHeight(),
+                                             window.height() - extra))
         # 留一行換行的餘裕：狀態訊息變長（例如顯示錯誤）時還有空間，
         # 不會把底下的說明文字擠出視窗
         window.resize(window.width(), window.height() + ThUiConfig.pxF(14))
