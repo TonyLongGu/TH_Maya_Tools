@@ -210,6 +210,9 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
             (ThLanguage.tr('重置'), self._resetF),
         ])
         self.runButton, self.resetButton = buttons
+        # 次要動作只佔自己的寬度：sizeHint（30px）會讓文字貼著按鈕邊緣，
+        # 補到 48px 當左右留白；主要動作吃 stretch，整列右緣不變。
+        self.resetButton.setMinimumWidth(ThUiConfig.pxF(48))
         self.runButton.setToolTip(ThLanguage.tr(
             '把選取的髮片 mesh 一次轉成曲線（一張卡片一條，'
             '輸出到 <mesh>_NURBS_grp；一次 undo 可全部還原）'))

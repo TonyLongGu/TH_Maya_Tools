@@ -423,8 +423,33 @@ class HairCard2CurveLayoutTest(unittest.TestCase):
                              (cell.x(), cell.width(), cell.height()),
                              '%s 沒有貼滿欄位格' % type(field).__name__)
 
-    # ------------------------------------------------------------ scalp 列
+    def test_secondary_button_has_padding_and_row_keeps_edge(self):
+        """重置按鈕補到 48px（sizeHint 只有 30px），列右緣仍對齊表單區塊。
 
+        這條同時釘住「只改按鈕寬度，不動列高／列距」：表單的列距由
+        test_field_cells_are_one_column_with_one_pitch 顧，這裡確認按鈕列
+        自己的高度沒被撐高，也不會把區塊右緣推出去。
+        """
+        reset = self.box.resetButton
+        run = self.box.runButton
+        self.assertGreaterEqual(
+            reset.width(), self.ThUiConfig.pxF(48),
+            '重置按鈕只有 %dpx，文字會貼著邊緣' % reset.width())
+        self.assertGreater(
+            reset.width(), reset.sizeHint().width(),
+            '重置按鈕沒有比 sizeHint 寬（沒有留白）')
+        self.assertGreater(run.width(), reset.width(),
+                           '主要動作應該比次要動作寬')
+        self.assertEqual(run.height(), reset.height(), '兩顆按鈕不同高')
+
+        section = self.box.formLayout.parentWidget()
+        sectionRight = section.x() + section.width()
+        self.assertEqual(reset.x() + reset.width(), sectionRight,
+                         '按鈕列右緣沒有對齊表單區塊右緣')
+        self.assertGreaterEqual(run.x(), section.x(),
+                                '按鈕列左緣跑到表單區塊外面')
+
+    # ------------------------------------------------------------ scalp 列
     def test_scalp_row_is_one_compound_control(self):
         """scalp 列＝唯讀 line edit ＋ 小按鈕，都在同一個欄位格裡、不撐高列。"""
         rows = self._rowsF()
