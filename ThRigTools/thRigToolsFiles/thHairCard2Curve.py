@@ -1,0 +1,500 @@
+# -*- coding:utf-8 -*-
+r"""髮片（hair cards）→ 單條置中 NURBS 曲線的核心演算法。
+
+這個檔案只做幾何與場景操作，介面在 ``thHairCard2CurveUI.py``；
+演算法本身移植自已驗證過的單檔工具（Maya 2027：13 個髮片 mesh、566 條曲線，
+0 條自我交叉／折返，離卡面最大 0.51 單位），數學與門檻值都沒有改。
+
+做什麼
+------
+每一張卡片（mesh 上獨立的 shell）抽出一條沿卡片走向、位於卡片中心的曲線。
+輸出命名 ``<prefix>_guide_##``，集中在 ``<mesh 名>_NURBS_grp`` 群組裡。
+這些曲線可以直接餵給 XGen Interactive Groom 的 Guide modifier
+（Attribute Editor → Use Selected Curve as Guide）。
+
+用法（Script Editor，Python 分頁）::
+
+    import sys
+    sys.path.insert(0, r"<repo>\ThRigTools")
+    import thRigToolsFiles.thHairCard2Curve as h2c
+
+    h2c.thConvertSelectedHairCardsF()          # 用目前選取＋預設值
+    h2c.thConvertSelectedHairCardsF(samples=12, min_len=3.0, orient="y",
+                                    scalp="SCALP_grow")
+
+參數
+----
+samples  每條曲線的點數（CV 數，預設 12）
+min_len  短於此長度（場景單位）的卡片直接跳過，預設 3.0，設 0 就全收
+orient   髮根方向：``"y"``＝Y 較高的一端當根（預設）、``"scalp"``＝離 scalp
+         近的一端、``"none"``＝保持幾何推導的順序
+scalp    給 ``orient="scalp"`` 用的生長面物件名稱（預設 ``SCALP_grow``）
+prefix   指定檔名前綴；None ＝ 用 mesh 名第一個底線前的字
+         （``Bangs02_lod0_mesh`` → ``Bangs02``）
+group    指定輸出群組；None ＝ ``<mesh 名>_NURBS_grp``
+verbose  印出進度與每張 mesh 的摘要
+
+原理（為什麼不能只取中點）
+--------------------------
+扁平卡片：對每個頂點算「離邊界最遠」的深度，最深的一圈就是中軸，再沿截面取質心。
+只取頂點平均會貼在頂點密的那一側，卡片一側加密（XGen 匯出的卡片很常見）曲線
+就會偏掉；中軸法吃的是拓撲距離，不受頂點分佈影響。
+
+管狀卡片（三角截面、只有兩端是邊界）：深度最大處會落在中段截面上，中軸法會退化
+成一圈或一條短線（管子的「最深處」不是一條沿管長的軸），所以改用
+「主軸切片質心」：沿卡片最長軸（共變異數矩陣最大特徵向量）切層、每層取質心。
+
+兩者用「曲線長度是否達到卡片對角 55%」自動切換，不需要使用者判斷卡片類型；
+主軸法的結果如果比中軸法長，也會改用主軸法（管狀卡片的中軸線通常短於對角 55%）。
+"""
+
+from __future__ import annotations
+
+import math
+from collections import defaultdict, deque
+
+import maya.api.OpenMaya as om
+import maya.cmds as cmds
+
+try:
+    import numpy as np
+except Exception:                                        # Maya 一定有 numpy，保險用
+    np = None
+
+__version__ = "1.0"
+
+#: 介面與核心共用的預設值（UI 一律從這裡讀，避免兩邊各寫一份）
+DEFAULT_SAMPLES = 12
+DEFAULT_MIN_LEN = 3.0
+DEFAULT_ORIENT = "y"
+DEFAULT_SCALP = "SCALP_grow"
+
+__all__ = [
+    'thConvertHairCardMeshF',
+    'thConvertSelectedHairCardsF',
+    'DEFAULT_SAMPLES',
+    'DEFAULT_MIN_LEN',
+    'DEFAULT_ORIENT',
+    'DEFAULT_SCALP',
+]
+
+
+# ---------------------------------------------------------------- 幾何小工具
+
+def _length(points):
+    total = 0.0
+    for i in range(1, len(points)):
+        total += (points[i] - points[i - 1]).length()
+    return total
+
+
+def _resample(points, count):
+    """依弧長重新取樣成 count 點。"""
+    if len(points) == 1:
+        return [om.MVector(points[0]) for _ in range(count)]
+    cumulative = [0.0]
+    for i in range(1, len(points)):
+        cumulative.append(cumulative[-1] + (points[i] - points[i - 1]).length())
+    total = cumulative[-1]
+    if total <= 1e-9:
+        return [om.MVector(points[0]) for _ in range(count)]
+    out = []
+    j = 0
+    for i in range(count):
+        target = total * i / (count - 1.0)
+        while j < len(cumulative) - 2 and cumulative[j + 1] < target:
+            j += 1
+        span = cumulative[j + 1] - cumulative[j]
+        f = 0.0 if span <= 1e-12 else (target - cumulative[j]) / span
+        out.append(om.MVector(points[j] * (1.0 - f) + points[j + 1] * f))
+    return out
+
+
+def _bbox_diagonal(points):
+    xs = [p[0] for p in points]
+    ys = [p[1] for p in points]
+    zs = [p[2] for p in points]
+    return math.sqrt((max(xs) - min(xs)) ** 2
+                     + (max(ys) - min(ys)) ** 2
+                     + (max(zs) - min(zs)) ** 2)
+
+
+# ---------------------------------------------------------------- mesh 讀取
+
+def _read_mesh(shape):
+    """回傳 (世界座標點陣列, [(v0, v1, 是否邊界邊), ...])"""
+    selection = om.MSelectionList()
+    selection.add(shape)
+    dag = selection.getDagPath(0)
+    fn_mesh = om.MFnMesh(dag)
+    points = [om.MVector(p) for p in fn_mesh.getPoints(om.MSpace.kWorld)]
+    edges = []
+    it = om.MItMeshEdge(dag)
+    while not it.isDone():
+        edges.append((it.vertexId(0), it.vertexId(1), it.onBoundary()))
+        it.next()
+    return points, edges
+
+
+def _split_shells(vertex_count, edges):
+    """用 union-find 把頂點分群 = 一張一張卡片。"""
+    parent = list(range(vertex_count))
+
+    def find(a):
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+
+    used = set()
+    for a, b, _ in edges:
+        used.add(a)
+        used.add(b)
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+    shells = defaultdict(set)
+    for v in used:
+        shells[find(v)].add(v)
+    return list(shells.values())
+
+
+def _bfs(start, adjacency):
+    dist = {start: 0}
+    queue = deque([start])
+    while queue:
+        v = queue.popleft()
+        for n in adjacency.get(v, ()):
+            if n not in dist:
+                dist[n] = dist[v] + 1
+                queue.append(n)
+    return dist
+
+
+def _order_path(comp, adjacency):
+    """把一群頂點排成一條鏈（先找兩端，再取最短路徑）。"""
+    sub = {v: [n for n in adjacency.get(v, ()) if n in comp] for v in comp}
+    ends = [v for v, ns in sub.items() if len(ns) <= 1]
+    start = ends[0] if ends else next(iter(comp))
+    far = max(_bfs(start, sub), key=_bfs(start, sub).get)
+    dist = _bfs(far, sub)
+    other = max(dist, key=dist.get)
+    previous = {other: None}
+    queue = deque([other])
+    while queue:
+        v = queue.popleft()
+        if v == far:
+            break
+        for n in sub.get(v, ()):
+            if n not in previous:
+                previous[n] = v
+                queue.append(n)
+    path = []
+    v = far
+    while v is not None:
+        path.append(v)
+        v = previous.get(v)
+    return path
+
+
+def _cross_section_centers(points, shell_vertices, path, radius):
+    """把鏈上每一點拉回卡片截面中心（避免貼在單邊）。"""
+    ordered = sorted(shell_vertices)
+    out = []
+    for idx in path:
+        base = points[idx]
+        acc = om.MVector()
+        count = 0
+        for v in ordered:
+            if (points[v] - base).length() <= radius:
+                acc += points[v]
+                count += 1
+        out.append(acc / count if count else base)
+    return out
+
+
+def _principal_axis_line(points, shell_vertices, samples, mean_edge):
+    """主軸切片：沿卡片最長軸分層，每層取質心。管狀 / 退化卡片用。"""
+    if np is None or len(shell_vertices) < 4:
+        return None
+    ordered = sorted(shell_vertices)
+    arr = np.array([[points[v].x, points[v].y, points[v].z] for v in ordered])
+    center = arr.mean(axis=0)
+    delta = arr - center
+    values, vectors = np.linalg.eigh(delta.T.dot(delta))
+    axis = vectors[:, int(np.argmax(values))]
+    t = delta.dot(axis)
+    span = float(t.max() - t.min())
+    if span < 1e-6:
+        return None
+    step = max(mean_edge * 0.8, span / 24.0)
+    bins = int(max(4, min(32, round(span / step))))
+    index = np.clip(((t - t.min()) / span * (bins - 1)).round().astype(int), 0, bins - 1)
+    rows = []
+    for b in range(bins):
+        mask = index == b
+        if mask.any():
+            rows.append(om.MVector(*arr[mask].mean(axis=0)))
+    if len(rows) < 2:
+        return None
+    rows.sort(key=lambda p: (p - om.MVector(*center)) * om.MVector(*axis))
+    return _resample(rows, samples)
+
+
+def _centerline(points, edges, shell_vertices, samples=12):
+    adjacency = defaultdict(list)
+    boundary = set()
+    local_edges = []
+    for a, b, on_boundary in edges:
+        if a in shell_vertices and b in shell_vertices:
+            adjacency[a].append(b)
+            adjacency[b].append(a)
+            local_edges.append((a, b))
+            if on_boundary:
+                boundary.add(a)
+                boundary.add(b)
+    if not adjacency:
+        return None
+
+    lengths = [(points[a] - points[b]).length() for a, b in local_edges]
+    mean_edge = (sum(lengths) / len(lengths)) if lengths else 0.1
+    radius = max(1.6 * mean_edge, 1e-4)
+    diagonal = _bbox_diagonal([points[v] for v in shell_vertices])
+
+    # --- 中軸法（扁平卡片） ---
+    medial = None
+    dist = {v: 0 for v in boundary} if boundary else {next(iter(shell_vertices)): 0}
+    queue = deque(dist.keys())
+    while queue:
+        v = queue.popleft()
+        for n in adjacency[v]:
+            if n not in dist:
+                dist[n] = dist[v] + 1
+                queue.append(n)
+    deepest = max(dist.values())
+    core = set(v for v in shell_vertices if dist.get(v, -1) >= deepest)
+    if core:
+        comps, seen = [], set()
+        for v in core:
+            if v in seen:
+                continue
+            stack, comp = [v], {v}
+            seen.add(v)
+            while stack:
+                cur = stack.pop()
+                for n in adjacency[cur]:
+                    if n in core and n not in seen:
+                        seen.add(n)
+                        comp.add(n)
+                        stack.append(n)
+            comps.append(comp)
+        chains = []
+        for comp in comps:
+            path = _order_path(comp, adjacency)
+            if len(path) >= 2:
+                chains.append(_cross_section_centers(points, shell_vertices, path, radius))
+        if chains:
+            if len(chains) > 1:
+                base = chains[0]
+                acc = [om.MVector(base[i]) for i in range(len(base))]
+                for other in chains[1:]:
+                    if (other[0] - base[0]).length() > (other[-1] - base[0]).length():
+                        other = list(reversed(other))
+                    for i in range(min(len(other), len(acc))):
+                        acc[i] += other[i]
+                acc = [p / len(chains) for p in acc]
+            else:
+                acc = chains[0]
+            if len(acc) >= 2:
+                medial = _resample(acc, samples)
+
+    if medial is not None and _length(medial) >= 0.55 * diagonal:
+        return medial
+
+    principal = _principal_axis_line(points, shell_vertices, samples, mean_edge)
+    if principal is not None and (medial is None or _length(principal) > _length(medial)):
+        return principal
+    return medial
+
+
+# ---------------------------------------------------------------- 髮根方向
+
+def _closest_distance_fn(shape):
+    selection = om.MSelectionList()
+    selection.add(shape)
+    fn_mesh = om.MFnMesh(selection.getDagPath(0))
+
+    def distance(point):
+        hit = fn_mesh.getClosestPoint(om.MPoint(point), om.MSpace.kWorld)
+        return (om.MVector(hit[0]) - om.MVector(point)).length()
+
+    return distance
+
+
+def _orient(line, mode, scalp_fn):
+    if mode == "none" or len(line) < 2:
+        return line, "none"
+    if mode == "scalp" and scalp_fn is not None:
+        if scalp_fn(line[-1]) < scalp_fn(line[0]):
+            return list(reversed(line)), "scalp"
+        return line, "scalp"
+    dy = line[0].y - line[-1].y
+    if abs(dy) > 0.03 * max(_length(line), 1e-6):
+        return (line if dy > 0 else list(reversed(line))), "y"
+    if scalp_fn is not None:
+        if scalp_fn(line[-1]) < scalp_fn(line[0]):
+            return list(reversed(line)), "scalp"
+        return line, "scalp"
+    return line, "none"
+
+
+# ---------------------------------------------------------------- 主流程
+
+def _visible_shape(mesh):
+    shapes = [s for s in (cmds.listRelatives(mesh, ad=True, type="mesh", f=False) or [])
+              if not cmds.getAttr(s + ".intermediateObject")]
+    return shapes[0] if shapes else None
+
+
+def _default_prefix(mesh):
+    return mesh.split("_")[0]
+
+
+def _unique_group(base):
+    """同名群組已存在且有內容時，改用 base1 / base2 …，避免重跑時疊進舊資料。"""
+    if not cmds.objExists(base):
+        return base
+    if not (cmds.listRelatives(base, children=True) or []):
+        return base
+    index = 1
+    while cmds.objExists("%s%d" % (base, index)):
+        index += 1
+    return "%s%d" % (base, index)
+
+
+def _unique_name(base):
+    if not cmds.objExists(base):
+        return base
+    index = 1
+    while cmds.objExists("%s_%d" % (base, index)):
+        index += 1
+    return "%s_%d" % (base, index)
+
+
+def thConvertHairCardMeshF(mesh, samples=DEFAULT_SAMPLES, min_len=DEFAULT_MIN_LEN,
+                           orient=DEFAULT_ORIENT, scalp=DEFAULT_SCALP,
+                           prefix=None, group=None, verbose=False):
+    """轉換單一個髮片 mesh。回傳統計 dict。
+
+    回傳的 dict 至少含：``mesh``、``group``、``curves``、``skipped``、
+    ``length_min``、``length_max``、``offset_median``、``offset_max``。
+    """
+    shape = _visible_shape(mesh)
+    if not shape:
+        raise RuntimeError("找不到 mesh shape：%s" % mesh)
+
+    points, edges = _read_mesh(shape)
+    shells = _split_shells(len(points), edges)
+    # 依「最小頂點索引」排序，輸出順序穩定、可重跑
+    shells.sort(key=min)
+
+    group_name = group or _unique_group(mesh + "_NURBS_grp")
+    if not cmds.objExists(group_name):
+        cmds.group(empty=True, name=group_name)
+    group_name = cmds.ls(group_name, long=False)[0]
+
+    scalp_fn = _closest_distance_fn(scalp) if (scalp and cmds.objExists(scalp)) else None
+    surface_fn = _closest_distance_fn(shape)
+    base_prefix = prefix or _default_prefix(mesh)
+
+    made, lengths, deviations = [], [], []
+    skipped = 0
+
+    cmds.progressWindow(title="髮片轉曲線", progress=0,
+                        status="%s：%d 張卡片" % (mesh, len(shells)),
+                        isInterruptable=True)
+    try:
+        for index, shell in enumerate(shells):
+            if cmds.progressWindow(query=True, isCancelled=True):
+                break
+            cmds.progressWindow(edit=True,
+                                progress=int(100.0 * index / max(1, len(shells))),
+                                status="%s：第 %d / %d 張" % (mesh, index + 1, len(shells)))
+            line = _centerline(points, edges, shell, samples=samples)
+            if not line or _length(line) < max(min_len, 0.0):
+                skipped += 1
+                continue
+            line, _ = _orient(line, orient, scalp_fn)
+            curve = cmds.curve(point=[(p.x, p.y, p.z) for p in line],
+                               degree=3, worldSpace=True)
+            curve = cmds.rename(
+                curve, _unique_name("%s_guide_%02d" % (base_prefix, len(made) + 1)))
+            cmds.parent(curve, group_name)
+            made.append(curve)
+            lengths.append(cmds.arclen(curve))
+            deviations.append(max(surface_fn(line[i])
+                                  for i in (0, len(line) // 2, len(line) - 1)))
+    finally:
+        cmds.progressWindow(endProgress=True)
+
+    stats = {
+        "mesh": mesh,
+        "group": group_name,
+        "curves": len(made),
+        "skipped": skipped,
+        "length_min": round(min(lengths), 2) if lengths else 0.0,
+        "length_max": round(max(lengths), 2) if lengths else 0.0,
+        "offset_median": round(sorted(deviations)[len(deviations) // 2], 2) if deviations else 0.0,
+        "offset_max": round(max(deviations), 2) if deviations else 0.0,
+    }
+    if verbose:
+        print("[HairCard2Curve] {mesh}: {curves} 條（跳過 {skipped}）、"
+              "長度 {length_min}~{length_max}、離卡面中位 {offset_median}、"
+              "最大 {offset_max}".format(**stats))
+    return stats
+
+
+def thConvertSelectedHairCardsF(samples=DEFAULT_SAMPLES, min_len=DEFAULT_MIN_LEN,
+                                orient=DEFAULT_ORIENT, scalp=DEFAULT_SCALP,
+                                prefix=None, group=None, verbose=True):
+    """把目前選取的髮片 mesh（或它的 mesh shape）全部轉成曲線。
+
+    回傳每個 mesh 一份統計 dict 的 list（同 ``thConvertHairCardMeshF``）。
+    整批轉換包在同一個 undo chunk 裡，按一次 Ctrl+Z 就全部還原。
+    """
+    selection = cmds.ls(selection=True) or []
+    if not selection:
+        cmds.warning("先選取要轉換的髮片 mesh。")
+        return []
+
+    meshes = []
+    for node in selection:
+        if cmds.nodeType(node) == "mesh":
+            parent = cmds.listRelatives(node, parent=True, f=False)
+            node = parent[0] if parent else node
+        if cmds.nodeType(node) == "transform" and _visible_shape(node):
+            if node not in meshes:
+                meshes.append(node)
+    if not meshes:
+        cmds.warning("選取裡沒有可用的 poly mesh。")
+
+    results = []
+    cmds.undoInfo(openChunk=True, chunkName="haircard2curve")
+    try:
+        for count, mesh in enumerate(meshes):
+            cmds.progressWindow(title="髮片轉曲線", progress=0,
+                                status="%d / %d：%s" % (count + 1, len(meshes), mesh),
+                                isInterruptable=True)
+            try:
+                results.append(thConvertHairCardMeshF(
+                    mesh, samples=samples, min_len=min_len, orient=orient,
+                    scalp=scalp, prefix=prefix, group=group, verbose=verbose))
+            finally:
+                cmds.progressWindow(endProgress=True)
+    finally:
+        cmds.undoInfo(closeChunk=True)
+
+    total = sum(r["curves"] for r in results)
+    if verbose:
+        print("[HairCard2Curve] 完成：%d 個 mesh、共 %d 條曲線" % (len(results), total))
+    return results

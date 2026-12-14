@@ -4,7 +4,8 @@
 
 TH_Maya_Tools is an open-source rigging toolbox for Autodesk Maya. It provides a main
 rig window (selection sets, skinning, naming/mirroring, controllers, IK, blendShape and
-dynamics, animation utilities), FK chain selection, and Tentacle Spring/Wave simulation.
+dynamics, animation utilities), FK chain selection, Tentacle Spring/Wave simulation, and
+hair-card to NURBS-guide conversion.
 It is pure Python: put the folder anywhere, run the installer, and use the shelf button.
 Licensed under the MIT License; see the support matrix below for verified Maya versions.
 
@@ -19,6 +20,7 @@ Maya 綁定（rig）與臉部工具集。整包是純 Python，不需要編譯�
 | **fk_select** | 直接 import，無 UI | 選兩顆 FK 控制器，沿 FK 層級把同方向的控制器一次選起來（吃 DAG、parentConstraint、offsetParentMatrix）。 |
 | **Tentacle Spring** | `install_tentacleSpring.py` | 觸手跟隨模擬：拖根控制器，下游關節延遲跟隨；可 bake 成關鍵影格。 |
 | **Tentacle Wave** | `install_tentacleWave.py` | 觸手波動：用表達式驅動整條鏈的擺動，可指定軸、振幅、相位，可 bake。 |
+| **髮片轉曲線 Hair Card 2 Curve** | `install_hairCard2Curve.py` | 把選取的髮片 mesh 一張卡片抽一條置中 NURBS 曲線（`<mesh>_NURBS_grp`／`<prefix>_guide_##`），可直接餵 XGen Interactive Groom 的 Guide。 |
 | **_other 小工具** | 單檔執行 | `thCopyToDesktopF`（複製工具到桌面）、`removeScriptNodeF`（清 scene 內的 scriptNode）、`startMcp`、`ThQtTranslationManager`（UI 翻譯）。 |
 
 ## 環境需求
@@ -55,6 +57,7 @@ Maya 綁定（rig）與臉部工具集。整包是純 Python，不需要編譯�
 | `ThRigTools/install.py` | 圖示 `icon.png`（annotation `TH RIG TOOLS`） | `ThUiMain`（另有啟動 logo 視窗） |
 | `ThRigTools/install_tentacleSpring.py` | `TS`（annotation `Tentacle Spring`） | 觸手跟隨模擬 |
 | `ThRigTools/install_tentacleWave.py` | `TW`（annotation `Tentacle Wave`） | 觸手波動 |
+| `ThRigTools/install_hairCard2Curve.py` | `HC`（annotation `Hair Card 2 Curve`） | 髮片轉曲線 |
 
 移除 shelf 按鈕（觸手兩支為例）：
 
@@ -75,6 +78,7 @@ Th_Maya_Tools/
     install.py                  主工具安裝檔
     install_tentacleSpring.py   Tentacle Spring 安裝檔
     install_tentacleWave.py     Tentacle Wave 安裝檔
+    install_hairCard2Curve.py   髮片轉曲線安裝檔
     tests/                      測試（mayapy + unittest）
     thRigToolsFiles/
       rig/                      主工具（core_* 功能模組 + ui/toolboxes_1~6）
@@ -84,6 +88,8 @@ Th_Maya_Tools/
       thTentacleSpringUI.py     Tentacle Spring UI
       thTentacleWave.py         Tentacle Wave 核心
       thTentacleWaveUI.py       Tentacle Wave UI
+      thHairCard2Curve.py       髮片轉曲線核心（幾何演算法）
+      thHairCard2CurveUI.py     髮片轉曲線 UI
       files/                    圖示、json 設定、.ma 範例場景、翻譯檔、字型
   _other/                       獨立小工具
   docs/                         開發文件（導覽、規格、驗收紀錄）

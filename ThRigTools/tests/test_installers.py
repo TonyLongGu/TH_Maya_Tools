@@ -14,6 +14,7 @@ INSTALLERS = [
     "install.py",
     "install_tentacleWave.py",
     "install_tentacleSpring.py",
+    "install_hairCard2Curve.py",
 ]
 
 #: 每支安裝檔「按鈕命令」要清掉的模組前綴（＝它會載入的程式）
@@ -21,6 +22,7 @@ MODULE_PREFIXES = {
     "install.py": "thRigToolsFiles.rig",
     "install_tentacleWave.py": "thRigToolsFiles.thTentacleWave",
     "install_tentacleSpring.py": "thRigToolsFiles.thTentacleSpring",
+    "install_hairCard2Curve.py": "thRigToolsFiles.thHairCard2Curve",
 }
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -93,6 +95,18 @@ class TestInstallers(unittest.TestCase):
             source = _readF(name)
             self.assertIn("delattr(_pkg", source, name)
             self.assertIn("__import__('thRigToolsFiles')", source, name)
+
+    def test_haircard_installer_follows_tool_pattern(self):
+        """髮片轉曲線安裝檔依照觸手的版型：去重、清模組快取（含核心）、
+        關掉舊視窗、印版本。"""
+        name = "install_hairCard2Curve.py"
+        source = _readF(name)
+        for needle in ("deleteUI", "deleteLater", "topLevelWidgets", "已載入",
+                       "CORE_MODULE", "{core}", "delattr(_pkg",
+                       "__import__('thRigToolsFiles')", "sys.modules.pop"):
+            self.assertIn(needle, source, name)
+        self.assertIn("thRigToolsFiles/thHairCard2CurveUI.py", source, name)
+        self.assertIn("thRigToolsFiles/thHairCard2Curve.py", source, name)
 
 
 if __name__ == "__main__":
