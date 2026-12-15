@@ -28,6 +28,7 @@ import math
 import os
 import sys
 import unittest
+from unittest import mock
 
 import maya.api.OpenMaya as om
 import maya.cmds as cmds
@@ -686,7 +687,7 @@ class HairCard2CurveLayoutTest(unittest.TestCase):
 
 
 class _FakeShelfF(object):
-    """假 shelf：只實作安裝檔用到的那幾個 mel／cmds 指令。
+    """假 shelf：只實作主工具安裝檔用到的那幾個 mel／cmds 指令。
 
     mayapy 是 batch 模式，``$gShelfTopLevel`` 這種 UI 全域變數不存在，真的
     shelf 指令跑不起來；這裡用假的 shelf 驗證「跑兩次只有一顆按鈕」，
@@ -720,7 +721,10 @@ class _FakeShelfF(object):
 
     def shelfButton(self, *args, **kwargs):
         if kwargs.get('q') or kwargs.get('query'):
-            return self.buttons[args[0]]['annotation']
+            button = self.buttons[args[0]]
+            if kwargs.get('command'):
+                return button.get('command')
+            return button.get('annotation')
         self._serial += 1
         name = 'shelfButton%d' % self._serial
         self.buttons[name] = kwargs
@@ -738,39 +742,48 @@ class _FakeShelfF(object):
                     if kwargs.get('annotation') == annotation])
 
 
-class HairCard2CurveInstallerTest(unittest.TestCase):
-    """安裝檔：跑兩次＝換成最新版，不會多出第二顆 shelf 按鈕。"""
+class HairCard2CurveMainInstallerTest(unittest.TestCase):
+    """主工具 install.py：跑兩次＝換成最新版，不會多出第二顆 shelf 按鈕；
+    髮片轉曲線內建在主工具，按鈕命令要一併清掉它的快取與舊視窗。"""
 
     def setUp(self):
-        import install_hairCard2Curve
-        self.installer = install_hairCard2Curve
+        import install as installer
+        self.installer = installer
         self.fake = _FakeShelfF()
 
-    def test_install_twice_keeps_one_button(self):
-        from unittest import mock
+    def test_install_twice_keeps_one_main_button(self):
         with mock.patch.object(self.installer, 'cmds', self.fake), \
                 mock.patch.object(self.installer, 'mel', self.fake):
             self.installer.thAddMenusF()
             self.installer.thAddMenusF()
             self.assertEqual(
-                self.fake.annotationCountF(self.installer.SHELF_ANNOTATION), 1,
+                self.fake.annotationCountF('TH RIG TOOLS'), 1,
                 '重複安裝後 shelf 按鈕數量應為 1，實際：%s' % list(self.fake.buttons))
             self.assertEqual(len(self.fake.buttons), 1)
 
-    def test_remove_menus_removes_only_own_button(self):
-        from unittest import mock
+    def test_install_keeps_other_tools_button(self):
+        with mock.patch.object(self.installer, 'cmds', self.fake), \
+                mock.patch.object(self.installer, 'mel', self.fake):
+            self.fake.shelfButton(
+                command='thShowTentacleWaveWindowF()',
+                annotation='Tentacle Wave', sourceType='Python',
+                parent='mainShelfLayout', label='TentacleWave')
+            self.installer.thAddMenusF()
+            self.assertEqual(self.fake.annotationCountF('Tentacle Wave'), 1)
+            self.assertEqual(self.fake.annotationCountF('TH RIG TOOLS'), 1)
+
+    def test_main_button_clears_haircard_modules_and_closes_old_window(self):
         with mock.patch.object(self.installer, 'cmds', self.fake), \
                 mock.patch.object(self.installer, 'mel', self.fake):
             self.installer.thAddMenusF()
-            # 別的安裝檔的按鈕（不同 annotation）不能被誤刪
-            self.fake.shelfButton(command='', annotation='Tentacle Wave',
-                                  sourceType='Python', parent='mainShelfLayout',
-                                  label='TentacleWave')
-            self.assertEqual(self.installer.thRemoveMenusF(), 1)
-            self.assertEqual(self.fake.annotationCountF('Tentacle Wave'), 1)
-
-    def test_required_files_present(self):
-        self.assertTrue(self.installer.thCheckFilesF())
+            command = next(
+                kwargs['command'] for kwargs in self.fake.buttons.values()
+                if kwargs.get('annotation') == 'TH RIG TOOLS')
+            self.assertIn("'thRigToolsFiles.thHairCard2Curve'", command)
+            self.assertIn("'thRigToolsFiles.thHairCard2CurveUI'", command)
+            self.assertIn("delattr(_pkg", command)
+            self.assertIn('Hair Card 2 Curve', command)
+            self.assertIn('deleteLater()', command)
 
 
 if __name__ == '__main__':

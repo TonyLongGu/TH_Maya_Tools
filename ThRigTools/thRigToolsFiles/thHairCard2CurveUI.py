@@ -13,7 +13,7 @@ A) 獨立浮動視窗（給別人測試用）::
     import thRigToolsFiles.thHairCard2CurveUI as ui
     ui.thShowHairCard2CurveWindowF()
 
-    # 也可以做成 shelf 按鈕，安裝檔 install_hairCard2Curve.py 就是走這條。
+    # shelf 按鈕由主工具 install.py 安裝（主工具「通用」分頁內建本工具）。
 
 B) 併進主工具列（模組化）::
 

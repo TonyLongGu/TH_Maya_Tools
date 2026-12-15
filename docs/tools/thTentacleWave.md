@@ -381,7 +381,7 @@ tw.thRemoveAllTentacleWavesF()              # 一次全拆；回傳 count/failed
 ## 不做的事／已知限制
 
 * 這個模組本身沒有 UI；介面在 `thTentacleWaveUI.py`（獨立小視窗＋可併進
-  `ThUiMain` 的 toolbox），shelf 按鈕由 `install_tentacleWave.py` 安裝
+  `ThUiMain` 的 toolbox），shelf 按鈕由主工具 `install.py` 安裝（「動畫」分頁）
 * UI 的「▶ 預覽相位」會同時轉動**目前層數的每一層**相位（三軸層轉 `PhaseX/Y/Z`），
   停止後還原、不留 key；參數區停用時走共用 QSS 的 `:disabled` 灰色
 * 不刪使用者原本的關鍵影格；拆除後有動畫曲線的通道保持原值
@@ -472,9 +472,9 @@ UI 的契約測試在 `test_tentacle_wave_ui.py`（不開視窗，只釘名字�
 ## 版本與「載到舊版」自檢
 
 * 核心模組有 `__version__`（目前 **1.4.2**），視窗標題是 `Tentacle Wave v<版本>`。
-  按完 shelf 按鈕後 Script Editor 會印 `[TentacleWave] 已載入 1.4.2（<路徑>）`。
+  按完主工具 shelf 按鈕後 Script Editor 會印 `[TentacleWave] 已載入 1.4.2（<路徑>）`。
 * 標題版本 ≠ 磁碟版本時，UI 會**關掉舊視窗重建**（不再重用舊視窗）。
-* 安裝檔除了清 `sys.modules`，還會清 **`thRigToolsFiles` 套件上的舊模組屬性**：
+* 主工具 `install.py` 的 shelf 按鈕除了清 `sys.modules`，還會清 **`thRigToolsFiles` 套件上的舊模組屬性**：
   只清 `sys.modules` 時，UI 的 `from . import thTentacleWave as tw` 會拿到父套件上
   **舊的那一份**——實測過「印出的版本是新的、UI 卻跑舊核心」。這是第四種「載到
   舊版」機制，2026-11-13 修掉並用 live Maya 驗證。

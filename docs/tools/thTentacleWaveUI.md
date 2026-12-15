@@ -5,24 +5,18 @@
 
 | 用法 | 進入點 | 場合 |
 |---|---|---|
-| 獨立小視窗 | `thShowTentacleWaveWindowF()` | 給別人測試、shelf 按鈕 |
-| 主工具列分頁 | `ThUiToolBoxTentacleWave(layout, False)` | 之後併進 ThUiMain |
+| 獨立小視窗 | `thShowTentacleWaveWindowF()` | 給別人測試、直接開啟 |
+| 主工具列分頁 | `ThUiToolBoxTentacleWave(layout, False)` | 主工具 `ThUiMain`「動畫」分頁 |
 
 ## 安裝（給測試者）
 
 1. 把整個 `ThRigTools` 資料夾放到對方電腦（路徑不拘）。
-2. 把 `ThRigTools\install_tentacleWave.py` **拖進 Maya 視窗**。
-3. 目前 shelf 分頁多一顆 `TentacleWave`，按下去就是介面。
+2. 把主工具 `ThRigTools\install.py` **拖進 Maya 視窗**。
+3. 按 shelf 上的 **TH RIG TOOLS** 按鈕，在主工具「動畫」分頁使用 **Tentacle Wave** 面板。
 
-不需要 ThUiMain、不改其他工具的安裝檔。重複執行安裝只會換掉同一顆按鈕，不會疊。
-移除：
-
-```python
-import sys
-sys.path.insert(0, r"<ThRigTools 路徑>")
-import install_tentacleWave as inst
-inst.thRemoveMenusF()
-```
+不需要另開獨立視窗，也可以直接呼叫 `thShowTentacleWaveWindowF()` 開獨立小視窗。
+重複執行 `install.py` 只會換掉同一顆主工具按鈕，不會疊。
+移除 shelf 按鈕：在 Maya shelf 上對 **TH RIG TOOLS** 按鈕按右鍵選 Delete。
 
 ## 操作流程
 
@@ -181,7 +175,7 @@ print(res['summary'])
 * 相位滑桿只到 360°；要打到 1440 請用右邊數值框（或用 `cmds.setAttr`）。
 * 抓命名鏈只認 `<ctrl>_grp3`（`thGetWaveChainF` 的預設後綴），其他架構請用選取。
 * 滑桿寫入是直接 `setAttr`，屬性若被鎖定（lock）會寫不進去，狀態列會顯示錯誤。
-* 主工具列整合還沒做：這版刻意只交付獨立視窗，等測試回饋再併。
+* 主工具已整合在「動畫」分頁；需要獨立視窗時直接呼叫 `thShowTentacleWaveWindowF()`。
 * **reference 的控制器不能掛**（唯讀）：工具會擋下並列出節點，請在原始 rig 檔掛好
   再 reference，或 import 後再掛。同名角色 import 兩次沒問題（各命名空間獨立）。
 * 一次只顯示一條鏈的參數；多條鏈請分別「讀取選取」再切換，屬性各自在根控制器上。
@@ -199,6 +193,6 @@ print(res['summary'])
 | 檔案 | 內容 |
 |---|---|
 | `ThRigTools\thRigToolsFiles\thTentacleWaveUI.py` | UI 模組（toolbox＋獨立視窗） |
-| `ThRigTools\install_tentacleWave.py` | shelf 安裝／移除 |
+| `ThRigTools\install.py` | 主工具 shelf 單一入口 |
 | `ThRigTools\tests\test_tentacle_wave_ui.py` | UI 契約測試 |
 | `docs\tools\l3_smoke_tw_ui.py` | 畫面證據採集 |

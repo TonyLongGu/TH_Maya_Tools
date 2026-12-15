@@ -324,16 +324,7 @@ class TestStatusWrap(unittest.TestCase):
         self.assertIn('setToolTip', src)
 
 
-class TestTentacleSpringInstaller(unittest.TestCase):
-
-    def test_reload_clears_core_module_too(self):
-        """shelf 按鈕要一起清核心模組，否則改過程式仍載到快取舊版。"""
-        import install_tentacleSpring as inst
-        command = inst.thGetCommandF()
-        self.assertIn(inst.CORE_MODULE, command)
-        self.assertIn('sys.modules.pop', command)
-        source = inspect.getsource(inst.thGetCommandF)
-        self.assertIn('{core}', source)
+class TestTentacleSpringUiVersion(unittest.TestCase):
 
     def test_version_is_visible_and_stale_is_detected(self):
         self.assertTrue(callable(ui.thStaleFilesF))
@@ -342,26 +333,6 @@ class TestTentacleSpringInstaller(unittest.TestCase):
         self.assertIn('Tentacle Spring v%s', title)
         check = inspect.getsource(ui.ThUiToolBoxTentacleSpring._checkVersionF)
         self.assertIn('version_install', check)
-
-    def test_installer_module(self):
-        import install_tentacleSpring as inst
-        self.assertEqual(inst.UI_MODULE, 'thRigToolsFiles.thTentacleSpringUI')
-        self.assertEqual(inst.SHELF_ANNOTATION, 'Tentacle Spring')
-        self.assertIn('thShowTentacleSpringWindowF', inst.thGetCommandF())
-        self.assertIn('thTentacleSpringUI', inst.thGetCommandF())
-        self.assertTrue(os.path.exists(os.path.join(
-            os.path.dirname(inst.__file__), 'thRigToolsFiles', 'thTentacleSpringUI.py')))
-        self.assertTrue(inst.thCheckFilesF())
-
-    def test_installer_is_idempotent_by_annotation(self):
-        """重複安裝是「先刪同 annotation 的按鈕再加」，不會疊兩顆。"""
-        source = inspect.getsource(installer_source := __import__(
-            'install_tentacleSpring').thAddMenusF)
-        self.assertIn('_findShelfButtonsF', source)
-        self.assertIn('deleteUI', source)
-        self.assertTrue(installer_source)
-
-
 
 
 class TestTentacleSpringUiFixes(unittest.TestCase):

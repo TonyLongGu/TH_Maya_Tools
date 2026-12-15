@@ -4,15 +4,15 @@
 **預設不烘焙**：播放、拖時間滑桿、拖控制器時即時計算；滿意後再一鍵烤成關鍵影格。
 
 - 模組：`ThRigTools\thRigToolsFiles\thTentacleSpring.py`
-- UI：`thRigToolsFiles\thTentacleSpringUI.py`（shelf 安裝檔 `install_tentacleSpring.py`）
+- UI：`thRigToolsFiles\thTentacleSpringUI.py`（由主工具 `install.py` 安裝，位於「動畫」分頁）
 - 版本：1.0.8（Maya 2027，Python 3.13）
 - 依賴：`maya.cmds`、`maya.api.OpenMaya`；GUI 即時迴圈用 PySide6／PySide2 的 `QTimer`
   （batch／`mayapy` 沒有事件迴圈，會自動關閉計時器，改用呼叫端逐步推進）
 
 ## UI（建議用法）
 
-把 `ThRigTools\install_tentacleSpring.py` 拖進 Maya 視窗，目前 shelf 分頁
-會多一顆 **TentacleSpring** 按鈕；按下去是獨立小視窗（不需要 ThUiMain）：
+把主工具 `ThRigTools\install.py` 拖進 Maya 視窗，按 shelf 上的 **TH RIG TOOLS** 按鈕，
+在「動畫」分頁使用 **Tentacle Spring** 面板。需要獨立小視窗時（不需要 ThUiMain）：
 
 ```python
 import sys

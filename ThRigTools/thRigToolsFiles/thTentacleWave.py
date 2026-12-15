@@ -98,7 +98,7 @@ rotate 模式會同時驅動兩個互相垂直的軸，每層用 ``waveAxis``／
 不做的事
 --------
   * 這個模組本身不含 UI；介面在 ``thTentacleWaveUI.py``（獨立視窗＋可併進 ThUiMain
-    的 toolbox），shelf 安裝檔是 ``install_tentacleWave.py``
+    的 toolbox），shelf 入口是主工具 ``install.py``（「動畫」分頁）。
   * 不刪／不改使用者原本的關鍵影格；拆除後通道回到可手動編輯
   * 不動骨架、不加約束、不改控制器形狀（尾端釘點功能已移除）
 
