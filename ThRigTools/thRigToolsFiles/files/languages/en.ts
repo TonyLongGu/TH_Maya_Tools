@@ -4931,5 +4931,829 @@ weight</translation>
         <source>■ 停止預覽</source>
         <translation>■ stop preview</translation>
     </message>
+    <message>
+        <source>     %d 條（跳過 %d）、長度 %.2f~%.2f、離卡面 中位 %.2f / 最大 %.2f</source>
+        <translation>     %d curves (skipped %d), length %.2f~%.2f, centerline distance median %.2f / max %.2f</translation>
+    </message>
+    <message>
+        <source>     %s</source>
+        <translation>     %s</translation>
+    </message>
+    <message>
+        <source>  ·  已安裝 %d 節</source>
+        <translation>  ·  Installed %d joints</translation>
+    </message>
+    <message>
+        <source>  ·  未安裝</source>
+        <translation>  ·  Not installed</translation>
+    </message>
+    <message>
+        <source> · 上次錯誤：%s</source>
+        <translation> · Last error: %s</translation>
+    </message>
+    <message>
+        <source>%02d  %s</source>
+        <translation>%02d  %s</translation>
+    </message>
+    <message>
+        <source>%02d  %s  ·  %d 節</source>
+        <translation>%02d  %s  ·  %d joints</translation>
+    </message>
+    <message>
+        <source>%02d  %s  →  %s</source>
+        <translation>%02d  %s  →  %s</translation>
+    </message>
+    <message>
+        <source>%02d  %s  →  失敗</source>
+        <translation>%02d  %s  →  failed</translation>
+    </message>
+    <message>
+        <source>%02d  %s（屬性）</source>
+        <translation>%02d  %s (attributes)</translation>
+    </message>
+    <message>
+        <source>%s（上層）</source>
+        <translation>%s (ancestor)</translation>
+    </message>
+    <message>
+        <source>%s：%s</source>
+        <translation>%s: %s</translation>
+    </message>
+    <message>
+        <source>Base 層的既有動畫完全不受影響；清除時整層刪掉</source>
+        <translation>Existing animation on the Base layer is untouched; clearing removes the whole layer</translation>
+    </message>
+    <message>
+        <source>XY 平面</source>
+        <translation>XY plane</translation>
+    </message>
+    <message>
+        <source>XZ 平面</source>
+        <translation>XZ plane</translation>
+    </message>
+    <message>
+        <source>Y 較高（建議）</source>
+        <translation>Higher Y (recommended)</translation>
+    </message>
+    <message>
+        <source>YZ 平面</source>
+        <translation>YZ plane</translation>
+    </message>
+    <message>
+        <source>scalp 物件:</source>
+        <translation>Scalp object:</translation>
+    </message>
+    <message>
+        <source>scalp 物件設為 %s</source>
+        <translation>Scalp object set to %s</translation>
+    </message>
+    <message>
+        <source>· anim layer %s</source>
+        <translation>· anim layer %s</translation>
+    </message>
+    <message>
+        <source>· 即時計時器運行中</source>
+        <translation>· live timer running</translation>
+    </message>
+    <message>
+        <source>　已烘焙：重建／改層數／軸模式已停用，請先清除烘焙</source>
+        <translation>  Baked: rebuild / layer count / axis mode are disabled; clear the bake first</translation>
+    </message>
+    <message>
+        <source>「%s」已不在場景裡，請按「重新掃描」。</source>
+        <translation>"%s" is no longer in the scene; press "Rescan".</translation>
+    </message>
+    <message>
+        <source>一般大氣</source>
+        <translation>Standard air</translation>
+    </message>
+    <message>
+        <source>上層（%s 的動畫）· %d 節全部寫入</source>
+        <translation>Ancestor (%s animation) · writes all %d joints</translation>
+    </message>
+    <message>
+        <source>不同介質的起點值：只改 6 個參數，不會動「啟用跟隨模擬」與烘焙</source>
+        <translation>Starting values for different media: changes only 6 parameters, not Enable or bake</translation>
+    </message>
+    <message>
+        <source>不調整</source>
+        <translation>No adjustment</translation>
+    </message>
+    <message>
+        <source>以目前姿態當新的靜止姿態（擺好 pose 再裝時勾）</source>
+        <translation>Use the current pose as the new rest pose (check when installing from a pose)</translation>
+    </message>
+    <message>
+        <source>依命名規則把這條鏈接到下一個控制器；只加了前面幾節時用它補齊</source>
+        <translation>Extend this chain to the next controller by naming convention; use when only the first few joints were added</translation>
+    </message>
+    <message>
+        <source>先在場景選一個 scalp 物件。</source>
+        <translation>Select a scalp object in the scene first.</translation>
+    </message>
+    <message>
+        <source>先安裝波動再預覽。</source>
+        <translation>Install the wave before previewing.</translation>
+    </message>
+    <message>
+        <source>先指定鏈並安裝波動。</source>
+        <translation>Specify a chain and install the wave first.</translation>
+    </message>
+    <message>
+        <source>切換啟用狀態失敗：%s</source>
+        <translation>Failed to toggle enabled state: %s</translation>
+    </message>
+    <message>
+        <source>判定失敗：%s</source>
+        <translation>Detection failed: %s</translation>
+    </message>
+    <message>
+        <source>參數（存在根控制器上）</source>
+        <translation>Parameters (stored on root controller)</translation>
+    </message>
+    <message>
+        <source>取消靜音</source>
+        <translation>Unmute</translation>
+    </message>
+    <message>
+        <source>只清掉本工具烤出來的 key</source>
+        <translation>Remove only the keys baked by this tool</translation>
+    </message>
+    <message>
+        <source>只清掉本工具烤出來的 key，並把表達式接回去</source>
+        <translation>Remove only the keys baked by this tool and restore the expression</translation>
+    </message>
+    <message>
+        <source>只讓指定軸向的彎曲生效（根控制器局部座標）</source>
+        <translation>Restrict bending to the selected axes (root controller local space)</translation>
+    </message>
+    <message>
+        <source>只選了鏈的前幾節時，從最後一節往下自動補齊（預設不自動做）</source>
+        <translation>When only the first few joints are selected, auto-extend downward from the last joint (off by default)</translation>
+    </message>
+    <message>
+        <source>合計：%d 個 mesh、%d 條曲線</source>
+        <translation>Total: %d meshes, %d curves</translation>
+    </message>
+    <message>
+        <source>合計：%d 個 mesh（失敗 %d）、%d 條曲線</source>
+        <translation>Total: %d meshes (%d failed), %d curves</translation>
+    </message>
+    <message>
+        <source>哪一端當髮根。Y＝Y 較高的一端（往上長的頭髮）；scalp＝離 scalp 物件近的一端；不調整＝保持幾何推導的順序</source>
+        <translation>Which end is the root. Y = higher Y end (upward-growing hair); scalp = end closer to the scalp object; None = keep geometry-derived order</translation>
+    </message>
+    <message>
+        <source>啟用跟隨模擬</source>
+        <translation>Enable Spring Follow</translation>
+    </message>
+    <message>
+        <source>單節角度上限</source>
+        <translation>Max angle per joint</translation>
+    </message>
+    <message>
+        <source>在場景裡依順序選好控制器（根 → 尾）再按這裡；只選一個就沿階層自動抓整串</source>
+        <translation>Select controllers in order (root → tip) in the scene, then press here; select one to auto-grab the whole chain</translation>
+    </message>
+    <message>
+        <source>在場景裡選起清單中的控制器</source>
+        <translation>Select the controllers in the list in the scene</translation>
+    </message>
+    <message>
+        <source>場景中已安裝的效果</source>
+        <translation>Effects installed in scene</translation>
+    </message>
+    <message>
+        <source>場景內的安裝是 v%s、程式是 v%s：按「安裝 / 更新」升級（參數會沿用）</source>
+        <translation>Scene installation is v%s, code is v%s: press "Install / Update" to upgrade (parameters are kept)</translation>
+    </message>
+    <message>
+        <source>場景裡沒有本工具的安裝</source>
+        <translation>No installation of this tool in the scene</translation>
+    </message>
+    <message>
+        <source>場景裡沒有本工具的安裝，所以不能按。清單裡的控制器只是選取，要先按「安裝 / 更新」才有東西可以拆</source>
+        <translation>Nothing is installed in the scene, so this is disabled. Controllers in the list are only a selection; press "Install / Update" first</translation>
+    </message>
+    <message>
+        <source>套用</source>
+        <translation>Apply</translation>
+    </message>
+    <message>
+        <source>套用這組參數到根控制器（一次 undo 可還原）</source>
+        <translation>Apply these parameters to the root controller (one undo restores it)</translation>
+    </message>
+    <message>
+        <source>套用預設失敗：%s</source>
+        <translation>Failed to apply preset: %s</translation>
+    </message>
+    <message>
+        <source>安裝 / 更新</source>
+        <translation>Install / Update</translation>
+    </message>
+    <message>
+        <source>安裝失敗：%s</source>
+        <translation>Install failed: %s</translation>
+    </message>
+    <message>
+        <source>完成：%d 個 mesh、共 %d 條曲線（跳過 %d 張卡片）</source>
+        <translation>Done: %d meshes, %d curves (%d cards skipped)</translation>
+    </message>
+    <message>
+        <source>完成：%d 個 mesh（成功 %d、失敗 %d）、共 %d 條曲線（跳過 %d 張卡片）</source>
+        <translation>Done: %d meshes (%d succeeded, %d failed), %d curves (%d cards skipped)</translation>
+    </message>
+    <message>
+        <source>尚未判定</source>
+        <translation>Not determined yet</translation>
+    </message>
+    <message>
+        <source>尚未安裝，無法套用預設</source>
+        <translation>Not installed; cannot apply preset</translation>
+    </message>
+    <message>
+        <source>尚未安裝，無法烘焙</source>
+        <translation>Not installed; cannot bake</translation>
+    </message>
+    <message>
+        <source>尚未安裝：選取控制器後按「讀取選取」→「安裝 / 更新」</source>
+        <translation>Not installed: select controllers, press "Load Selection" → "Install / Update"</translation>
+    </message>
+    <message>
+        <source>尚未掛載，無法建立相位動畫</source>
+        <translation>Not mounted; cannot create phase animation</translation>
+    </message>
+    <message>
+        <source>尚未掛載，無法烘焙</source>
+        <translation>Not mounted; cannot bake</translation>
+    </message>
+    <message>
+        <source>尚未烘焙</source>
+        <translation>Not baked yet</translation>
+    </message>
+    <message>
+        <source>尚無結果</source>
+        <translation>No results yet</translation>
+    </message>
+    <message>
+        <source>已%s烘焙動畫層：%s</source>
+        <translation>%sbaked animation layer: %s</translation>
+    </message>
+    <message>
+        <source>已在 %s–%s 為 %s 打 key：%s°/frame × %s 格＝%s°（預覽速度就是烘焙速度），按播放看波形，滿意再按「烘焙」</source>
+        <translation>Keyed %s from %s–%s: %s°/frame × %s frames = %s° (preview speed equals bake speed); press Play to check, then "Bake"</translation>
+    </message>
+    <message>
+        <source>已在場景選取 %d 節</source>
+        <translation>Selected %d joints in the scene</translation>
+    </message>
+    <message>
+        <source>已套用預設：%s</source>
+        <translation>Applied preset: %s</translation>
+    </message>
+    <message>
+        <source>已安裝 %s（%s 模式、%d 節、鏈軸 %s／彎曲軸 %s）</source>
+        <translation>Installed %s (%s mode, %d joints, chain axis %s / bend axis %s)</translation>
+    </message>
+    <message>
+        <source>已安裝，但目前不會有變化：%s 在播放範圍內沒有旋轉、也沒有平移（世界矩陣沒有變化）；在它身上做動畫（或更上層、且那一層有動畫）才會有跟隨。</source>
+        <translation>Installed, but nothing will move yet: %s has no rotation or translation in the playback range (world matrix is static); animate it (or an animated ancestor) for follow</translation>
+    </message>
+    <message>
+        <source>已安裝，但要注意：%s</source>
+        <translation>Installed, but note: %s</translation>
+    </message>
+    <message>
+        <source>已安裝：%d 節 · 驅動來源 %s · tick %d%s</source>
+        <translation>Installed: %d joints · driver %s · tick %d%s</translation>
+    </message>
+    <message>
+        <source>已安裝：%s（%d 節，驅動來源 %s）</source>
+        <translation>Installed: %s (%d joints, driver %s)</translation>
+    </message>
+    <message>
+        <source>已清</source>
+        <translation>Cleared</translation>
+    </message>
+    <message>
+        <source>已清除烘焙</source>
+        <translation>Bake cleared</translation>
+    </message>
+    <message>
+        <source>已清除烘焙，表達式已接回</source>
+        <translation>Bake cleared; expression restored</translation>
+    </message>
+    <message>
+        <source>已烘焙 %s–%s（%s 格）%s</source>
+        <translation>Baked %s–%s (%s frames) %s</translation>
+    </message>
+    <message>
+        <source>已烘焙 %s–%s，共 %s 格</source>
+        <translation>Baked %s–%s, %s frames</translation>
+    </message>
+    <message>
+        <source>已烘焙 %s–%s，共 %s 格（表達式已暫停）</source>
+        <translation>Baked %s–%s, %s frames (expression paused)</translation>
+    </message>
+    <message>
+        <source>已烘焙在 Base 層：動作是關鍵影格，開關不會有作用；要關掉請按「清除烘焙」，或改烤到獨立 anim layer</source>
+        <translation>Baked to Base layer: motion is keyed, so this toggle has no effect; press "Clear Bake" or bake to a separate anim layer</translation>
+    </message>
+    <message>
+        <source>已烘焙在動畫層 %s：關閉＝靜音這一層（可以再打開），要真的刪掉請按「清除烘焙」</source>
+        <translation>Baked to anim layer %s: off mutes the layer (reversible); use "Clear Bake" to delete it</translation>
+    </message>
+    <message>
+        <source>已移除全部：%d 套</source>
+        <translation>Removed all: %d installations</translation>
+    </message>
+    <message>
+        <source>已移除波動、自動建立的群組與 wave* 屬性。</source>
+        <translation>Removed wave, auto-created groups and wave* attributes.</translation>
+    </message>
+    <message>
+        <source>已移除：%s（屬性 %d 個、烘焙 %s）</source>
+        <translation>Removed: %s (%d attrs, bake %s)</translation>
+    </message>
+    <message>
+        <source>已補齊下游：%d 節；請按「安裝 / 更新」更新安裝</source>
+        <translation>Extended downstream: %d joints; press "Install / Update" to update</translation>
+    </message>
+    <message>
+        <source>已載入場景中的安裝：%s（%d 節）</source>
+        <translation>Loaded scene installation: %s (%d joints)</translation>
+    </message>
+    <message>
+        <source>已重置選項（場景內容沒有動）</source>
+        <translation>Options reset (scene unchanged)</translation>
+    </message>
+    <message>
+        <source>已重置：清單與參數回到預設（場景未變動；要拆安裝請按「移除」）</source>
+        <translation>Reset: list and parameters restored to defaults (scene unchanged; press "Remove" to uninstall)</translation>
+    </message>
+    <message>
+        <source>建立相位動畫</source>
+        <translation>Create Phase Animation</translation>
+    </message>
+    <message>
+        <source>建立相位動畫失敗：%s</source>
+        <translation>Failed to create phase animation: %s</translation>
+    </message>
+    <message>
+        <source>影格範圍不對：%s → %s</source>
+        <translation>Invalid frame range: %s → %s</translation>
+    </message>
+    <message>
+        <source>影格範圍不對：%s → %s（至少要兩格）</source>
+        <translation>Invalid frame range: %s → %s (needs at least 2 frames)</translation>
+    </message>
+    <message>
+        <source>影響軸</source>
+        <translation>Affected Axes</translation>
+    </message>
+    <message>
+        <source>情境預設</source>
+        <translation>Preset</translation>
+    </message>
+    <message>
+        <source>找不到控制器：%s</source>
+        <translation>Controller not found: %s</translation>
+    </message>
+    <message>
+        <source>把 1/fps 的模擬結果寫成 rotate 關鍵影格</source>
+        <translation>Bake the 1/fps simulation into rotate keyframes</translation>
+    </message>
+    <message>
+        <source>把場景裡所有波動安裝一次拆掉（表達式、自動建立的群組、wave* 屬性）；不會刪控制器或骨架</source>
+        <translation>Remove all wave installations in the scene (expressions, auto-created groups, wave* attrs); controllers and skeleton are kept</translation>
+    </message>
+    <message>
+        <source>把場景裡所有這套工具的安裝一次拆掉（屬性、資料節點、烘焙 key）；不會刪控制器或骨架</source>
+        <translation>Remove all installations of this tool in the scene (attrs, data nodes, baked keys); controllers and skeleton are kept</translation>
+    </message>
+    <message>
+        <source>把波動安裝到清單這條鏈（已安裝時更新並保留既有屬性值與 key）</source>
+        <translation>Install the wave on the listed chain (updates while keeping existing values and keys)</translation>
+    </message>
+    <message>
+        <source>把目前選取的物件填入欄位</source>
+        <translation>Fill the field with the currently selected object</translation>
+    </message>
+    <message>
+        <source>把範圍內每一格的波動結果寫成 rotate 關鍵影格，並暫停表達式；清除烘焙會把表達式與原本的 key 還原</source>
+        <translation>Bake each frame in the range to rotate keyframes and pause the expression; clearing restores the expression and original keys</translation>
+    </message>
+    <message>
+        <source>把自己加的東西全部拆掉（含烘焙）</source>
+        <translation>Remove everything added by this tool (including bake)</translation>
+    </message>
+    <message>
+        <source>把跟隨模擬裝到清單這條鏈上</source>
+        <translation>Install Spring Follow on the listed chain</translation>
+    </message>
+    <message>
+        <source>把選取的髮片 mesh 一次轉成曲線（一張卡片一條，輸出到 &lt;mesh&gt;_NURBS_grp；一次 undo 可全部還原）</source>
+        <translation>Convert selected hair card meshes into curves (one per card, output to &lt;mesh&gt;_NURBS_grp; one undo restores all)</translation>
+    </message>
+    <message>
+        <source>抓到 %d 節（根：%s），按「安裝 / 更新」</source>
+        <translation>Found %d joints (root: %s); press "Install / Update"</translation>
+    </message>
+    <message>
+        <source>拖動可調整清單高度</source>
+        <translation>Drag to resize the list</translation>
+    </message>
+    <message>
+        <source>拖尾增益</source>
+        <translation>Lag Gain</translation>
+    </message>
+    <message>
+        <source>掃描結果：場景中有 %d 套安裝（下拉可選）</source>
+        <translation>Scan result: %d installations in the scene (select from dropdown)</translation>
+    </message>
+    <message>
+        <source>掃描結果：場景裡沒有本工具的安裝。清單裡的控制器只是「選取」，還沒安裝；要裝請按「安裝 / 更新」</source>
+        <translation>Scan result: no installation of this tool in the scene. Controllers in the list are only a selection, not installed; press "Install / Update"</translation>
+    </message>
+    <message>
+        <source>掃描結果：場景裡沒有本工具的安裝。清單裡的控制器只是「選取」，還沒建立；要建立請按「安裝 / 更新」</source>
+        <translation>Scan result: no installation of this tool in the scene. Controllers in the list are only a selection, not created yet; press "Install / Update" to create</translation>
+    </message>
+    <message>
+        <source>控制器（依選取順序）</source>
+        <translation>Controllers (selection order)</translation>
+    </message>
+    <message>
+        <source>曲線前綴：留空＝用 mesh 名第一個底線前的字，Bangs02_lod0_mesh 會變成 Bangs02_guide_01</source>
+        <translation>Curve prefix: empty = text before the first underscore of the mesh name; Bangs02_lod0_mesh becomes Bangs02_guide_01</translation>
+    </message>
+    <message>
+        <source>最短長度:</source>
+        <translation>Min Length:</translation>
+    </message>
+    <message>
+        <source>末端權重</source>
+        <translation>Tip Weight</translation>
+    </message>
+    <message>
+        <source>根控制器「%s」已不在場景裡（可能被搬動或改名）。請按「讀取選取」重新抓一次鏈。</source>
+        <translation>Root controller "%s" is no longer in the scene (moved or renamed). Press "Load Selection" to grab the chain again.</translation>
+    </message>
+    <message>
+        <source>檔名前綴:</source>
+        <translation>Prefix:</translation>
+    </message>
+    <message>
+        <source>每個 mesh 的轉換摘要（完成後才有內容）</source>
+        <translation>Summary per mesh (filled after conversion)</translation>
+    </message>
+    <message>
+        <source>每格轉幾度（度／frame）。預覽依場景 fps 換算成實際時間速度；「建立相位動畫」也用這個值算烘焙速度（總角度＝速度 × 格數）</source>
+        <translation>Degrees per frame. Preview converts it to real time using scene fps; "Create Phase Animation" also uses it for bake speed (total = speed × frames)</translation>
+    </message>
+    <message>
+        <source>每條曲線的 CV 數。點數少＝曲線輕、XGen 好操作；點數多＝貼合卡片。預設 12（驗證過的設定）</source>
+        <translation>CV count per curve. Fewer = lighter curve, easier in XGen; more = closer to card. Default 12 (validated)</translation>
+    </message>
+    <message>
+        <source>每條點數:</source>
+        <translation>Points per Curve:</translation>
+    </message>
+    <message>
+        <source>每秒最多轉幾度（60–1440）。24fps 下 480 ≈ 每格 20 度</source>
+        <translation>Max degrees per second (60–1440). At 24 fps, 480 ≈ 20 degrees per frame</translation>
+    </message>
+    <message>
+        <source>比這個長度短的卡片直接跳過（場景單位）。0＝全部收；預設 3.0 是拿來濾掉斷面／碎片的</source>
+        <translation>Skip cards shorter than this (scene units). 0 = keep all; default 3.0 filters out fragments</translation>
+    </message>
+    <message>
+        <source>水中</source>
+        <translation>Underwater</translation>
+    </message>
+    <message>
+        <source>沒有動作來源（不寫 key、不能烘焙）</source>
+        <translation>No motion source (no keying, cannot bake)</translation>
+    </message>
+    <message>
+        <source>沒有可移除的安裝</source>
+        <translation>No installation to remove</translation>
+    </message>
+    <message>
+        <source>沒有烘焙結果可清</source>
+        <translation>No bake result to clear</translation>
+    </message>
+    <message>
+        <source>沒有烘焙：%s</source>
+        <translation>Not baked: %s</translation>
+    </message>
+    <message>
+        <source>沒有選取。請先選要轉換的髮片 mesh（可多選）。</source>
+        <translation>Nothing selected. Select the hair card mesh(es) to convert (multi-select allowed).</translation>
+    </message>
+    <message>
+        <source>清單已變更，請先按「安裝 / 更新」更新安裝再烘焙</source>
+        <translation>The list changed; press "Install / Update" before baking</translation>
+    </message>
+    <message>
+        <source>清單是空的：先「讀取選取」</source>
+        <translation>The list is empty: press "Load Selection" first</translation>
+    </message>
+    <message>
+        <source>清單裡的控制器都不在場景裡了：按「讀取選取」重抓</source>
+        <translation>None of the controllers in the list exist in the scene: press "Load Selection" again</translation>
+    </message>
+    <message>
+        <source>清單裡的控制器都不在場景裡了：請重新讀取選取</source>
+        <translation>None of the controllers in the list exist in the scene: reload selection</translation>
+    </message>
+    <message>
+        <source>清單這條沒有安裝；目前安裝的是 %s。選它再按「讀取選取」，或在場景選它之後再按「移除」</source>
+        <translation>The listed chain is not installed; currently installed: %s. Select it and press "Load Selection", or select it in the scene and press "Remove"</translation>
+    </message>
+    <message>
+        <source>清除烘焙</source>
+        <translation>Clear Bake</translation>
+    </message>
+    <message>
+        <source>清除烘焙失敗：%s</source>
+        <translation>Failed to clear bake: %s</translation>
+    </message>
+    <message>
+        <source>濃稠液體</source>
+        <translation>Thick liquid</translation>
+    </message>
+    <message>
+        <source>烘到獨立 anim layer</source>
+        <translation>Bake to separate anim layer</translation>
+    </message>
+    <message>
+        <source>烘焙</source>
+        <translation>Bake</translation>
+    </message>
+    <message>
+        <source>烘焙失敗：%s</source>
+        <translation>Bake failed: %s</translation>
+    </message>
+    <message>
+        <source>無</source>
+        <translation>None</translation>
+    </message>
+    <message>
+        <source>無重力</source>
+        <translation>Zero gravity</translation>
+    </message>
+    <message>
+        <source>照「預覽速度」（度／格）在範圍內替每一層的相位打 key：總角度＝速度 × 格數（三軸層 X／Y／Z 各打一組，層與層原本的相位差保留）。預覽看到多快，烘出來就多快；要改速度就調預覽速度再按一次。</source>
+        <translation>Key every layer's phase across the range at "Preview Speed" (deg/frame): total = speed × frames (tri layers get X/Y/Z each; per-layer phase offsets are kept). Preview and bake use the same speed; adjust Preview Speed and run again to change it.</translation>
+    </message>
+    <message>
+        <source>用法：在場景依「根 → 尾」順序選取控制器 →「讀取選取」→「安裝 / 更新」。參數會建在第一個選取的控制器上；驅動來源自動判斷（第一個自己有動畫就用它，否則用有動畫的上層）。播放／拖時間軸即時計算，確認後再按「烘焙」。已經裝好的要接著改：最上面「場景中已安裝的效果」選一套就會載回來。</source>
+        <translation>Usage: select controllers root → tip, press "Load Selection" → "Install / Update". Attributes are stored on the first selected controller; the driver is auto-detected (first controller if it has animation, otherwise an animated ancestor). Play/scrub for live simulation, then press "Bake". To edit an existing installation, pick it under "Effects installed in scene" above.</translation>
+    </message>
+    <message>
+        <source>用選取</source>
+        <translation>Use Selection</translation>
+    </message>
+    <message>
+        <source>留空＝mesh 名</source>
+        <translation>Empty = mesh name</translation>
+    </message>
+    <message>
+        <source>目前 %d 層的振幅都是 0，相位再轉也看不到動作：請先把振幅（三軸層是 X／Y／Z 振幅）調大。</source>
+        <translation>Amplitude of all %d layers is 0, so rotating phase will not be visible: raise the amplitude (X/Y/Z amps for tri layers) first.</translation>
+    </message>
+    <message>
+        <source>硬度</source>
+        <translation>Stiffness</translation>
+    </message>
+    <message>
+        <source>硬挺</source>
+        <translation>Stiff</translation>
+    </message>
+    <message>
+        <source>磁碟上的程式比目前載入的新（%s）：關閉這個視窗→再按 shelf 按鈕；若還是一樣就重啟 Maya（模組快取）</source>
+        <translation>Files on disk are newer than loaded (%s): close this window → press the shelf button again; if it persists, restart Maya (module cache)</translation>
+    </message>
+    <message>
+        <source>移除全部</source>
+        <translation>Remove All</translation>
+    </message>
+    <message>
+        <source>移除全部失敗：%s</source>
+        <translation>Remove all failed: %s</translation>
+    </message>
+    <message>
+        <source>第 %d 層改為%s：三軸振幅原本都是 0，已用舊的振幅補上 %s；其他軸要動再自己調</source>
+        <translation>Layer %d set to %s: all tri amps were 0, seeded %s from the legacy amp; adjust other axes as needed</translation>
+    </message>
+    <message>
+        <source>第 1 節（自己的 key）· 寫後 %d 節</source>
+        <translation>Joint 1 (own keys) · writes last %d joints</translation>
+    </message>
+    <message>
+        <source>結束格</source>
+        <translation>End Frame</translation>
+    </message>
+    <message>
+        <source>給「靠近 scalp」用的生長面；場景裡沒有這個物件時會退回用 Y 判斷</source>
+        <translation>Growth surface for "Near Scalp"; falls back to Y test if missing in scene</translation>
+    </message>
+    <message>
+        <source>自由 free</source>
+        <translation>Free</translation>
+    </message>
+    <message>
+        <source>補齊下游</source>
+        <translation>Extend Downstream</translation>
+    </message>
+    <message>
+        <source>補齊下游失敗：%s</source>
+        <translation>Extend downstream failed: %s</translation>
+    </message>
+    <message>
+        <source>角速度上限</source>
+        <translation>Max Angular Speed</translation>
+    </message>
+    <message>
+        <source>觸手跟隨 Spring Follow</source>
+        <translation>Tentacle Spring Follow</translation>
+    </message>
+    <message>
+        <source>請先在場景選取控制器，再按「讀取選取」</source>
+        <translation>Select controllers in the scene, then press "Load Selection"</translation>
+    </message>
+    <message>
+        <source>讀到 %d 節（根：%s），按「安裝 / 更新」</source>
+        <translation>Loaded %d joints (root: %s); press "Install / Update"</translation>
+    </message>
+    <message>
+        <source>讀到 %d 節，但：%s</source>
+        <translation>Loaded %d joints, but: %s</translation>
+    </message>
+    <message>
+        <source>起始格</source>
+        <translation>Start Frame</translation>
+    </message>
+    <message>
+        <source>載入安裝失敗：%s</source>
+        <translation>Failed to load installation: %s</translation>
+    </message>
+    <message>
+        <source>輸出 &lt;mesh&gt;_NURBS_grp／&lt;prefix&gt;_guide_##，重跑改 _NURBS_grp1…</source>
+        <translation>Output &lt;mesh&gt;_NURBS_grp / &lt;prefix&gt;_guide_##; re-runs use _NURBS_grp1…</translation>
+    </message>
+    <message>
+        <source>轉換中…（%d 個選取物件）</source>
+        <translation>Converting… (%d selected objects)</translation>
+    </message>
+    <message>
+        <source>轉換失敗：%s</source>
+        <translation>Conversion failed: %s</translation>
+    </message>
+    <message>
+        <source>轉換選取</source>
+        <translation>Convert Selection</translation>
+    </message>
+    <message>
+        <source>轉換選項</source>
+        <translation>Conversion Options</translation>
+    </message>
+    <message>
+        <source>這個場景的安裝是舊版、沒有 springAxisMode 屬性；請按「安裝 / 更新」升級</source>
+        <translation>This scene installation is old and lacks springAxisMode; press "Install / Update" to upgrade</translation>
+    </message>
+    <message>
+        <source>這個場景的安裝是舊版、沒有 springEnabled 屬性；請按「安裝 / 更新」升級</source>
+        <translation>This scene installation is old and lacks springEnabled; press "Install / Update" to upgrade</translation>
+    </message>
+    <message>
+        <source>這個場景的波動是舊版（沒有 %s），請按「安裝 / 更新」更新一次。</source>
+        <translation>This scene's wave is an old version (missing %s); press "Install / Update" once.</translation>
+    </message>
+    <message>
+        <source>這個效果已經烘焙在 Base 層，開關不會改變畫面；要真的關掉請按「清除烘焙」，或下次改烤到獨立 anim layer</source>
+        <translation>This effect is baked to Base layer; the toggle has no visible effect. Press "Clear Bake" to disable it, or bake to a separate anim layer next time</translation>
+    </message>
+    <message>
+        <source>這套已經不在場景裡了：%s</source>
+        <translation>This installation is no longer in the scene: %s</translation>
+    </message>
+    <message>
+        <source>這條鏈找不到可預覽的相位屬性，請按「安裝 / 更新」更新一次。</source>
+        <translation>No previewable phase attribute found on this chain; press "Install / Update" once.</translation>
+    </message>
+    <message>
+        <source>這條鏈目前沒有波動（按「安裝 / 更新」）。</source>
+        <translation>This chain has no wave yet (press "Install / Update").</translation>
+    </message>
+    <message>
+        <source>這條鏈還沒掛波動（先「讀取選取」再「安裝 / 更新」）。</source>
+        <translation>This chain has no wave installed ("Load Selection" then "Install / Update").</translation>
+    </message>
+    <message>
+        <source>這裡列的是場景中已經掛好波動的鏈；選一套就會載回下面的清單與參數，可以接著編輯</source>
+        <translation>Lists chains with waves installed in the scene; pick one to load its list and parameters for editing</translation>
+    </message>
+    <message>
+        <source>這裡列的是場景中已經裝好跟隨模擬的鏈；選一套就會載回下面的清單與參數，可以接著編輯</source>
+        <translation>Lists chains with Spring Follow installed in the scene; pick one to load its list and parameters for editing</translation>
+    </message>
+    <message>
+        <source>選取失敗：%s</source>
+        <translation>Selection failed: %s</translation>
+    </message>
+    <message>
+        <source>選取裡沒有可轉換的 poly mesh。</source>
+        <translation>No convertible poly mesh in selection.</translation>
+    </message>
+    <message>
+        <source>選取鏈</source>
+        <translation>Select Chain</translation>
+    </message>
+    <message>
+        <source>選取鏈失敗：%s</source>
+        <translation>Select chain failed: %s</translation>
+    </message>
+    <message>
+        <source>選取髮片 mesh（可多選）後按「轉換選取」。</source>
+        <translation>Select hair card meshes (multi-select allowed), then press "Convert Selection".</translation>
+    </message>
+    <message>
+        <source>選項回到預設值、清空摘要；只重置這個面板，場景裡的曲線不會被刪</source>
+        <translation>Reset options and clear summary; resets this panel only, scene curves are kept</translation>
+    </message>
+    <message>
+        <source>重新掃一次場景（用腳本裝完沒有自動更新時按）</source>
+        <translation>Rescan the scene (press when installed by script and not auto-updated)</translation>
+    </message>
+    <message>
+        <source>重新掃描</source>
+        <translation>Rescan</translation>
+    </message>
+    <message>
+        <source>重新掃描失敗：%s</source>
+        <translation>Rescan failed: %s</translation>
+    </message>
+    <message>
+        <source>重新擷取靜止姿態</source>
+        <translation>Recapture Rest Pose</translation>
+    </message>
+    <message>
+        <source>重置失敗：%s</source>
+        <translation>Reset failed: %s</translation>
+    </message>
+    <message>
+        <source>重置清單、參數回到預設值、狀態列；只重置這個面板，場景裡的安裝不會被拆（要拆按「移除」）</source>
+        <translation>Reset list, parameters and status; resets this panel only, scene installation is kept (press "Remove" to uninstall)</translation>
+    </message>
+    <message>
+        <source>關閉時回到靜止姿態並停止運算</source>
+        <translation>When off, return to rest pose and stop simulation</translation>
+    </message>
+    <message>
+        <source>阻尼</source>
+        <translation>Damping</translation>
+    </message>
+    <message>
+        <source>靜音</source>
+        <translation>Mute</translation>
+    </message>
+    <message>
+        <source>靠近 scalp</source>
+        <translation>Near Scalp</translation>
+    </message>
+    <message>
+        <source>驅動來源</source>
+        <translation>Driver</translation>
+    </message>
+    <message>
+        <source>髮根方向:</source>
+        <translation>Root Direction:</translation>
+    </message>
+    <message>
+        <source>髮片轉曲線 Hair Card 2 Curve</source>
+        <translation>Hair Card 2 Curve</translation>
+    </message>
+    <message>
+        <source>點一下就在場景選取那一節</source>
+        <translation>Click to select that joint in the scene</translation>
+    </message>
+    <message>
+        <source>（%d 套失敗：%s）</source>
+        <translation>(%d failed: %s)</translation>
+    </message>
+    <message>
+        <source>（場景裡沒有安裝）</source>
+        <translation>(Not installed in scene)</translation>
+    </message>
+    <message>
+        <source>（第 %s 層為三軸模式，已同步寫入對應軸）</source>
+        <translation>(Layer %s is tri-axis mode; synced to its axes)</translation>
+    </message>
+    <message>
+        <source>，表達式已暫停</source>
+        <translation>, expression paused</translation>
+    </message>
 </context>
 </TS>

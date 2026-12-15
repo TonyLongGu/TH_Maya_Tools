@@ -1785,5 +1785,189 @@ class TestTentacleWaveInstalled(unittest.TestCase):
         self.assertEqual(result["remaining"], [])
 
 
+
+
+class TestTentacleWaveReplaceAndFixes(unittest.TestCase):
+    """2026-12 整合前修正：replace 保留現況、tri/seed、bake 防護、回滾、orphan。"""
+
+    def setUp(self):
+        self.oldFps = cmds.currentUnit(q=True, time=True)
+        cmds.currentUnit(time="film")
+
+    def tearDown(self):
+        try:
+            tw.thRemoveAllTentacleWavesF()
+        except Exception:
+            pass
+        for prefix in ("rp", "rp2", "tr", "trans", "ts", "trb", "trb2", "tcl", "tor"):
+            for node in (cmds.ls(prefix + "_*", long=False) or []):
+                if cmds.objExists(node):
+                    try:
+                        cmds.delete(node)
+                    except RuntimeError:
+                        pass
+        cmds.currentUnit(time=self.oldFps)
+
+    def test_replace_preserves_layers_tri_values_and_phase_keys(self):
+        root, _groups, controls = _buildChainF(prefix="rp", count=4)
+        first = tw.thAddTentacleWaveF(root, controls=controls, layers=4, tri=[1])
+        self.assertEqual(first["layers"], 4)
+        self.assertEqual(first["tri"], [1])
+        cmds.setAttr(root + ".waveAmp", 12.5)
+        cmds.setAttr(root + ".wave3Amp", 4.2)
+        cmds.setAttr(root + ".waveAmpX", 7.5)
+        cmds.setAttr(root + ".wave2Phase", 33.0)
+        cmds.setKeyframe(root + ".wavePhase", time=1, value=10.0)
+        cmds.setKeyframe(root + ".wavePhase", time=12, value=20.0)
+        cmds.setKeyframe(root + ".wave2Phase", time=1, value=33.0)
+        phaseKeys = list(zip(cmds.keyframe(root, at="wavePhase", q=True, timeChange=True),
+                             cmds.keyframe(root, at="wavePhase", q=True, valueChange=True)))
+        root2 = cmds.ls(root, long=True)[0]
+        phaseKeys2 = list(zip(cmds.keyframe(root2, at="wavePhase", q=True, timeChange=True),
+                              cmds.keyframe(root2, at="wavePhase", q=True, valueChange=True)))
+
+        second = tw.thAddTentacleWaveF(root, controls=controls, replace=True)
+        self.assertEqual(second["layers"], 4)
+        self.assertEqual(second["tri"], [1])
+        self.assertEqual(second["axis"], first["axis"])
+        self.assertEqual(second["channel"], "rotate")
+        # 值與所有 wave* 相位 key 都保留（沒被 deleteAttr 洗掉）
+        self.assertAlmostEqual(cmds.getAttr(root + ".waveAmp"), 12.5, places=5)
+        self.assertAlmostEqual(cmds.getAttr(root + ".wave3Amp"), 4.2, places=5)
+        self.assertAlmostEqual(cmds.getAttr(root + ".waveAmpX"), 7.5, places=5)
+        self.assertAlmostEqual(cmds.getAttr(root + ".wave2Phase", time=1), 33.0, places=5)
+        self.assertEqual(phaseKeys2, list(zip(
+            cmds.keyframe(root2, at="wavePhase", q=True, timeChange=True),
+            cmds.keyframe(root2, at="wavePhase", q=True, valueChange=True))))
+        self.assertTrue(phaseKeys)
+
+        # 不給 controls 的 replace 也保留 4 層/tri
+        third = tw.thAddTentacleWaveF(root, replace=True)
+        self.assertEqual(third["layers"], 4)
+        self.assertEqual(third["tri"], [1])
+
+    def test_mid_failure_new_install_cleans_attrs_groups_expression(self):
+        from unittest import mock
+        root, _groups, controls = _buildChainF(prefix="rp2", count=3)
+        with mock.patch.object(tw, "_writeExpressionTextF",
+                               side_effect=RuntimeError("boom")):
+            with self.assertRaises(RuntimeError):
+                tw.thAddTentacleWaveF(root, controls=controls,
+                                      createGroup=True)
+        self.assertFalse(cmds.attributeQuery("waveAmp", n=root, ex=True))
+        self.assertEqual(cmds.ls("rp2_*_wave*", type="transform") or [], [])
+        for ctrl in controls:
+            parent = cmds.listRelatives(ctrl, p=True) or []
+            self.assertFalse(parent and parent[0].endswith("_wave"), parent)
+
+    def test_tri_legacy_without_axis_attr_and_translate_preblocked(self):
+        root, _groups, controls = _buildChainF(prefix="tr", count=3)
+        info = tw.thAddTentacleWaveF(root, controls=controls)
+        before = cmds.expression(info["expression"], q=True, s=True)
+        self.assertFalse(cmds.attributeQuery("waveAxisMode", n=root, ex=True))
+        out = tw.thSetWaveTriModeF(root, 1, enabled=False)
+        self.assertFalse(out["enabled"])
+        self.assertEqual(cmds.expression(info["expression"], q=True, s=True), before)
+
+        root2, _groups2, controls2 = _buildChainF(prefix="trans", count=3)
+        try:
+            info2 = tw.thAddTentacleWaveF(
+                root2, controls=controls2, channel="translate",
+                axis="x", checkAxis=False)
+            with self.assertRaises(ValueError):
+                tw.thSetWaveTriModeF(root2, 1, enabled=True)
+            self.assertFalse(cmds.attributeQuery("waveAmpX", n=root2, ex=True))
+            self.assertFalse(cmds.attributeQuery("waveAxisMode", n=root2, ex=True))
+            self.assertTrue(cmds.objExists(info2["expression"]))
+        finally:
+            tw.thRemoveTentacleWaveF(root2)
+
+    def test_seed_tri_uses_actual_axis_and_migrates_phase(self):
+        root, _groups, controls = _buildChainF(prefix="ts", count=4)
+        info = tw.thAddTentacleWaveF(root, controls=controls, axis="x")
+        vert = info["axis"][0].upper()
+        remaining = [a for a in "XYZ" if a != vert]
+        if info.get("chainAxis") and info["chainAxis"].upper() in remaining:
+            remaining.remove(info["chainAxis"].upper())
+        side = remaining[0]
+        cmds.setAttr(root + ".waveAmp", 9.0)
+        cmds.setAttr(root + ".waveAxis", 2)  # both = vert + side
+        cmds.setAttr(root + ".wavePhase", 37.0)
+        out = tw.thSetWaveTriModeF(root, 1, enabled=True)
+        self.assertEqual(set(out["seededAmps"]),
+                         {"waveAmp" + vert, "waveAmp" + side})
+        self.assertAlmostEqual(cmds.getAttr(root + ".waveAmp" + vert), 9.0, places=5)
+        self.assertAlmostEqual(cmds.getAttr(root + ".waveAmp" + side), 9.0, places=5)
+        other = [a for a in "XYZ" if a not in (vert, side)][0]
+        self.assertAlmostEqual(cmds.getAttr(root + ".waveAmp" + other), 0.0, places=5)
+        self.assertAlmostEqual(cmds.getAttr(root + ".wavePhase" + vert), 37.0, places=5)
+        self.assertAlmostEqual(cmds.getAttr(root + ".wavePhase" + side), 37.0, places=5)
+        self.assertAlmostEqual(cmds.getAttr(root + ".wavePhase" + other), 0.0, places=5)
+
+    def test_bake_blocks_rebuild_layer_and_tri_changes(self):
+        root, _groups, controls = _buildChainF(prefix="trb", count=4)
+        info = tw.thAddTentacleWaveF(root, controls=controls)
+        for frame, value in ((1, 0.0), (12, 180.0)):
+            cmds.currentTime(frame)
+            cmds.setKeyframe(root, at="wavePhase", t=frame, v=value)
+        cmds.currentTime(1)
+        self.assertTrue(tw.thBakeTentacleWaveF(root, 1, 12)["ok"])
+        paused = cmds.expression(info["expression"], q=True, s=True)
+        with self.assertRaises(RuntimeError):
+            tw.thRebuildTentacleWaveF(root)
+        with self.assertRaises(RuntimeError):
+            tw.thSetWaveLayersF(root, 3)
+        with self.assertRaises(RuntimeError):
+            tw.thSetWaveTriModeF(root, 1, enabled=True)
+        self.assertTrue(tw.thGetTentacleWaveInfoF(root).get("bake"))
+        self.assertEqual(cmds.expression(info["expression"], q=True, s=True), paused)
+        self.assertEqual(cmds.getAttr(root + ".waveLayerCount")
+                         if cmds.attributeQuery("waveLayerCount", n=root, ex=True) else 2, 2)
+        self.assertFalse(cmds.attributeQuery("waveAxisMode", n=root, ex=True))
+
+    def test_rebuild_rolls_back_expression_and_meta_on_failure(self):
+        from unittest import mock
+        root, _groups, controls = _buildChainF(prefix="trb2", count=3)
+        info = tw.thAddTentacleWaveF(root, controls=controls)
+        beforeText = cmds.expression(info["expression"], q=True, s=True)
+        beforeMeta = tw._readMetaF(info["expression"])
+        original = tw._writeMetaF
+        calls = {"n": 0}
+
+        def flaky(node, meta):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise RuntimeError("meta write fail")
+            return original(node, meta)
+
+        with mock.patch.object(tw, "_writeMetaF", side_effect=flaky):
+            with self.assertRaises(RuntimeError):
+                tw.thRebuildTentacleWaveF(root)
+        self.assertEqual(cmds.expression(info["expression"], q=True, s=True), beforeText)
+        self.assertEqual(tw._readMetaF(info["expression"]), beforeMeta)
+
+    def test_public_api_none_root_raises_value_error(self):
+        for fn, args in (
+                (tw.thGetTentacleWaveInfoF, (None,)),
+                (tw.thRemoveTentacleWaveF, (None,)),
+                (tw.thClearTentacleWaveBakeF, (None,)),
+                (tw.thKeyTentacleWavePhaseF, (None,)),
+                (tw.thBakeTentacleWaveF, (None,))):
+            with self.assertRaises(ValueError, msg=getattr(fn, "__name__", fn)):
+                fn(*args)
+
+    def test_remove_all_cleans_orphan_expression(self):
+        expr = cmds.expression(n="thTentacleWave_orphan_probe", s="// orphan\n")
+        cmds.addAttr(expr, ln=tw.META_ATTR, dt="string")
+        cmds.setAttr(expr + "." + tw.META_ATTR, tw.json.dumps({
+            "root": "gone_root_ctrl", "rootUuid": "00000000-0000-0000-0000-000000000000",
+            "created": {}, "driven": []}), type="string")
+        self.assertNotIn(expr, tw.thGetInstalledTentacleWaveRootsF())
+        result = tw.thRemoveAllTentacleWavesF()
+        self.assertEqual(result["failed"], [])
+        self.assertFalse(cmds.objExists(expr))
+        self.assertEqual(tw.thGetInstalledTentacleWaveRootsF(), [])
+
+
 if __name__ == "__main__":
     unittest.main()

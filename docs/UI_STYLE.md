@@ -363,3 +363,12 @@ combo.addItem(ThLanguage.tr(LAYER_COUNT_TEXT) % value, value)
   `_syncContentWidthF()`，同步主捲動區內容與長按鈕的最小寬度；未 show／dock 尚未
   重排時手動跑一次內容幾何，修掉「視窗 1031、內容還停在 640」的截字。
   驗收腳本：`.smoke-evidence/theme2b/verify_640_to_1031.py`。
+* 2026-12-15 三支外部工具（髮片轉曲線 →「通用」分頁；觸手跟隨／觸手波動 →
+  「動畫」分頁，預設收起）整合進 `ThUiMain`，`install.py` 成為單一入口（一併清
+  `rig` 與三支工具 UI／核心快取、父套件屬性與舊獨立視窗）；舊三支安裝檔保留為 legacy
+  獨立視窗入口。三支 UI 統一狀態色模組常數（`STATUS_COLOR_OK`／`STATUS_COLOR_ERROR`）、
+  狀態列改用 `ThUiLabelAnnotation`、內距 `4*pxSize`／間距 `2*pxSize`、數值框寬度
+  走 `ThUiConfig.pxF()`（Wave 的 `SPIN_WIDTH` 不再於 import 時固化）、按鈕統一為
+  「安裝 / 更新」、`QGroupBox` 不覆寫視窗 QSS；鏈清單 `UserRole` 存完整節點路徑、
+  placeholder 顏色改由標準 palette；補齊三支 UI 與 `SPRING_PRESETS` 的 en／zh_CN
+  翻譯（`.ts`、`.qm` 用 lupdate／lrelease 6.x 重出）並通過 `ui_i18n_check.py`。

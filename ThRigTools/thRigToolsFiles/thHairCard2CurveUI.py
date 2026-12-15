@@ -113,6 +113,8 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
         self.topBotton.connShowOtherWinF(self.__class__)
         if parent is not None:
             parent.addWidget(self)
+        #: 使用者手動按過「用選取」後，showEvent 不可再覆蓋 scalp 欄位
+        self._scalpUserTouched = False
         self._buildUiF()
 
     # ---------------------------------------------------------- 介面組裝
@@ -288,7 +290,8 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
             pass
         # QSS 的字型／padding 要等第一次 polish 才定案，寬高在這裡重算一次
         self._alignRowHeightsF()
-        # 開窗時剛好選了一個物件 → 直接填進 scalp（欄位唯讀，只能這樣填）
+        # 只有在獨立視窗、欄位仍是預設值且使用者沒手動設定過時才自動填 scalp；
+        # 嵌入主工具切分頁或已手動設定時不可覆蓋。
         self._syncScalpFromSelectionF()
 
     def resizeEvent(self, event):
@@ -302,21 +305,47 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
 
     # ---------------------------------------------------------- 操作
 
+    def _isStandaloneF(self):
+        """是否屬於獨立視窗（ThUiOther）；嵌入主工具時回 False。"""
+        parent = self.parentWidget()
+        if parent is None:
+            return True
+        try:
+            return isinstance(self.window(), ThUiOther)
+        except Exception:
+            return False
+
     def _syncScalpFromSelectionF(self):
-        """場景剛好選了一個物件時，自動填進 scalp 欄位。"""
-        selected = cmds.ls(selection=True) or []
-        if len(selected) == 1:
-            self.scalpEdit.setText(selected[0].split('|')[-1])
+        """獨立視窗初次開啟且欄位仍為預設時，把單一選取自動填進 scalp。"""
+        if self._scalpUserTouched:
+            return
+        if not self._isStandaloneF():
+            return
+        current = (self.scalpEdit.text() or '').strip()
+        if current not in ('', h2c.DEFAULT_SCALP):
+            return
+        selected = cmds.ls(selection=True, long=True) or []
+        if len(selected) != 1:
+            return
+        node = selected[0]
+        try:
+            if cmds.nodeType(node) == 'mesh':
+                return
+        except Exception:
+            return
+        self.scalpEdit.setText(node.split('|')[-1])
 
     def _pickScalpF(self):
-        selected = cmds.ls(selection=True) or []
+        selected = cmds.ls(selection=True, long=True) or []
         if not selected:
             self._statusF(ThLanguage.tr('先在場景選一個 scalp 物件。'), error=True)
             return
+        self._scalpUserTouched = True
         self.scalpEdit.setText(selected[0].split('|')[-1])
         self._statusF(ThLanguage.tr('scalp 物件設為 %s') % selected[0])
 
     def _resetF(self):
+        self._scalpUserTouched = False
         self.samplesSpin.setValue(h2c.DEFAULT_SAMPLES)
         self.minLenSpin.setValue(h2c.DEFAULT_MIN_LEN)
         self.orientCombo.setCurrentIndex(0)
@@ -348,26 +377,44 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
             self._statusF(ThLanguage.tr('選取裡沒有可轉換的 poly mesh。'), error=True)
             return
         self._setSummaryF(results)
-        curves = sum(item['curves'] for item in results)
-        skipped = sum(item['skipped'] for item in results)
-        self._statusF(ThLanguage.tr('完成：%d 個 mesh、共 %d 條曲線（跳過 %d 張卡片）')
-                      % (len(results), curves, skipped))
+        curves = sum(item.get('curves', 0) for item in results)
+        skipped = sum(item.get('skipped', 0) for item in results)
+        failed = [item for item in results if item.get('error')]
+        if failed:
+            self._statusF(ThLanguage.tr(
+                '完成：%d 個 mesh（成功 %d、失敗 %d）、共 %d 條曲線（跳過 %d 張卡片）')
+                % (len(results), len(results) - len(failed), len(failed),
+                   curves, skipped), error=True)
+        else:
+            self._statusF(ThLanguage.tr('完成：%d 個 mesh、共 %d 條曲線（跳過 %d 張卡片）')
+                          % (len(results), curves, skipped))
 
     def _setSummaryF(self, results):
         """把核心回傳的統計寫進摘要欄（一個 mesh 兩行：身分＋數字）。"""
         lines = []
         for index, stats in enumerate(results, 1):
+            if stats.get('error'):
+                lines.append(ThLanguage.tr('%02d  %s  →  失敗') % (
+                    index, stats.get('mesh')))
+                lines.append(ThLanguage.tr('     %s') % stats.get('error'))
+                continue
             lines.append(ThLanguage.tr('%02d  %s  →  %s') % (
-                index, stats['mesh'], stats['group']))
+                index, stats.get('mesh'), stats.get('group')))
             lines.append(ThLanguage.tr(
                 '     %d 條（跳過 %d）、長度 %.2f~%.2f、'
                 '離卡面 中位 %.2f / 最大 %.2f') % (
-                    stats['curves'], stats['skipped'],
-                    stats['length_min'], stats['length_max'],
-                    stats['offset_median'], stats['offset_max']))
+                    stats.get('curves', 0), stats.get('skipped', 0),
+                    stats.get('length_min', 0.0), stats.get('length_max', 0.0),
+                    stats.get('offset_median', 0.0), stats.get('offset_max', 0.0)))
         lines.append('')
-        lines.append(ThLanguage.tr('合計：%d 個 mesh、%d 條曲線') % (
-            len(results), sum(item['curves'] for item in results)))
+        failed = len([item for item in results if item.get('error')])
+        if failed:
+            lines.append(ThLanguage.tr('合計：%d 個 mesh（失敗 %d）、%d 條曲線') % (
+                len(results), failed,
+                sum(item.get('curves', 0) for item in results)))
+        else:
+            lines.append(ThLanguage.tr('合計：%d 個 mesh、%d 條曲線') % (
+                len(results), sum(item.get('curves', 0) for item in results)))
         self.resultEdit.setPlainText('\n'.join(lines))
 
     def _statusF(self, text, error=False):
@@ -388,34 +435,37 @@ def thShowHairCard2CurveWindowF(parent=None):
     """開一扇獨立的髮片轉曲線視窗；已經開著就提到前面。"""
     global _WINDOW
     try:
-        if _WINDOW is not None and _WINDOW.isVisible():
-            # 版本不同＝模組重載後的舊視窗，關掉重建（否則標題永遠停在舊版）
-            if _WINDOW.property('h2cVersion') != h2c.__version__:
-                _WINDOW.close()
-                _WINDOW.deleteLater()
-                _WINDOW = None
-            else:
+        if _WINDOW is not None:
+            # 使用者按 X 關閉後 _WINDOW 仍指向隱藏視窗：下次開窗要清掉重建
+            if (_WINDOW.isVisible()
+                    and _WINDOW.property('h2cVersion') == h2c.__version__):
                 _WINDOW.raise_()
                 _WINDOW.activateWindow()
+                _WINDOW.toolBox._syncScalpFromSelectionF()
                 return _WINDOW
+            _WINDOW.close()
+            _WINDOW.deleteLater()
+            _WINDOW = None
     except RuntimeError:  # C++ 物件已被 Maya 回收
         _WINDOW = None
 
     app = QtWidgets.QApplication.instance()
-    if app is not None:
-        for widget in app.topLevelWidgets():
+    if app is not None and hasattr(app, 'topLevelWidgets'):
+        for widget in list(app.topLevelWidgets()):
             try:
-                if (isinstance(widget, ThUiOther)
-                        and widget.windowTitle().startswith(WINDOW_TITLE)
-                        and widget.isVisible()):
-                    if widget.property('h2cVersion') != h2c.__version__:
-                        widget.close()
-                        widget.deleteLater()
-                        continue
+                if not (isinstance(widget, ThUiOther)
+                        and widget.windowTitle().startswith(WINDOW_TITLE)):
+                    continue
+                if (widget.isVisible()
+                        and widget.property('h2cVersion') == h2c.__version__):
                     _WINDOW = widget
                     widget.raise_()
                     widget.activateWindow()
+                    widget.toolBox._syncScalpFromSelectionF()
                     return widget
+                # 舊版或已關閉的隱藏實例：清掉，避免殘留
+                widget.close()
+                widget.deleteLater()
             except RuntimeError:
                 continue
 
@@ -470,9 +520,10 @@ def thCloseHairCard2CurveWindowF():
         pass
     _WINDOW = None
     app = QtWidgets.QApplication.instance()
-    if app is not None:
+    if app is not None and hasattr(app, 'topLevelWidgets'):
         for widget in list(app.topLevelWidgets()):
             try:
+                # 只收獨立視窗（ThUiOther）；主工具內嵌的實例不是頂層視窗，不會被關掉
                 if (isinstance(widget, ThUiOther)
                         and widget.windowTitle().startswith(WINDOW_TITLE)):
                     widget.close()

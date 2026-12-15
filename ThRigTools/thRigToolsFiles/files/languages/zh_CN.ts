@@ -4934,5 +4934,829 @@
         <source>■ 停止預覽</source>
         <translation>■ 停止预览</translation>
     </message>
+    <message>
+        <source>     %d 條（跳過 %d）、長度 %.2f~%.2f、離卡面 中位 %.2f / 最大 %.2f</source>
+        <translation>     %d 条（跳过 %d）、长度 %.2f~%.2f、离卡面 中位 %.2f / 最大 %.2f</translation>
+    </message>
+    <message>
+        <source>     %s</source>
+        <translation>     %s</translation>
+    </message>
+    <message>
+        <source>  ·  已安裝 %d 節</source>
+        <translation>  ·  已安装 %d 节</translation>
+    </message>
+    <message>
+        <source>  ·  未安裝</source>
+        <translation>  ·  未安装</translation>
+    </message>
+    <message>
+        <source> · 上次錯誤：%s</source>
+        <translation> · 上次错误：%s</translation>
+    </message>
+    <message>
+        <source>%02d  %s</source>
+        <translation>%02d  %s</translation>
+    </message>
+    <message>
+        <source>%02d  %s  ·  %d 節</source>
+        <translation>%02d  %s  ·  %d 节</translation>
+    </message>
+    <message>
+        <source>%02d  %s  →  %s</source>
+        <translation>%02d  %s  →  %s</translation>
+    </message>
+    <message>
+        <source>%02d  %s  →  失敗</source>
+        <translation>%02d  %s  →  失败</translation>
+    </message>
+    <message>
+        <source>%02d  %s（屬性）</source>
+        <translation>%02d  %s（属性）</translation>
+    </message>
+    <message>
+        <source>%s（上層）</source>
+        <translation>%s（上层）</translation>
+    </message>
+    <message>
+        <source>%s：%s</source>
+        <translation>%s：%s</translation>
+    </message>
+    <message>
+        <source>Base 層的既有動畫完全不受影響；清除時整層刪掉</source>
+        <translation>Base 层的既有动画完全不受影响；清除时整层删除</translation>
+    </message>
+    <message>
+        <source>XY 平面</source>
+        <translation>XY 平面</translation>
+    </message>
+    <message>
+        <source>XZ 平面</source>
+        <translation>XZ 平面</translation>
+    </message>
+    <message>
+        <source>Y 較高（建議）</source>
+        <translation>Y 较高（建议）</translation>
+    </message>
+    <message>
+        <source>YZ 平面</source>
+        <translation>YZ 平面</translation>
+    </message>
+    <message>
+        <source>scalp 物件:</source>
+        <translation>scalp 对象:</translation>
+    </message>
+    <message>
+        <source>scalp 物件設為 %s</source>
+        <translation>scalp 对象设为 %s</translation>
+    </message>
+    <message>
+        <source>· anim layer %s</source>
+        <translation>· anim layer %s</translation>
+    </message>
+    <message>
+        <source>· 即時計時器運行中</source>
+        <translation>· 实时计时器运行中</translation>
+    </message>
+    <message>
+        <source>　已烘焙：重建／改層數／軸模式已停用，請先清除烘焙</source>
+        <translation>　已烘焙：重建／改层数／轴模式已停用，请先清除烘焙</translation>
+    </message>
+    <message>
+        <source>「%s」已不在場景裡，請按「重新掃描」。</source>
+        <translation>「%s」已不在场景里，请按「重新扫描」。</translation>
+    </message>
+    <message>
+        <source>一般大氣</source>
+        <translation>一般大气</translation>
+    </message>
+    <message>
+        <source>上層（%s 的動畫）· %d 節全部寫入</source>
+        <translation>上层（%s 的动画）· %d 节全部写入</translation>
+    </message>
+    <message>
+        <source>不同介質的起點值：只改 6 個參數，不會動「啟用跟隨模擬」與烘焙</source>
+        <translation>不同介质的起点值：只改 6 个参数，不会动「启用跟随模拟」与烘焙</translation>
+    </message>
+    <message>
+        <source>不調整</source>
+        <translation>不调整</translation>
+    </message>
+    <message>
+        <source>以目前姿態當新的靜止姿態（擺好 pose 再裝時勾）</source>
+        <translation>以目前姿态当新的静止姿态（摆好 pose 再装时勾）</translation>
+    </message>
+    <message>
+        <source>依命名規則把這條鏈接到下一個控制器；只加了前面幾節時用它補齊</source>
+        <translation>依命名规则把这条链接到下一个控制器；只加了前面几节时用它补齐</translation>
+    </message>
+    <message>
+        <source>先在場景選一個 scalp 物件。</source>
+        <translation>先在场景选一个 scalp 对象。</translation>
+    </message>
+    <message>
+        <source>先安裝波動再預覽。</source>
+        <translation>先安装波动再预览。</translation>
+    </message>
+    <message>
+        <source>先指定鏈並安裝波動。</source>
+        <translation>先指定链并安装波动。</translation>
+    </message>
+    <message>
+        <source>切換啟用狀態失敗：%s</source>
+        <translation>切换启用状态失败：%s</translation>
+    </message>
+    <message>
+        <source>判定失敗：%s</source>
+        <translation>判定失败：%s</translation>
+    </message>
+    <message>
+        <source>參數（存在根控制器上）</source>
+        <translation>参数（存在根控制器上）</translation>
+    </message>
+    <message>
+        <source>取消靜音</source>
+        <translation>取消静音</translation>
+    </message>
+    <message>
+        <source>只清掉本工具烤出來的 key</source>
+        <translation>只清掉本工具烤出来的 key</translation>
+    </message>
+    <message>
+        <source>只清掉本工具烤出來的 key，並把表達式接回去</source>
+        <translation>只清掉本工具烤出来的 key，并把表达式接回去</translation>
+    </message>
+    <message>
+        <source>只讓指定軸向的彎曲生效（根控制器局部座標）</source>
+        <translation>只让指定轴向的弯曲生效（根控制器局部坐标）</translation>
+    </message>
+    <message>
+        <source>只選了鏈的前幾節時，從最後一節往下自動補齊（預設不自動做）</source>
+        <translation>只选了链的前几节时，从最后一节往下自动补齐（默认不自动做）</translation>
+    </message>
+    <message>
+        <source>合計：%d 個 mesh、%d 條曲線</source>
+        <translation>合计：%d 个 mesh、%d 条曲线</translation>
+    </message>
+    <message>
+        <source>合計：%d 個 mesh（失敗 %d）、%d 條曲線</source>
+        <translation>合计：%d 个 mesh（失败 %d）、%d 条曲线</translation>
+    </message>
+    <message>
+        <source>哪一端當髮根。Y＝Y 較高的一端（往上長的頭髮）；scalp＝離 scalp 物件近的一端；不調整＝保持幾何推導的順序</source>
+        <translation>哪一端当发根。Y＝Y 较高的一端（往上长的头发）；scalp＝离 scalp 对象近的一端；不调整＝保持几何推导的顺序</translation>
+    </message>
+    <message>
+        <source>啟用跟隨模擬</source>
+        <translation>启用跟随模拟</translation>
+    </message>
+    <message>
+        <source>單節角度上限</source>
+        <translation>单节角度上限</translation>
+    </message>
+    <message>
+        <source>在場景裡依順序選好控制器（根 → 尾）再按這裡；只選一個就沿階層自動抓整串</source>
+        <translation>在场景里依顺序选好控制器（根 → 尾）再按这里；只选一个就沿阶层自动抓整串</translation>
+    </message>
+    <message>
+        <source>在場景裡選起清單中的控制器</source>
+        <translation>在场景里选起清单中的控制器</translation>
+    </message>
+    <message>
+        <source>場景中已安裝的效果</source>
+        <translation>场景中已安装的效果</translation>
+    </message>
+    <message>
+        <source>場景內的安裝是 v%s、程式是 v%s：按「安裝 / 更新」升級（參數會沿用）</source>
+        <translation>场景内的安装是 v%s、程序是 v%s：按「安装 / 更新」升级（参数会沿用）</translation>
+    </message>
+    <message>
+        <source>場景裡沒有本工具的安裝</source>
+        <translation>场景里没有本工具的安装</translation>
+    </message>
+    <message>
+        <source>場景裡沒有本工具的安裝，所以不能按。清單裡的控制器只是選取，要先按「安裝 / 更新」才有東西可以拆</source>
+        <translation>场景里没有本工具的安装，所以不能按。清单里的控制器只是选取，要先按「安装 / 更新」才有东西可以拆</translation>
+    </message>
+    <message>
+        <source>套用</source>
+        <translation>套用</translation>
+    </message>
+    <message>
+        <source>套用這組參數到根控制器（一次 undo 可還原）</source>
+        <translation>套用这组参数到根控制器（一次 undo 可还原）</translation>
+    </message>
+    <message>
+        <source>套用預設失敗：%s</source>
+        <translation>套用预设失败：%s</translation>
+    </message>
+    <message>
+        <source>安裝 / 更新</source>
+        <translation>安装 / 更新</translation>
+    </message>
+    <message>
+        <source>安裝失敗：%s</source>
+        <translation>安装失败：%s</translation>
+    </message>
+    <message>
+        <source>完成：%d 個 mesh、共 %d 條曲線（跳過 %d 張卡片）</source>
+        <translation>完成：%d 个 mesh、共 %d 条曲线（跳过 %d 张卡片）</translation>
+    </message>
+    <message>
+        <source>完成：%d 個 mesh（成功 %d、失敗 %d）、共 %d 條曲線（跳過 %d 張卡片）</source>
+        <translation>完成：%d 个 mesh（成功 %d、失败 %d）、共 %d 条曲线（跳过 %d 张卡片）</translation>
+    </message>
+    <message>
+        <source>尚未判定</source>
+        <translation>尚未判定</translation>
+    </message>
+    <message>
+        <source>尚未安裝，無法套用預設</source>
+        <translation>尚未安装，无法套用预设</translation>
+    </message>
+    <message>
+        <source>尚未安裝，無法烘焙</source>
+        <translation>尚未安装，无法烘焙</translation>
+    </message>
+    <message>
+        <source>尚未安裝：選取控制器後按「讀取選取」→「安裝 / 更新」</source>
+        <translation>尚未安装：选取控制器后按「读取选取」→「安装 / 更新」</translation>
+    </message>
+    <message>
+        <source>尚未掛載，無法建立相位動畫</source>
+        <translation>尚未挂载，无法建立相位动画</translation>
+    </message>
+    <message>
+        <source>尚未掛載，無法烘焙</source>
+        <translation>尚未挂载，无法烘焙</translation>
+    </message>
+    <message>
+        <source>尚未烘焙</source>
+        <translation>尚未烘焙</translation>
+    </message>
+    <message>
+        <source>尚無結果</source>
+        <translation>尚无结果</translation>
+    </message>
+    <message>
+        <source>已%s烘焙動畫層：%s</source>
+        <translation>已%s烘焙动画层：%s</translation>
+    </message>
+    <message>
+        <source>已在 %s–%s 為 %s 打 key：%s°/frame × %s 格＝%s°（預覽速度就是烘焙速度），按播放看波形，滿意再按「烘焙」</source>
+        <translation>已在 %s–%s 为 %s 打 key：%s°/frame × %s 格＝%s°（预览速度就是烘焙速度），按播放看波形，满意再按「烘焙」</translation>
+    </message>
+    <message>
+        <source>已在場景選取 %d 節</source>
+        <translation>已在场景选取 %d 节</translation>
+    </message>
+    <message>
+        <source>已套用預設：%s</source>
+        <translation>已套用预设：%s</translation>
+    </message>
+    <message>
+        <source>已安裝 %s（%s 模式、%d 節、鏈軸 %s／彎曲軸 %s）</source>
+        <translation>已安装 %s（%s 模式、%d 节、链轴 %s／弯曲轴 %s）</translation>
+    </message>
+    <message>
+        <source>已安裝，但目前不會有變化：%s 在播放範圍內沒有旋轉、也沒有平移（世界矩陣沒有變化）；在它身上做動畫（或更上層、且那一層有動畫）才會有跟隨。</source>
+        <translation>已安装，但目前不会有变化：%s 在播放范围内没有旋转、也没有平移（世界矩阵没有变化）；在它身上做动画（或更上层、且那一层有动画）才会有跟随。</translation>
+    </message>
+    <message>
+        <source>已安裝，但要注意：%s</source>
+        <translation>已安装，但要注意：%s</translation>
+    </message>
+    <message>
+        <source>已安裝：%d 節 · 驅動來源 %s · tick %d%s</source>
+        <translation>已安装：%d 节 · 驱动来源 %s · tick %d%s</translation>
+    </message>
+    <message>
+        <source>已安裝：%s（%d 節，驅動來源 %s）</source>
+        <translation>已安装：%s（%d 节，驱动来源 %s）</translation>
+    </message>
+    <message>
+        <source>已清</source>
+        <translation>已清</translation>
+    </message>
+    <message>
+        <source>已清除烘焙</source>
+        <translation>已清除烘焙</translation>
+    </message>
+    <message>
+        <source>已清除烘焙，表達式已接回</source>
+        <translation>已清除烘焙，表达式已接回</translation>
+    </message>
+    <message>
+        <source>已烘焙 %s–%s（%s 格）%s</source>
+        <translation>已烘焙 %s–%s（%s 格）%s</translation>
+    </message>
+    <message>
+        <source>已烘焙 %s–%s，共 %s 格</source>
+        <translation>已烘焙 %s–%s，共 %s 格</translation>
+    </message>
+    <message>
+        <source>已烘焙 %s–%s，共 %s 格（表達式已暫停）</source>
+        <translation>已烘焙 %s–%s，共 %s 格（表达式已暂停）</translation>
+    </message>
+    <message>
+        <source>已烘焙在 Base 層：動作是關鍵影格，開關不會有作用；要關掉請按「清除烘焙」，或改烤到獨立 anim layer</source>
+        <translation>已烘焙在 Base 层：动作是关键帧，开关不会有作用；要关掉请按「清除烘焙」，或改烤到独立 anim layer</translation>
+    </message>
+    <message>
+        <source>已烘焙在動畫層 %s：關閉＝靜音這一層（可以再打開），要真的刪掉請按「清除烘焙」</source>
+        <translation>已烘焙在动画层 %s：关闭＝静音这一层（可以再打开），要真的删掉请按「清除烘焙」</translation>
+    </message>
+    <message>
+        <source>已移除全部：%d 套</source>
+        <translation>已移除全部：%d 套</translation>
+    </message>
+    <message>
+        <source>已移除波動、自動建立的群組與 wave* 屬性。</source>
+        <translation>已移除波动、自动建立的组与 wave* 属性。</translation>
+    </message>
+    <message>
+        <source>已移除：%s（屬性 %d 個、烘焙 %s）</source>
+        <translation>已移除：%s（属性 %d 个、烘焙 %s）</translation>
+    </message>
+    <message>
+        <source>已補齊下游：%d 節；請按「安裝 / 更新」更新安裝</source>
+        <translation>已补齐下游：%d 节；请按「安装 / 更新」更新安装</translation>
+    </message>
+    <message>
+        <source>已載入場景中的安裝：%s（%d 節）</source>
+        <translation>已载入场景中的安装：%s（%d 节）</translation>
+    </message>
+    <message>
+        <source>已重置選項（場景內容沒有動）</source>
+        <translation>已重置选项（场景内容没有动）</translation>
+    </message>
+    <message>
+        <source>已重置：清單與參數回到預設（場景未變動；要拆安裝請按「移除」）</source>
+        <translation>已重置：清单与参数回到预设（场景未变动；要拆安装请按「移除」）</translation>
+    </message>
+    <message>
+        <source>建立相位動畫</source>
+        <translation>建立相位动画</translation>
+    </message>
+    <message>
+        <source>建立相位動畫失敗：%s</source>
+        <translation>建立相位动画失败：%s</translation>
+    </message>
+    <message>
+        <source>影格範圍不對：%s → %s</source>
+        <translation>帧范围不对：%s → %s</translation>
+    </message>
+    <message>
+        <source>影格範圍不對：%s → %s（至少要兩格）</source>
+        <translation>帧范围不对：%s → %s（至少要两格）</translation>
+    </message>
+    <message>
+        <source>影響軸</source>
+        <translation>影响轴</translation>
+    </message>
+    <message>
+        <source>情境預設</source>
+        <translation>情境预设</translation>
+    </message>
+    <message>
+        <source>找不到控制器：%s</source>
+        <translation>找不到控制器：%s</translation>
+    </message>
+    <message>
+        <source>把 1/fps 的模擬結果寫成 rotate 關鍵影格</source>
+        <translation>把 1/fps 的模拟结果写成 rotate 关键帧</translation>
+    </message>
+    <message>
+        <source>把場景裡所有波動安裝一次拆掉（表達式、自動建立的群組、wave* 屬性）；不會刪控制器或骨架</source>
+        <translation>把场景里所有波动安装一次拆掉（表达式、自动建立的组、wave* 属性）；不会删控制器或骨架</translation>
+    </message>
+    <message>
+        <source>把場景裡所有這套工具的安裝一次拆掉（屬性、資料節點、烘焙 key）；不會刪控制器或骨架</source>
+        <translation>把场景里所有这套工具的安装一次拆掉（属性、数据节点、烘焙 key）；不会删控制器或骨架</translation>
+    </message>
+    <message>
+        <source>把波動安裝到清單這條鏈（已安裝時更新並保留既有屬性值與 key）</source>
+        <translation>把波动安装到清单这条链（已安装时更新并保留既有属性值与 key）</translation>
+    </message>
+    <message>
+        <source>把目前選取的物件填入欄位</source>
+        <translation>把目前选取的对象填入字段</translation>
+    </message>
+    <message>
+        <source>把範圍內每一格的波動結果寫成 rotate 關鍵影格，並暫停表達式；清除烘焙會把表達式與原本的 key 還原</source>
+        <translation>把范围内每一格的波动结果写成 rotate 关键帧，并暂停表达式；清除烘焙会把表达式与原本的 key 还原</translation>
+    </message>
+    <message>
+        <source>把自己加的東西全部拆掉（含烘焙）</source>
+        <translation>把自己加的东西全部拆掉（含烘焙）</translation>
+    </message>
+    <message>
+        <source>把跟隨模擬裝到清單這條鏈上</source>
+        <translation>把跟随模拟装到清单这条链上</translation>
+    </message>
+    <message>
+        <source>把選取的髮片 mesh 一次轉成曲線（一張卡片一條，輸出到 &lt;mesh&gt;_NURBS_grp；一次 undo 可全部還原）</source>
+        <translation>把选取的发片 mesh 一次转成曲线（一张卡片一条，输出到 &lt;mesh&gt;_NURBS_grp；一次 undo 可全部还原）</translation>
+    </message>
+    <message>
+        <source>抓到 %d 節（根：%s），按「安裝 / 更新」</source>
+        <translation>抓到 %d 节（根：%s），按「安装 / 更新」</translation>
+    </message>
+    <message>
+        <source>拖動可調整清單高度</source>
+        <translation>拖动可调整清单高度</translation>
+    </message>
+    <message>
+        <source>拖尾增益</source>
+        <translation>拖尾增益</translation>
+    </message>
+    <message>
+        <source>掃描結果：場景中有 %d 套安裝（下拉可選）</source>
+        <translation>扫描结果：场景中有 %d 套安装（下拉可选）</translation>
+    </message>
+    <message>
+        <source>掃描結果：場景裡沒有本工具的安裝。清單裡的控制器只是「選取」，還沒安裝；要裝請按「安裝 / 更新」</source>
+        <translation>扫描结果：场景里没有本工具的安装。清单里的控制器只是「选取」，还没安装；要装请按「安装 / 更新」</translation>
+    </message>
+    <message>
+        <source>掃描結果：場景裡沒有本工具的安裝。清單裡的控制器只是「選取」，還沒建立；要建立請按「安裝 / 更新」</source>
+        <translation>扫描结果：场景里没有本工具的安装。清单里的控制器只是「选取」，还没建立；要建立请按「安装 / 更新」</translation>
+    </message>
+    <message>
+        <source>控制器（依選取順序）</source>
+        <translation>控制器（依选取顺序）</translation>
+    </message>
+    <message>
+        <source>曲線前綴：留空＝用 mesh 名第一個底線前的字，Bangs02_lod0_mesh 會變成 Bangs02_guide_01</source>
+        <translation>曲线前缀：留空＝用 mesh 名第一个下划线前的字，Bangs02_lod0_mesh 会变成 Bangs02_guide_01</translation>
+    </message>
+    <message>
+        <source>最短長度:</source>
+        <translation>最短长度:</translation>
+    </message>
+    <message>
+        <source>末端權重</source>
+        <translation>末端权重</translation>
+    </message>
+    <message>
+        <source>根控制器「%s」已不在場景裡（可能被搬動或改名）。請按「讀取選取」重新抓一次鏈。</source>
+        <translation>根控制器「%s」已不在场景里（可能被移动或改名）。请按「读取选取」重新抓一次链。</translation>
+    </message>
+    <message>
+        <source>檔名前綴:</source>
+        <translation>文件名前缀:</translation>
+    </message>
+    <message>
+        <source>每個 mesh 的轉換摘要（完成後才有內容）</source>
+        <translation>每个 mesh 的转换摘要（完成后才有内容）</translation>
+    </message>
+    <message>
+        <source>每格轉幾度（度／frame）。預覽依場景 fps 換算成實際時間速度；「建立相位動畫」也用這個值算烘焙速度（總角度＝速度 × 格數）</source>
+        <translation>每格转几度（度／frame）。预览依场景 fps 换算成实际时间速度；「建立相位动画」也用这个值算烘焙速度（总角度＝速度 × 格数）</translation>
+    </message>
+    <message>
+        <source>每條曲線的 CV 數。點數少＝曲線輕、XGen 好操作；點數多＝貼合卡片。預設 12（驗證過的設定）</source>
+        <translation>每条曲线的 CV 数。点数少＝曲线轻、XGen 好操作；点数多＝贴合卡片。默认 12（验证过的设置）</translation>
+    </message>
+    <message>
+        <source>每條點數:</source>
+        <translation>每条点数:</translation>
+    </message>
+    <message>
+        <source>每秒最多轉幾度（60–1440）。24fps 下 480 ≈ 每格 20 度</source>
+        <translation>每秒最多转几度（60–1440）。24fps 下 480 ≈ 每格 20 度</translation>
+    </message>
+    <message>
+        <source>比這個長度短的卡片直接跳過（場景單位）。0＝全部收；預設 3.0 是拿來濾掉斷面／碎片的</source>
+        <translation>比这个长度短的卡片直接跳过（场景单位）。0＝全部收；默认 3.0 是拿来滤掉断面／碎片的</translation>
+    </message>
+    <message>
+        <source>水中</source>
+        <translation>水中</translation>
+    </message>
+    <message>
+        <source>沒有動作來源（不寫 key、不能烘焙）</source>
+        <translation>没有动作来源（不写 key、不能烘焙）</translation>
+    </message>
+    <message>
+        <source>沒有可移除的安裝</source>
+        <translation>没有可移除的安装</translation>
+    </message>
+    <message>
+        <source>沒有烘焙結果可清</source>
+        <translation>没有烘焙结果可清</translation>
+    </message>
+    <message>
+        <source>沒有烘焙：%s</source>
+        <translation>没有烘焙：%s</translation>
+    </message>
+    <message>
+        <source>沒有選取。請先選要轉換的髮片 mesh（可多選）。</source>
+        <translation>没有选取。请先选要转换的发片 mesh（可多选）。</translation>
+    </message>
+    <message>
+        <source>清單已變更，請先按「安裝 / 更新」更新安裝再烘焙</source>
+        <translation>清单已变更，请先按「安装 / 更新」更新安装再烘焙</translation>
+    </message>
+    <message>
+        <source>清單是空的：先「讀取選取」</source>
+        <translation>清单是空的：先「读取选取」</translation>
+    </message>
+    <message>
+        <source>清單裡的控制器都不在場景裡了：按「讀取選取」重抓</source>
+        <translation>清单里的控制器都不在场景里了：按「读取选取」重抓</translation>
+    </message>
+    <message>
+        <source>清單裡的控制器都不在場景裡了：請重新讀取選取</source>
+        <translation>清单里的控制器都不在场景里了：请重新读取选取</translation>
+    </message>
+    <message>
+        <source>清單這條沒有安裝；目前安裝的是 %s。選它再按「讀取選取」，或在場景選它之後再按「移除」</source>
+        <translation>清单这条没有安装；目前安装的是 %s。选它再按「读取选取」，或在场景选它之后再按「移除」</translation>
+    </message>
+    <message>
+        <source>清除烘焙</source>
+        <translation>清除烘焙</translation>
+    </message>
+    <message>
+        <source>清除烘焙失敗：%s</source>
+        <translation>清除烘焙失败：%s</translation>
+    </message>
+    <message>
+        <source>濃稠液體</source>
+        <translation>浓稠液体</translation>
+    </message>
+    <message>
+        <source>烘到獨立 anim layer</source>
+        <translation>烘到独立 anim layer</translation>
+    </message>
+    <message>
+        <source>烘焙</source>
+        <translation>烘焙</translation>
+    </message>
+    <message>
+        <source>烘焙失敗：%s</source>
+        <translation>烘焙失败：%s</translation>
+    </message>
+    <message>
+        <source>無</source>
+        <translation>无</translation>
+    </message>
+    <message>
+        <source>無重力</source>
+        <translation>无重力</translation>
+    </message>
+    <message>
+        <source>照「預覽速度」（度／格）在範圍內替每一層的相位打 key：總角度＝速度 × 格數（三軸層 X／Y／Z 各打一組，層與層原本的相位差保留）。預覽看到多快，烘出來就多快；要改速度就調預覽速度再按一次。</source>
+        <translation>照「预览速度」（度／格）在范围内替每一层的相位打 key：总角度＝速度 × 格数（三轴层 X／Y／Z 各打一组，层与层原本的相位差保留）。预览看到多快，烘出来就多快；要改速度就调预览速度再按一次。</translation>
+    </message>
+    <message>
+        <source>用法：在場景依「根 → 尾」順序選取控制器 →「讀取選取」→「安裝 / 更新」。參數會建在第一個選取的控制器上；驅動來源自動判斷（第一個自己有動畫就用它，否則用有動畫的上層）。播放／拖時間軸即時計算，確認後再按「烘焙」。已經裝好的要接著改：最上面「場景中已安裝的效果」選一套就會載回來。</source>
+        <translation>用法：在场景依「根 → 尾」顺序选取控制器 →「读取选取」→「安装 / 更新」。参数会建在第一个选取的控制器上；驱动来源自动判断（第一个自己有动画就用它，否则用有动画的上层）。播放／拖时间轴即时计算，确认后再按「烘焙」。已经装好的要接着改：最上面「场景中已安装的效果」选一套就会载回来。</translation>
+    </message>
+    <message>
+        <source>用選取</source>
+        <translation>用选取</translation>
+    </message>
+    <message>
+        <source>留空＝mesh 名</source>
+        <translation>留空＝mesh 名</translation>
+    </message>
+    <message>
+        <source>目前 %d 層的振幅都是 0，相位再轉也看不到動作：請先把振幅（三軸層是 X／Y／Z 振幅）調大。</source>
+        <translation>目前 %d 层的振幅都是 0，相位再转也看不到动作：请先把振幅（三轴层是 X／Y／Z 振幅）调大。</translation>
+    </message>
+    <message>
+        <source>硬度</source>
+        <translation>硬度</translation>
+    </message>
+    <message>
+        <source>硬挺</source>
+        <translation>硬挺</translation>
+    </message>
+    <message>
+        <source>磁碟上的程式比目前載入的新（%s）：關閉這個視窗→再按 shelf 按鈕；若還是一樣就重啟 Maya（模組快取）</source>
+        <translation>磁盘上的程序比目前载入的新（%s）：关闭这个窗口→再按 shelf 按钮；若还是一样就重启 Maya（模块缓存）</translation>
+    </message>
+    <message>
+        <source>移除全部</source>
+        <translation>移除全部</translation>
+    </message>
+    <message>
+        <source>移除全部失敗：%s</source>
+        <translation>移除全部失败：%s</translation>
+    </message>
+    <message>
+        <source>第 %d 層改為%s：三軸振幅原本都是 0，已用舊的振幅補上 %s；其他軸要動再自己調</source>
+        <translation>第 %d 层改为%s：三轴振幅原本都是 0，已用旧的振幅补上 %s；其他轴要动再自己调</translation>
+    </message>
+    <message>
+        <source>第 1 節（自己的 key）· 寫後 %d 節</source>
+        <translation>第 1 节（自己的 key）· 写后 %d 节</translation>
+    </message>
+    <message>
+        <source>結束格</source>
+        <translation>结束格</translation>
+    </message>
+    <message>
+        <source>給「靠近 scalp」用的生長面；場景裡沒有這個物件時會退回用 Y 判斷</source>
+        <translation>给「靠近 scalp」用的生长面；场景里没有这个对象时会退回用 Y 判断</translation>
+    </message>
+    <message>
+        <source>自由 free</source>
+        <translation>自由 free</translation>
+    </message>
+    <message>
+        <source>補齊下游</source>
+        <translation>补齐下游</translation>
+    </message>
+    <message>
+        <source>補齊下游失敗：%s</source>
+        <translation>补齐下游失败：%s</translation>
+    </message>
+    <message>
+        <source>角速度上限</source>
+        <translation>角速度上限</translation>
+    </message>
+    <message>
+        <source>觸手跟隨 Spring Follow</source>
+        <translation>触手跟随 Spring Follow</translation>
+    </message>
+    <message>
+        <source>請先在場景選取控制器，再按「讀取選取」</source>
+        <translation>请先在场景选取控制器，再按「读取选取」</translation>
+    </message>
+    <message>
+        <source>讀到 %d 節（根：%s），按「安裝 / 更新」</source>
+        <translation>读到 %d 节（根：%s），按「安装 / 更新」</translation>
+    </message>
+    <message>
+        <source>讀到 %d 節，但：%s</source>
+        <translation>读到 %d 节，但：%s</translation>
+    </message>
+    <message>
+        <source>起始格</source>
+        <translation>起始格</translation>
+    </message>
+    <message>
+        <source>載入安裝失敗：%s</source>
+        <translation>载入安装失败：%s</translation>
+    </message>
+    <message>
+        <source>輸出 &lt;mesh&gt;_NURBS_grp／&lt;prefix&gt;_guide_##，重跑改 _NURBS_grp1…</source>
+        <translation>输出 &lt;mesh&gt;_NURBS_grp／&lt;prefix&gt;_guide_##，重跑改 _NURBS_grp1…</translation>
+    </message>
+    <message>
+        <source>轉換中…（%d 個選取物件）</source>
+        <translation>转换中…（%d 个选取对象）</translation>
+    </message>
+    <message>
+        <source>轉換失敗：%s</source>
+        <translation>转换失败：%s</translation>
+    </message>
+    <message>
+        <source>轉換選取</source>
+        <translation>转换选取</translation>
+    </message>
+    <message>
+        <source>轉換選項</source>
+        <translation>转换选项</translation>
+    </message>
+    <message>
+        <source>這個場景的安裝是舊版、沒有 springAxisMode 屬性；請按「安裝 / 更新」升級</source>
+        <translation>这个场景的安装是旧版、没有 springAxisMode 属性；请按「安装 / 更新」升级</translation>
+    </message>
+    <message>
+        <source>這個場景的安裝是舊版、沒有 springEnabled 屬性；請按「安裝 / 更新」升級</source>
+        <translation>这个场景的安装是旧版、没有 springEnabled 属性；请按「安装 / 更新」升级</translation>
+    </message>
+    <message>
+        <source>這個場景的波動是舊版（沒有 %s），請按「安裝 / 更新」更新一次。</source>
+        <translation>这个场景的波动是旧版（没有 %s），请按「安装 / 更新」更新一次。</translation>
+    </message>
+    <message>
+        <source>這個效果已經烘焙在 Base 層，開關不會改變畫面；要真的關掉請按「清除烘焙」，或下次改烤到獨立 anim layer</source>
+        <translation>这个效果已经烘焙在 Base 层，开关不会改变画面；要真的关掉请按「清除烘焙」，或下次改烤到独立 anim layer</translation>
+    </message>
+    <message>
+        <source>這套已經不在場景裡了：%s</source>
+        <translation>这套已经不在场景里了：%s</translation>
+    </message>
+    <message>
+        <source>這條鏈找不到可預覽的相位屬性，請按「安裝 / 更新」更新一次。</source>
+        <translation>这条链找不到可预览的相位属性，请按「安装 / 更新」更新一次。</translation>
+    </message>
+    <message>
+        <source>這條鏈目前沒有波動（按「安裝 / 更新」）。</source>
+        <translation>这条链目前没有波动（按「安装 / 更新」）。</translation>
+    </message>
+    <message>
+        <source>這條鏈還沒掛波動（先「讀取選取」再「安裝 / 更新」）。</source>
+        <translation>这条链还没挂波动（先「读取选取」再「安装 / 更新」）。</translation>
+    </message>
+    <message>
+        <source>這裡列的是場景中已經掛好波動的鏈；選一套就會載回下面的清單與參數，可以接著編輯</source>
+        <translation>这里列的是场景中已经挂好波动的链；选一套就会载回下面的清单与参数，可以接着编辑</translation>
+    </message>
+    <message>
+        <source>這裡列的是場景中已經裝好跟隨模擬的鏈；選一套就會載回下面的清單與參數，可以接著編輯</source>
+        <translation>这里列的是场景中已经装好跟随模拟的链；选一套就会载回下面的清单与参数，可以接着编辑</translation>
+    </message>
+    <message>
+        <source>選取失敗：%s</source>
+        <translation>选取失败：%s</translation>
+    </message>
+    <message>
+        <source>選取裡沒有可轉換的 poly mesh。</source>
+        <translation>选取里没有可转换的 poly mesh。</translation>
+    </message>
+    <message>
+        <source>選取鏈</source>
+        <translation>选取链</translation>
+    </message>
+    <message>
+        <source>選取鏈失敗：%s</source>
+        <translation>选取链失败：%s</translation>
+    </message>
+    <message>
+        <source>選取髮片 mesh（可多選）後按「轉換選取」。</source>
+        <translation>选取发片 mesh（可多选）后按「转换选取」。</translation>
+    </message>
+    <message>
+        <source>選項回到預設值、清空摘要；只重置這個面板，場景裡的曲線不會被刪</source>
+        <translation>选项回到默认值、清空摘要；只重置这个面板，场景里的曲线不会被删</translation>
+    </message>
+    <message>
+        <source>重新掃一次場景（用腳本裝完沒有自動更新時按）</source>
+        <translation>重新扫一次场景（用脚本装完没有自动更新时按）</translation>
+    </message>
+    <message>
+        <source>重新掃描</source>
+        <translation>重新扫描</translation>
+    </message>
+    <message>
+        <source>重新掃描失敗：%s</source>
+        <translation>重新扫描失败：%s</translation>
+    </message>
+    <message>
+        <source>重新擷取靜止姿態</source>
+        <translation>重新捕捉静止姿态</translation>
+    </message>
+    <message>
+        <source>重置失敗：%s</source>
+        <translation>重置失败：%s</translation>
+    </message>
+    <message>
+        <source>重置清單、參數回到預設值、狀態列；只重置這個面板，場景裡的安裝不會被拆（要拆按「移除」）</source>
+        <translation>重置清单、参数回到默认值、状态栏；只重置这个面板，场景里的安装不会被拆（要拆按「移除」）</translation>
+    </message>
+    <message>
+        <source>關閉時回到靜止姿態並停止運算</source>
+        <translation>关闭时回到静止姿态并停止运算</translation>
+    </message>
+    <message>
+        <source>阻尼</source>
+        <translation>阻尼</translation>
+    </message>
+    <message>
+        <source>靜音</source>
+        <translation>静音</translation>
+    </message>
+    <message>
+        <source>靠近 scalp</source>
+        <translation>靠近 scalp</translation>
+    </message>
+    <message>
+        <source>驅動來源</source>
+        <translation>驱动来源</translation>
+    </message>
+    <message>
+        <source>髮根方向:</source>
+        <translation>发根方向:</translation>
+    </message>
+    <message>
+        <source>髮片轉曲線 Hair Card 2 Curve</source>
+        <translation>发片转曲线 Hair Card 2 Curve</translation>
+    </message>
+    <message>
+        <source>點一下就在場景選取那一節</source>
+        <translation>点一下就在场景选取那一节</translation>
+    </message>
+    <message>
+        <source>（%d 套失敗：%s）</source>
+        <translation>（%d 套失败：%s）</translation>
+    </message>
+    <message>
+        <source>（場景裡沒有安裝）</source>
+        <translation>（场景里没有安装）</translation>
+    </message>
+    <message>
+        <source>（第 %s 層為三軸模式，已同步寫入對應軸）</source>
+        <translation>（第 %s 层为三轴模式，已同步写入对应轴）</translation>
+    </message>
+    <message>
+        <source>，表達式已暫停</source>
+        <translation>，表达式已暂停</translation>
+    </message>
 </context>
 </TS>

@@ -817,6 +817,202 @@ class TestTentacleSpring(unittest.TestCase):
 
 
 
+
+
+class TestTentacleSpringFixes(unittest.TestCase):
+    """2026-12 整合前修正：重開場景重建引擎、reset、rotateOrder、bake 清理、路徑解析。"""
+
+    def test_info_rebuilds_engine_after_state_cleared(self):
+        root, _ = _sceneF(self)
+        ts.thAddTentacleSpringF(root)
+        ts.S.clear()
+        info = ts.thGetTentacleSpringInfoF(root)
+        self.assertIsNotNone(info)
+        self.assertTrue(info["engine"]["ready"])
+        # batch/mayapy 不建 Qt timer
+        self.assertFalse(info["engine"]["fastTimer"])
+        self.assertFalse(info["engine"]["watchTimer"])
+        result = ts.thSetTentacleSpringEnabledF(root, False)
+        self.assertTrue(result["ok"])
+        self.assertFalse(result["enabled"])
+        ts.S.clear()
+        result = ts.thSetTentacleSpringEnabledF(root, True)
+        self.assertTrue(result["ok"])
+        self.assertTrue(ts.thGetTentacleSpringInfoF(root)["engine"]["ready"])
+
+    def test_reset_uses_driver_and_rebuilds_state_in_ancestor_mode(self):
+        cmds.file(new=True, force=True)
+        self.addCleanup(cmds.file, new=True, force=True)
+        cmds.playbackOptions(min=1, max=40)
+        parent = cmds.createNode("transform", name="anc_parent")
+        root, controls = _buildChainF("anc")
+        cmds.parent(root, parent, relative=True)
+        cmds.setAttr(parent + ".rotateY", 45.0)
+        for frame, value in ((1, 0.0), (4, 20.0), (8, 0.0)):
+            cmds.setKeyframe(parent, at="rotateY", t=frame, v=value)
+        info = ts.thAddTentacleSpringF(controls=controls)
+        self.assertEqual(info["driverMode"], "ancestor")
+        self.assertEqual(info["driver"], parent)
+        cmds.setAttr(controls[2] + ".rotateY", 12.0)
+        ts.S.clear()
+        result = ts.thResetTentacleSpringF(root)
+        self.assertTrue(result["ok"])
+        meta = ts._readMetaF(ts._dataNodeF(root))
+        self.assertAlmostEqual(meta["rest"]["localRot"][controls[2]][1], 12.0, places=4)
+        expected = ts._captureRestF(parent, meta["followers"])
+        for got, want in zip(meta["rest"]["pos"], expected["pos"]):
+            for axis in range(3):
+                self.assertAlmostEqual(got[axis], want[axis], places=4)
+        state = ts.S.get(root)
+        self.assertIsNotNone(state)
+        self.assertTrue(state["ready"])
+        fresh = ts._stateFromMetaF(root, meta)
+        for a, b in zip(state["relMat"], fresh["relMat"]):
+            for i in range(16):
+                self.assertAlmostEqual(a[i], b[i], places=5)
+
+    def test_rotate_order_non_xyz_matches_xyz_motion(self):
+        cmds.file(new=True, force=True)
+        self.addCleanup(cmds.file, new=True, force=True)
+        cmds.playbackOptions(min=1, max=40)
+        rootA, controlsA = _buildChainF("roa")
+        rootB, controlsB = _buildChainF("rob")
+        for node in controlsB[1:]:
+            cmds.setAttr(node + ".rotateOrder", 3)  # XZY
+        ts.thAddTentacleSpringF(rootA, controls=controlsA)
+        ts.thAddTentacleSpringF(rootB, controls=controlsB)
+        for root in (rootA, rootB):
+            for frame, value in ((1, 0.0), (4, 22.0), (8, -22.0),
+                                 (12, 15.0), (16, 0.0)):
+                cmds.setKeyframe(root, at="rotateY", t=frame, v=value)
+        liveA = _runLiveF(rootA, 1, 10)
+        liveB = _runLiveF(rootB, 1, 10)
+        # 物理姿態（世界矩陣）應一致；舊版忽略 rotateOrder 會讓 XZY 控制器歪掉
+        worst = 0.0
+        for frame in (2, 4, 8, 10):
+            for ca, cb in zip(controlsA[1:], controlsB[1:]):
+                # 同時播到同一格再比較世界矩陣
+                pass
+        for root in (rootA, rootB):
+            ts._resetSimF(root)
+        # 逐格同步比較
+        stateA = ts.S[rootA]
+        stateB = ts.S[rootB]
+        cmds.currentTime(1)
+        # 用各自 live 讀回的歐拉角換算世界矩陣再比（避免兩個狀態互搶時間）
+        from maya.api import OpenMaya as om2
+        for frame in (4, 8):
+            rotA = liveA[frame]
+            rotB = liveB[frame]
+            # live 的姿態本身：直接比較彼此角度差的四元數（各自 rotateOrder 不同）
+            for ca, cb in zip(controlsA[1:], controlsB[1:]):
+                qa = ts._eulerDegToQuatF(rotA[ca], ts._rotateOrderF(ca))
+                qb = ts._eulerDegToQuatF(rotB[cb], ts._rotateOrderF(cb))
+                dot = abs(qa.x * qb.x + qa.y * qb.y + qa.z * qb.z + qa.w * qb.w)
+                worst = max(worst, math.degrees(2.0 * math.acos(min(1.0, dot))))
+        self.assertLess(worst, 0.5, "非 XYZ 控制器的物理旋轉姿態不一致：%.3f°" % worst)
+
+    def test_clear_bake_missing_layer_keeps_base_keys(self):
+        root, controls = _sceneF(self)
+        ts.thAddTentacleSpringF(root)
+        _animateF(root)
+        follower = controls[3]
+        cmds.setKeyframe(follower, at="rotateX", t=10, v=5.0)
+        before = cmds.keyframe(follower, at="rotateX", q=True, timeChange=True)
+        result = ts.thBakeTentacleSpringF(root, 1, 12, layer=True)
+        self.assertTrue(result["ok"], result)
+        layer = result["layer"]
+        cmds.delete(layer)
+        cleared = ts.thClearTentacleSpringBakeF(root)
+        self.assertTrue(cleared["ok"])
+        self.assertTrue(cleared.get("layerMissing"))
+        after = cmds.keyframe(follower, at="rotateX", q=True, timeChange=True)
+        self.assertEqual(after, before, "layer 不見時不可誤砍 Base key")
+        self.assertFalse(ts.thGetTentacleSpringInfoF(root).get("bake"))
+
+    def test_bake_failure_cleans_layer_and_meta(self):
+        from unittest import mock
+        root, _ = _sceneF(self)
+        ts.thAddTentacleSpringF(root)
+        _animateF(root)
+        with mock.patch.object(ts, "_simulateRangeF",
+                               side_effect=RuntimeError("sim fail")):
+            with self.assertRaises(RuntimeError):
+                ts.thBakeTentacleSpringF(root, 1, 12, layer=True)
+        info = ts.thGetTentacleSpringInfoF(root)
+        self.assertFalse(info.get("bake"))
+        self.assertNotIn(ts._shortNameF(root) + "_springBake",
+                         cmds.ls(type="animLayer") or [])
+
+    def test_full_path_and_follower_resolution(self):
+        root, controls = _sceneF(self)
+        ts.thAddTentacleSpringF(root)
+        _animateF(root)
+        fullRoot = cmds.ls(root, long=True)[0]
+        fullFollower = cmds.ls(controls[2], long=True)[0]
+        info = ts.thGetTentacleSpringInfoF(fullRoot)
+        self.assertIsNotNone(info)
+        self.assertAlmostEqual(info["root"], root)
+        info2 = ts.thGetTentacleSpringInfoF(fullFollower)
+        self.assertIsNotNone(info2)
+        self.assertAlmostEqual(info2["root"], root)
+        result = ts.thBakeTentacleSpringF(fullRoot, 1, 12)
+        self.assertTrue(result["ok"], result)
+        cleared = ts.thClearTentacleSpringBakeF(fullFollower)
+        self.assertTrue(cleared["cleared"])
+        removed = ts.thRemoveTentacleSpringF(fullRoot)
+        self.assertTrue(removed["removed"])
+
+    def test_motion_span_and_driver_check_bad_range(self):
+        root, _ = _sceneF(self)
+        ts.thAddTentacleSpringF(root)
+        span = ts._motionSpanF(root, 10, 1)
+        self.assertEqual(span, {"rotationDeg": 0.0, "translate": 0.0})
+        with self.assertRaises(ValueError):
+            ts.thCheckTentacleSpringDriverF(root, 10, 1)
+
+    def test_single_follower_rest_direction_uses_chain_vector(self):
+        cmds.file(new=True, force=True)
+        self.addCleanup(cmds.file, new=True, force=True)
+        root = cmds.createNode("transform", name="single_root")
+        child = cmds.createNode("transform", name="single_child", p=root)
+        cmds.setAttr(child + ".translateZ", -2.0)
+        ts.thAddTentacleSpringF(controls=[root, child])
+        meta = ts._readMetaF(ts._dataNodeF(root))
+        direction = meta["rest"]["dir"][0]
+        self.assertAlmostEqual(abs(direction[2]), 1.0, places=4)
+        self.assertAlmostEqual(direction[0], 0.0, places=4)
+
+    def test_watch_tick_tears_down_missing_root(self):
+        root, _ = _sceneF(self)
+        ts.thAddTentacleSpringF(root)
+        self.assertIn(root, ts.S)
+        cmds.delete(root)
+        ts._watchTickF(root)
+        self.assertNotIn(root, ts.S)
+
+    def test_layer_name_conflict_reports_clear_error(self):
+        root, _ = _sceneF(self)
+        ts.thAddTentacleSpringF(root)
+        _animateF(root)
+        clash = cmds.createNode("transform", name=ts._shortNameF(root) + "_springBake")
+        with self.assertRaises(RuntimeError) as ctx:
+            ts.thBakeTentacleSpringF(root, 1, 12, layer=True)
+        self.assertTrue(cmds.objExists(clash))
+        self.assertIn("佔用", str(ctx.exception))
+        self.assertFalse(ts.thGetTentacleSpringInfoF(root).get("bake"))
+
+    def test_invalid_override_creates_no_attrs_or_data_node(self):
+        root, _ = _sceneF(self)
+        with self.assertRaises(ValueError):
+            ts.thAddTentacleSpringF(root, springGain=99.0)
+        self.assertFalse(cmds.attributeQuery("springEnabled", n=root, ex=True))
+        self.assertFalse(cmds.ls("*_thSpring*", type="network") or [])
+        with self.assertRaises(ValueError):
+            ts.thAddTentacleSpringF(root, unknownParam=1.0)
+        self.assertFalse(cmds.attributeQuery("springEnabled", n=root, ex=True))
+
+
 if __name__ == "__main__":
     unittest.main()
 

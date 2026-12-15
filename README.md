@@ -16,11 +16,11 @@ Maya 綁定（rig）與臉部工具集。整包是純 Python，不需要編譯�
 
 | 工具 | 進入點 | 做什麼 |
 | --- | --- | --- |
-| **ThRigTools 主工具** | `install.py` → `ThUiMain` | 綁定工作總視窗：選擇集、蒙皮關節／複製權重、改名鏡射、控制器編輯、IK 與曲線關節、blendShape／wrap／動力學、動畫工具（對齊 key、時間轉換、ARKit）等，分成六個 toolbox。 |
+| **ThRigTools 主工具** | `install.py` → `ThUiMain` | 綁定工作總視窗：選擇集、蒙皮關節／複製權重、改名鏡射（含「通用」分頁的**髮片轉曲線**）、控制器編輯、IK 與曲線關節、blendShape／wrap／動力學、動畫工具（對齊 key、時間轉換、ARKit、以及「動畫」分頁的**觸手跟隨**與**觸手波動**）等。 |
 | **fk_select** | 直接 import，無 UI | 選兩顆 FK 控制器，沿 FK 層級把同方向的控制器一次選起來（吃 DAG、parentConstraint、offsetParentMatrix）。 |
-| **Tentacle Spring** | `install_tentacleSpring.py` | 觸手跟隨模擬：拖根控制器，下游關節延遲跟隨；可 bake 成關鍵影格。 |
-| **Tentacle Wave** | `install_tentacleWave.py` | 觸手波動：用表達式驅動整條鏈的擺動，可指定軸、振幅、相位，可 bake。 |
-| **髮片轉曲線 Hair Card 2 Curve** | `install_hairCard2Curve.py` | 把選取的髮片 mesh 一張卡片抽一條置中 NURBS 曲線（`<mesh>_NURBS_grp`／`<prefix>_guide_##`），可直接餵 XGen Interactive Groom 的 Guide。 |
+| **Tentacle Spring** | 主工具「動畫」分頁（舊 `install_tentacleSpring.py` 為獨立視窗入口） | 觸手跟隨模擬：拖根控制器，下游關節延遲跟隨；可 bake 成關鍵影格。 |
+| **Tentacle Wave** | 主工具「動畫」分頁（舊 `install_tentacleWave.py` 為獨立視窗入口） | 觸手波動：用表達式驅動整條鏈的擺動，可指定軸、振幅、相位，可 bake。 |
+| **髮片轉曲線 Hair Card 2 Curve** | 主工具「通用」分頁（舊 `install_hairCard2Curve.py` 為獨立視窗入口） | 把選取的髮片 mesh 一張卡片抽一條置中 NURBS 曲線（`<mesh>_NURBS_grp`／`<prefix>_guide_##`），可直接餵 XGen Interactive Groom 的 Guide。 |
 | **_other 小工具** | 單檔執行 | `thCopyToDesktopF`（複製工具到桌面）、`removeScriptNodeF`（清 scene 內的 scriptNode）、`startMcp`、`ThQtTranslationManager`（UI 翻譯）。 |
 
 ## 環境需求
@@ -54,10 +54,14 @@ Maya 綁定（rig）與臉部工具集。整包是純 Python，不需要編譯�
 
 | 安裝檔 | shelf 按鈕 | 開的視窗 |
 | --- | --- | --- |
-| `ThRigTools/install.py` | 圖示 `icon.png`（annotation `TH RIG TOOLS`） | `ThUiMain`（另有啟動 logo 視窗） |
-| `ThRigTools/install_tentacleSpring.py` | `TS`（annotation `Tentacle Spring`） | 觸手跟隨模擬 |
-| `ThRigTools/install_tentacleWave.py` | `TW`（annotation `Tentacle Wave`） | 觸手波動 |
-| `ThRigTools/install_hairCard2Curve.py` | `HC`（annotation `Hair Card 2 Curve`） | 髮片轉曲線 |
+| `ThRigTools/install.py` | 圖示 `icon.png`（annotation `TH RIG TOOLS`） | `ThUiMain`（含三支內建工具；另有啟動 logo 視窗） |
+| `ThRigTools/install_tentacleSpring.py` | `TS`（annotation `Tentacle Spring`） | 觸手跟隨模擬（legacy 獨立視窗入口） |
+| `ThRigTools/install_tentacleWave.py` | `TW`（annotation `Tentacle Wave`） | 觸手波動（legacy 獨立視窗入口） |
+| `ThRigTools/install_hairCard2Curve.py` | `HC`（annotation `Hair Card 2 Curve`） | 髮片轉曲線（legacy 獨立視窗入口） |
+
+> 主工具已內建三支工具，日常只要安裝 `install.py` 即可：
+> 「通用」分頁 → 髮片轉曲線；「動畫」分頁 → 觸手跟隨、觸手波動（位於 Dynamics outliner 之後、平滑動畫曲線之前，預設收起）。
+> 舊的三支 `install_*.py` 保留為獨立視窗入口（不影響既有 shelf 按鈕），三個 `thShow...WindowF()` 也保留。
 
 移除 shelf 按鈕（觸手兩支為例）：
 

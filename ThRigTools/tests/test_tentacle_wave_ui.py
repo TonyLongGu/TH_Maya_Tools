@@ -487,5 +487,71 @@ class TestTentacleWaveUiLayerContracts(unittest.TestCase):
         self.assertIn("newRoot", writeSrc)
 
 
+
+
+class TestTentacleWaveUiFixes(unittest.TestCase):
+    """整合前 UI 修正的原始碼契約。"""
+
+    def test_preview_lifecycle_source(self):
+        toggle = inspect.getsource(ui.ThUiToolBoxTentacleWave._togglePreviewF)
+        self.assertLess(toggle.index("_previewAmpTotalF"),
+                        toggle.index("_previewTimer.start()"),
+                        "要先檢查振幅再啟動預覽計時器")
+        tick = inspect.getsource(ui.ThUiToolBoxTentacleWave._previewTickF)
+        self.assertIn("undoInfo(swf=False)", tick)
+        self.assertIn("_sceneFpsF", tick)
+        for name in ("_pickerChangedF", "_loadSelectionF", "_loadNamingChainF",
+                     "_applyChainF", "_removeChainF", "_applyPresetF",
+                     "_triChangedF", "_clearUiF"):
+            source = inspect.getsource(getattr(ui.ThUiToolBoxTentacleWave, name))
+            self.assertIn("_stopPreview", source, name)
+        self.assertIn("hideEvent", ui.ThUiToolBoxTentacleWave.__dict__)
+        self.assertIn("closeEvent", ui._WaveWindow.__dict__)
+
+    def test_spin_width_does_not_touch_window_qss(self):
+        source = inspect.getsource(ui.ThUiToolBoxTentacleWave._applySpinWidthStyleF)
+        self.assertNotIn("window.setStyleSheet", source)
+        self.assertIn("ThUiConfig.pxF(SPIN_WIDTH)", source)
+        self.assertIn("setMinimumWidth", source)
+        self.assertIn("setMaximumWidth", source)
+
+    def test_clear_and_field_rows_source(self):
+        clear = inspect.getsource(ui.ThUiToolBoxTentacleWave._clearUiF)
+        for token in ("layerCountCombo", "_triCombos", "bakeLayerCheck",
+                      "speedSlider", "groupCheck", "rebuildButton"):
+            self.assertIn(token, clear, token)
+        action = inspect.getsource(ui.ThUiToolBoxTentacleWave._actionSectionF)
+        self.assertIn("_fieldRows.append(dirRow)", action)
+        layer = inspect.getsource(ui.ThUiToolBoxTentacleWave._layerCountSectionF)
+        self.assertIn("_fieldRows.append(rowWidget)", layer)
+        status = inspect.getsource(ui.ThUiToolBoxTentacleWave._statusSectionF)
+        self.assertIn("ThUiLabelAnnotation", status)
+
+    def test_apply_uses_panel_controls_and_groups(self):
+        source = inspect.getsource(ui.ThUiToolBoxTentacleWave._applyChainF)
+        self.assertIn("controls=controls", source)
+        self.assertIn("thResolveWaveGroupsF", source)
+        self.assertIn("_undoOpenF", source)
+        write = inspect.getsource(ui.ThUiToolBoxTentacleWave._writeF)
+        self.assertIn("wave3Axis", write)
+        self.assertIn("wave4Axis", write)
+        self.assertIn("attrType == 'enum'", write)
+        chain = inspect.getsource(ui.ThUiToolBoxTentacleWave._setChainListF)
+        self.assertIn("_fullNodeF", chain)
+        self.assertIn("palette()", chain)
+
+    def test_picker_uses_single_activated_signal_and_loads_installed(self):
+        section = inspect.getsource(ui.ThUiToolBoxTentacleWave._installedSectionF)
+        self.assertNotIn("currentIndexChanged.connect(self._pickerChangedF)", section)
+        self.assertIn("activated", section)
+        rescan = inspect.getsource(ui.ThUiToolBoxTentacleWave._rescanF)
+        self.assertIn("_loadInstalledFromPickerF", rescan)
+        build = inspect.getsource(ui.ThUiToolBoxTentacleWave._buildUiF)
+        self.assertIn("_loadInstalledFromPickerF", build)
+        preset = inspect.getsource(ui.ThUiToolBoxTentacleWave._applyPresetF)
+        self.assertIn("_legacyLayerAxesF", preset)
+        self.assertIn("_undoOpenF", preset)
+
+
 if __name__ == "__main__":
     unittest.main()

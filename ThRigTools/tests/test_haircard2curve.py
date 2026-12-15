@@ -229,6 +229,51 @@ class HairCardSceneTest(unittest.TestCase):
         self.assertLessEqual(stats['offset_median'], stats['offset_max'])
 
 
+    def test_samples_below_two_raises_value_error(self):
+        quad = buildQuadCardF("SamplesBad_mesh")
+        with self.assertRaises(ValueError):
+            h2c.thConvertHairCardMeshF(quad, samples=1)
+        with self.assertRaises(ValueError):
+            h2c.thConvertSelectedHairCardsF(samples=1, verbose=False)
+        with self.assertRaises(ValueError):
+            h2c._resample([om.MVector(0, 0, 0)], 1)
+
+    def test_multi_chain_average_keeps_direction_and_tail(self):
+        base = [om.MVector(0, 0, v) for v in (0.0, 5.0, 10.0)]
+        shortReversed = [om.MVector(0, 0, 4.0), om.MVector(0, 0, 2.0),
+                         om.MVector(0, 0, 0.0)]
+        averaged = h2c._average_chains([base, shortReversed], samples=5)
+        self.assertEqual(len(averaged), 5)
+        self.assertAlmostEqual(averaged[0].z, 0.0, places=4)
+        self.assertAlmostEqual(averaged[-1].z, 7.0, places=4,
+                               msg="短鏈重取樣對齊後尾端應平均到 7，不可往原點縮")
+        zs = [p.z for p in averaged]
+        self.assertEqual(zs, sorted(zs), "方向對齊後必須單調往同一方向")
+        self.assertTrue(all(p.z >= -1e-6 for p in averaged))
+
+    def test_per_mesh_failure_does_not_drop_other_meshes(self):
+        from unittest import mock
+        fail = buildQuadCardF("Fail01_lod0_mesh", cx=-5.0)
+        good = buildQuadCardF("Good01_lod0_mesh", cx=5.0)
+        cmds.select([fail, good], replace=True)
+        original = h2c.thConvertHairCardMeshF
+
+        def flaky(mesh, *args, **kwargs):
+            if "Fail01" in mesh:
+                raise RuntimeError("invalid card")
+            return original(mesh, *args, **kwargs)
+
+        with mock.patch.object(h2c, "thConvertHairCardMeshF", side_effect=flaky):
+            results = h2c.thConvertSelectedHairCardsF(verbose=False)
+        self.assertEqual(len(results), 2)
+        failed = [r for r in results if r.get("error")]
+        ok = [r for r in results if not r.get("error")]
+        self.assertEqual(len(failed), 1)
+        self.assertIn("invalid card", failed[0]["error"])
+        self.assertEqual(len(ok), 1)
+        self.assertEqual(ok[0]["curves"], 1)
+
+
 def _qtWidgetsF():
     """回傳 QtWidgets 模組；沒有 PySide 就回 None。"""
     try:
@@ -494,6 +539,36 @@ class HairCard2CurveLayoutTest(unittest.TestCase):
                              '選了兩個物件時不該自動填')
         finally:
             box.deleteLater()
+
+    def test_scalp_autofill_gated_for_embedded_and_manual(self):
+        cmds.file(new=True, force=True)
+        a = cmds.polySphere(name='scalp_a')[0]
+        b = cmds.polySphere(name='scalp_b')[0]
+        # 嵌入一般 QWidget（主工具分頁）時不自動填
+        cmds.select(a, replace=True)
+        host = self.QtWidgets.QWidget()
+        hostLayout = self.QtWidgets.QVBoxLayout(host)
+        box = self.ui.ThUiToolBoxHairCard2Curve(hostLayout, True)
+        try:
+            self.assertEqual(box.scalpEdit.text(), self.ui.h2c.DEFAULT_SCALP)
+            box._pickScalpF()
+            cmds.select(b, replace=True)
+            box._syncScalpFromSelectionF()
+            self.assertEqual(box.scalpEdit.text(), 'scalp_a',
+                             '已手動設定的 scalp 不可被後續選取覆蓋')
+        finally:
+            box.deleteLater()
+            host.deleteLater()
+        # 獨立開窗：單一選取仍會自動填，但非預設值不可被 showEvent 覆蓋
+        cmds.select(b, replace=True)
+        standalone = self.ui.ThUiToolBoxHairCard2Curve(None, True)
+        try:
+            self.assertEqual(standalone.scalpEdit.text(), 'scalp_b')
+            standalone.scalpEdit.setText('manual_scalp')
+            standalone._syncScalpFromSelectionF()
+            self.assertEqual(standalone.scalpEdit.text(), 'manual_scalp')
+        finally:
+            standalone.deleteLater()
 
     def test_prefix_field_is_empty_with_placeholder(self):
         """檔名前綴是空的欄位，提示文字用 placeholder，不是欄位的值。"""
