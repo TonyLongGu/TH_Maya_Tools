@@ -570,6 +570,26 @@ class HairCard2CurveLayoutTest(unittest.TestCase):
         finally:
             standalone.deleteLater()
 
+    def test_scalp_autofill_skips_selected_hair_card_mesh(self):
+        cmds.file(new=True, force=True)
+        card = buildQuadCardF('Bangs02_lod0_mesh')
+        cmds.select(card, replace=True)
+        box = self.ui.ThUiToolBoxHairCard2Curve(None, True)
+        try:
+            self.assertEqual(
+                box.scalpEdit.text(), self.ui.h2c.DEFAULT_SCALP,
+                '選到髮片 mesh transform 時不該把它自動填成 scalp')
+        finally:
+            box.deleteLater()
+        # 一般頭部 mesh（polySphere）單選仍可自動填 scalp
+        head = cmds.polySphere(name='head_geo')[0]
+        cmds.select(head, replace=True)
+        box2 = self.ui.ThUiToolBoxHairCard2Curve(None, True)
+        try:
+            self.assertEqual(box2.scalpEdit.text(), 'head_geo')
+        finally:
+            box2.deleteLater()
+
     def test_prefix_field_is_empty_with_placeholder(self):
         """檔名前綴是空的欄位，提示文字用 placeholder，不是欄位的值。"""
         self.assertEqual(self.box.prefixEdit.text(), '')

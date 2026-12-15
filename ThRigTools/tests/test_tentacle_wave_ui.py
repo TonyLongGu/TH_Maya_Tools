@@ -553,5 +553,104 @@ class TestTentacleWaveUiFixes(unittest.TestCase):
         self.assertIn("_undoOpenF", preset)
 
 
+
+
+class TestTentacleWaveUiApplyAndPickerFixes(unittest.TestCase):
+    """_applyChainF 實際參數轉傳、picker 翻譯，以及 rescan 不覆蓋手動清單。"""
+
+    def test_apply_chain_forwards_panel_controls_and_groups(self):
+        from unittest import mock
+
+        class _Box(object):
+            def __init__(self, checked):
+                self._controls = ["|g|c0", "|g|c1"]
+                self._root = "|g|c0"
+                self.axisCombo = type("C", (), {"currentData": lambda s: "x"})()
+                self.groupCheck = type("K", (), {"isChecked": lambda s: checked})()
+                self.layerCountCombo = type("L", (), {"currentData": lambda s: 3})()
+                self.rootEdit = type("E", (), {
+                    "setText": lambda s, t: setattr(s, "text", t)})()
+                self.status = None
+                self.chain = None
+                self.refreshed = 0
+
+            def _stopPreviewForChangeF(self):
+                pass
+
+            def _undoOpenF(self):
+                pass
+
+            def _undoCloseF(self):
+                pass
+
+            def _setChainListF(self, nodes):
+                self.chain = list(nodes)
+                self._root = nodes[0] if nodes else None
+
+            def refreshF(self):
+                self.refreshed += 1
+
+            def _statusF(self, text, error=False):
+                self.status = (text, bool(error))
+
+        def fakeAdd(**kwargs):
+            return {
+                "root": kwargs.get("rootCtrl"),
+                "controls": kwargs.get("controls"),
+                "groups": kwargs.get("groups") or kwargs.get("controls"),
+                "expression": "ex_probe",
+                "mode": "layer" if kwargs.get("createGroup") else "direct",
+                "chainAxis": "z",
+                "axis": "x",
+            }
+
+        with mock.patch.object(ui.tw, "thAddTentacleWaveF", side_effect=fakeAdd) as add, \
+                mock.patch.object(ui.tw, "thResolveWaveGroupsF",
+                                  return_value=["|g|g0", "|g|g1"]) as resolve:
+            box = _Box(False)
+            ui.ThUiToolBoxTentacleWave._applyChainF(box)
+            kwargs = add.call_args.kwargs
+            self.assertEqual(kwargs["controls"], ["|g|c0", "|g|c1"])
+            self.assertEqual(kwargs["groups"], ["|g|g0", "|g|g1"])
+            self.assertFalse(kwargs["createGroup"])
+            self.assertEqual(kwargs["rootCtrl"], "|g|c0")
+            self.assertEqual(kwargs["layers"], 3)
+            self.assertTrue(kwargs["replace"])
+            self.assertFalse(box.status[1])
+
+            box2 = _Box(True)
+            ui.ThUiToolBoxTentacleWave._applyChainF(box2)
+            kwargs2 = add.call_args.kwargs
+            self.assertTrue(kwargs2["createGroup"])
+            self.assertNotIn("groups", kwargs2)
+            self.assertEqual(kwargs2["controls"], ["|g|c0", "|g|c1"])
+
+    def test_picker_label_is_translatable_and_rescan_keeps_manual_chain(self):
+        sync = inspect.getsource(ui.ThUiToolBoxTentacleWave._syncInstalledPickerF)
+        self.assertIn("ThLanguage.tr('%02d  %s  ·  %d 節')", sync)
+        load = inspect.getsource(ui.ThUiToolBoxTentacleWave._loadInstalledFromPickerF)
+        guard = load.index("if self._root and cmds.objExists(self._root):")
+        syncIdx = load.index("self._syncInstalledPickerF()")
+        self.assertLess(guard, syncIdx)
+        self.assertIn("return False", load[guard:syncIdx])
+
+    def test_load_installed_does_not_overwrite_manual_root(self):
+        node = cmds.createNode('transform', name='tw_manual_chain_root')
+        self.addCleanup(lambda: cmds.delete(node) if cmds.objExists(node) else None)
+
+        class _Box(object):
+            def __init__(self):
+                self._root = node
+                self.synced = 0
+
+            def _syncInstalledPickerF(self):
+                self.synced += 1
+
+        box = _Box()
+        self.assertFalse(
+            ui.ThUiToolBoxTentacleWave._loadInstalledFromPickerF(box))
+        self.assertEqual(box.synced, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

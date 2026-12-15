@@ -778,7 +778,7 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
             index = 0
             for order, root in enumerate(roots):
                 info = tw.thGetTentacleWaveInfoF(root) or {}
-                label = '%02d  %s  ·  %d 節' % (
+                label = ThLanguage.tr('%02d  %s  ·  %d 節') % (
                     order + 1, root.rsplit('|', 1)[-1],
                     len(info.get('controls') or []))
                 picker.addItem(label, root)
@@ -812,10 +812,12 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
                       % (info.get('root') or root, len(info.get('controls') or [])))
 
     def _loadInstalledFromPickerF(self):
-        """目前沒有 root 時，把 picker 選中的安裝載入面板；回傳是否載入。"""
+        """目前沒有 root（或 root 已不存在）時，把 picker 選中的安裝載入面板。
+
+        已有手動讀取的非安裝鏈清單（_root 存在但未安裝）時不可自動載入另一套安裝蓋掉。
+        """
         if self._root and cmds.objExists(self._root):
-            if tw.thGetTentacleWaveInfoF(self._root):
-                return False
+            return False
         self._syncInstalledPickerF()
         picker = getattr(self, 'picker', None)
         root = picker.currentData() if picker is not None and picker.count() else None

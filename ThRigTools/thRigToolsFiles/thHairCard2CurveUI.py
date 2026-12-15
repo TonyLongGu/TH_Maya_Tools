@@ -39,6 +39,8 @@ B) 併進主工具列（模組化）::
 * 間距與尺寸：一律 ``ThUiConfig.pxSize``／``ThUiConfig.pxF()``。
 """
 
+import re
+
 import maya.cmds as cmds
 
 try:  # 以套件成員載入（建議）
@@ -315,8 +317,27 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
         except Exception:
             return False
 
+    def _looksLikeHairCardF(self, node):
+        """合理判斷選取的是不是髮片 mesh（單選時不該把髮片本身填成 scalp）。"""
+        leaf = node.rsplit('|', 1)[-1].split(':')[-1].lower()
+        if any(token in leaf for token in ('hair', 'card', 'bang', 'fringe',
+                                           'guide', 'nurbs')):
+            return True
+        if re.search(r'_lod\d+', leaf):
+            return True
+        try:
+            bbox = cmds.exactWorldBoundingBox(node)
+            dims = sorted([bbox[3] - bbox[0], bbox[4] - bbox[1],
+                           bbox[5] - bbox[2]])
+            # 扁平薄片（卡片）→ 不當 scalp；polySphere 等頭部 mesh 三軸接近不會中
+            if dims[2] > 1e-6 and dims[0] < 0.25 * dims[2]:
+                return True
+        except Exception:
+            pass
+        return False
+
     def _syncScalpFromSelectionF(self):
-        """獨立視窗初次開啟且欄位仍為預設時，把單一選取自動填進 scalp。"""
+        """獨立視窗初次開啟且欄位仍為預設時，把單一 scalp 選取自動填進欄位。"""
         if self._scalpUserTouched:
             return
         if not self._isStandaloneF():
@@ -332,6 +353,8 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
             if cmds.nodeType(node) == 'mesh':
                 return
         except Exception:
+            return
+        if self._looksLikeHairCardF(node):
             return
         self.scalpEdit.setText(node.split('|')[-1])
 
