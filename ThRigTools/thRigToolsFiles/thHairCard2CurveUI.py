@@ -110,7 +110,10 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
     """
 
     def __init__(self, parent=None, check=False):
-        super().__init__(label=ThLanguage.tr('髮片轉曲線 Hair Card 2 Curve'), check=check)
+        # 標題只留「髮片轉曲線」：主工具內容寬約 281px，舊的雙語長標題
+        # 「髮片轉曲線 Hair Card 2 Curve」本身最小寬 283px，會溢出 2px。
+        # 英文介面由翻譯顯示完整 "Hair Card 2 Curve"（約 100px），仍不超寬。
+        super().__init__(label=ThLanguage.tr('髮片轉曲線'), check=check)
         # 右上角「+」：在 ThUiMain 裡可以另開小視窗（repo 既有慣例）
         self.topBotton.connShowOtherWinF(self.__class__)
         if parent is not None:
