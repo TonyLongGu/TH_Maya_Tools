@@ -10,7 +10,7 @@ It is pure Python: put the folder anywhere, run the installer, and use the shelf
 Licensed under the MIT License; see the support matrix below for verified Maya versions.
 
 Maya 綁定（rig）與臉部工具集。整包是純 Python，不需要編譯、不需要額外套件，
-把資料夾放到任何位置，執行對應的安裝檔就會在主 shelf 上長出按鈕。
+把資料夾放到任何位置，執行主工具安裝檔 `install.py` 就會在主 shelf 上長出按鈕。
 
 ## 這是什麼
 
@@ -18,9 +18,9 @@ Maya 綁定（rig）與臉部工具集。整包是純 Python，不需要編譯�
 | --- | --- | --- |
 | **ThRigTools 主工具** | `install.py` → `ThUiMain` | 綁定工作總視窗：選擇集、蒙皮關節／複製權重、改名鏡射（含「通用」分頁的**髮片轉曲線**）、控制器編輯、IK 與曲線關節、blendShape／wrap／動力學、動畫工具（對齊 key、時間轉換、ARKit、以及「動畫」分頁的**觸手跟隨**與**觸手波動**）等。 |
 | **fk_select** | 直接 import，無 UI | 選兩顆 FK 控制器，沿 FK 層級把同方向的控制器一次選起來（吃 DAG、parentConstraint、offsetParentMatrix）。 |
-| **Tentacle Spring** | 主工具「動畫」分頁（舊 `install_tentacleSpring.py` 為獨立視窗入口） | 觸手跟隨模擬：拖根控制器，下游關節延遲跟隨；可 bake 成關鍵影格。 |
-| **Tentacle Wave** | 主工具「動畫」分頁（舊 `install_tentacleWave.py` 為獨立視窗入口） | 觸手波動：用表達式驅動整條鏈的擺動，可指定軸、振幅、相位，可 bake。 |
-| **髮片轉曲線 Hair Card 2 Curve** | 主工具「通用」分頁（舊 `install_hairCard2Curve.py` 為獨立視窗入口） | 把選取的髮片 mesh 一張卡片抽一條置中 NURBS 曲線（`<mesh>_NURBS_grp`／`<prefix>_guide_##`），可直接餵 XGen Interactive Groom 的 Guide。 |
+| **Tentacle Spring** | 主工具「動畫」分頁 | 觸手跟隨模擬：拖根控制器，下游關節延遲跟隨；可 bake 成關鍵影格（獨立視窗：`thShowTentacleSpringWindowF()`）。 |
+| **Tentacle Wave** | 主工具「動畫」分頁 | 觸手波動：用表達式驅動整條鏈的擺動，可指定軸、振幅、相位，可 bake（獨立視窗：`thShowTentacleWaveWindowF()`）。 |
+| **髮片轉曲線 Hair Card 2 Curve** | 主工具「通用」分頁 | 把選取的髮片 mesh 一張卡片抽一條置中 NURBS 曲線（`<mesh>_NURBS_grp`／`<prefix>_guide_##`），可直接餵 XGen Interactive Groom 的 Guide（獨立視窗：`thShowHairCard2CurveWindowF()`）。 |
 | **_other 小工具** | 單檔執行 | `thCopyToDesktopF`（複製工具到桌面）、`removeScriptNodeF`（清 scene 內的 scriptNode）、`startMcp`、`ThQtTranslationManager`（UI 翻譯）。 |
 
 ## 環境需求
@@ -30,7 +30,7 @@ Maya 綁定（rig）與臉部工具集。整包是純 Python，不需要編譯�
   程式在 `ThRigTools/thRigToolsFiles/rig/_boot.py` 自動偵測，不需要改設定。
 - **Python**：跟著 Maya 走（Maya 2027 是 3.13）。不要用系統 Python 跑工具本體，
   需要 Maya 模組的程式一律用 `mayapy`。
-- **Windows**：安裝檔用 `maya.mel` 操作 shelf，只在 Windows 的 Maya 上驗證過。
+- **Windows**：主工具安裝檔 `install.py` 用 `maya.mel` 操作 shelf，只在 Windows 的 Maya 上驗證過。
 
 ## 支援矩陣
 
@@ -47,7 +47,7 @@ Maya 綁定（rig）與臉部工具集。整包是純 Python，不需要編譯�
 ## 安裝
 
 1. 把整個 repo 放到要用的電腦上，路徑不拘（不要放在會被同步工具鎖住的網路磁碟）。
-2. 打開 Maya，把要用的安裝檔**拖進視窗**，或開 Script Editor 執行
+2. 打開 Maya，把主工具安裝檔 `ThRigTools\install.py` **拖進視窗**，或開 Script Editor 執行
    `exec(open(r"<repo>\ThRigTools\install.py", encoding="utf-8").read())`。
 3. 目前 shelf 分頁會多一顆按鈕，按下去就開工具。重複安裝不會疊按鈕，會換成最新版。
 4. 安裝檔只動 shelf，不動場景；場景端的安裝（屬性、節點）是工具視窗裡的按鈕負責。
@@ -55,22 +55,12 @@ Maya 綁定（rig）與臉部工具集。整包是純 Python，不需要編譯�
 | 安裝檔 | shelf 按鈕 | 開的視窗 |
 | --- | --- | --- |
 | `ThRigTools/install.py` | 圖示 `icon.png`（annotation `TH RIG TOOLS`） | `ThUiMain`（含三支內建工具；另有啟動 logo 視窗） |
-| `ThRigTools/install_tentacleSpring.py` | `TS`（annotation `Tentacle Spring`） | 觸手跟隨模擬（legacy 獨立視窗入口） |
-| `ThRigTools/install_tentacleWave.py` | `TW`（annotation `Tentacle Wave`） | 觸手波動（legacy 獨立視窗入口） |
-| `ThRigTools/install_hairCard2Curve.py` | `HC`（annotation `Hair Card 2 Curve`） | 髮片轉曲線（legacy 獨立視窗入口） |
 
-> 主工具已內建三支工具，日常只要安裝 `install.py` 即可：
+> 三支工具都內建在主工具，shelf 安裝只有 `install.py` 這一個入口：
 > 「通用」分頁 → 髮片轉曲線；「動畫」分頁 → 觸手跟隨、觸手波動（位於 Dynamics outliner 之後、平滑動畫曲線之前，預設收起）。
-> 舊的三支 `install_*.py` 保留為獨立視窗入口（不影響既有 shelf 按鈕），三個 `thShow...WindowF()` 也保留。
+> 需要獨立視窗時可直接呼叫 `thShowHairCard2CurveWindowF()`／`thShowTentacleSpringWindowF()`／`thShowTentacleWaveWindowF()`。
 
-移除 shelf 按鈕（觸手兩支為例）：
-
-```python
-import sys
-sys.path.insert(0, r"<repo>\ThRigTools")
-import install_tentacleSpring as inst
-inst.thRemoveMenusF()
-```
+移除 shelf 按鈕：在 Maya shelf 上對 `TH RIG TOOLS` 按鈕按右鍵選 Delete。
 
 `ThRigTools/install_demo.mp4` 是安裝與操作的螢幕錄影。
 
@@ -79,10 +69,7 @@ inst.thRemoveMenusF()
 ```
 Th_Maya_Tools/
   ThRigTools/
-    install.py                  主工具安裝檔
-    install_tentacleSpring.py   Tentacle Spring 安裝檔
-    install_tentacleWave.py     Tentacle Wave 安裝檔
-    install_hairCard2Curve.py   髮片轉曲線安裝檔
+    install.py                  主工具安裝檔（唯一 shelf 入口）
     tests/                      測試（mayapy + unittest）
     thRigToolsFiles/
       rig/                      主工具（core_* 功能模組 + ui/toolboxes_1~6）

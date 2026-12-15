@@ -12,7 +12,7 @@ A) 獨立浮動視窗（給美術用）::
     import thRigToolsFiles.thTentacleSpringUI as ui
     ui.thShowTentacleSpringWindowF()
 
-    # shelf 按鈕走 install_tentacleSpring.py。
+    # shelf 按鈕由主工具 install.py 安裝（主工具「動畫」分頁內建本工具）。
 
 B) 併進主工具列::
 
@@ -679,7 +679,7 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
     def _logF(self, text, error=False):
         """按鈕動作的訊息：面板狀態列 ＋ Script Editor 各一行。
 
-        風格照安裝檔（``install_tentacleWave.py``／``install_tentacleSpring.py``）：
+        風格照既有安裝訊息（``[TentacleSpring] 已載入 ...`` 等）：
         ``[TentacleSpring] 動詞：結果（細節）``，一行講完、錯誤加 ``[警告]`` 標記。
         滑桿拖動不走這裡（每次變動都印會洗版），只有按鈕動作才留紀錄。
         """

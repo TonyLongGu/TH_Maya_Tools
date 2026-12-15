@@ -39,7 +39,7 @@ TH_TOOLS = os.path.join(REPO, 'ThRigTools')
 FILES = [
     'thRigToolsFiles/thTentacleWaveUI.py',
     'thRigToolsFiles/thTentacleWave.py',
-    'install_tentacleWave.py',
+    'install.py',
 ]
 
 CHAIN_PREFIX = 'l3tw'

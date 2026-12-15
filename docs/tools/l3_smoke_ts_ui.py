@@ -48,7 +48,7 @@ TH_TOOLS = os.path.join(REPO, 'ThRigTools')
 FILES = [
     'thRigToolsFiles/thTentacleSpringUI.py',
     'thRigToolsFiles/thTentacleSpring.py',
-    'install_tentacleSpring.py',
+    'install.py',
 ]
 
 
