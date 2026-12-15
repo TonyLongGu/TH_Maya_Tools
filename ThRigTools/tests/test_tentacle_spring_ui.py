@@ -362,5 +362,64 @@ class TestTentacleSpringInstaller(unittest.TestCase):
         self.assertTrue(installer_source)
 
 
+
+
+class TestTentacleSpringUiFixes(unittest.TestCase):
+    """整合前 UI 修正的原始碼契約。"""
+
+    def test_rescan_refreshes_without_loading_selection(self):
+        source = inspect.getsource(ui.ThUiToolBoxTentacleSpring._rescanF)
+        self.assertIn('_syncInstalledPickerF', source)
+        self.assertIn('thGetInstalledTentacleSpringRootsF', source)
+        self.assertIn('_applyStateF', source)
+        self.assertNotIn('cmds.ls(selection', source)
+        self.assertIn('沒有本工具的安裝', source)
+
+    def test_bake_range_initialized_and_updates_driver_state(self):
+        source = inspect.getsource(ui.ThUiToolBoxTentacleSpring._bakeSectionF)
+        self.assertIn('playbackOptions(q=True, min=True)', source)
+        self.assertIn('playbackOptions(q=True, max=True)', source)
+        self.assertIn('startSpin.valueChanged.connect', source)
+        self.assertIn('endSpin.valueChanged.connect', source)
+        self.assertIn('_refreshDriverStateF', source)
+        driver = inspect.getsource(ui.ThUiToolBoxTentacleSpring._refreshDriverStateF)
+        self.assertIn('startSpin.value()', driver)
+        self.assertIn('chainMatches', driver)
+
+    def test_picker_single_signal_and_missing_attrs(self):
+        section = inspect.getsource(ui.ThUiToolBoxTentacleSpring._installedSectionF)
+        self.assertNotIn('currentIndexChanged.connect(self._pickerChangedF)', section)
+        self.assertIn('activated', section)
+        apply = inspect.getsource(ui.ThUiToolBoxTentacleSpring._applyStateF)
+        self.assertIn('springAxisMode', apply)
+        self.assertIn('springEnabled', apply)
+        self.assertIn('_axisRowWidget', apply)
+        extend = inspect.getsource(ui.ThUiToolBoxTentacleSpring._extendChainF)
+        self.assertIn('_setChainGroupStateF', extend)
+        self.assertIn('安裝 / 更新', extend)
+        reset = inspect.getsource(ui.ThUiToolBoxTentacleSpring._resetF)
+        self.assertIn('_setChainGroupStateF(None)', reset)
+
+    def test_align_widths_and_style_fixes(self):
+        align = inspect.getsource(ui.ThUiToolBoxTentacleSpring._alignFieldWidthsF)
+        self.assertIn('findChildren', align)
+        self.assertIn('ThUiConfig.fieldLabelWidth * ThUiConfig.pxSize', align)
+        self.assertIn('setFixedWidth', align)
+        self.assertIn('ThUiConfig.pxF(58)', align)
+        show = inspect.getsource(ui.ThUiToolBoxTentacleSpring.showEvent)
+        self.assertIn('_alignFieldWidthsF', show)
+        self.assertIn('refreshF', show)
+        warn = inspect.getsource(ui.ThUiToolBoxTentacleSpring._warnStaticDriverF)
+        self.assertNotIn('只有平移不算', warn)
+        self.assertIn('沒有旋轉', warn)
+        installed = inspect.getsource(ui.ThUiToolBoxTentacleSpring._installedTextF)
+        self.assertIn('lastError', installed)
+        picker = inspect.getsource(ui.ThUiToolBoxTentacleSpring._syncInstalledPickerF)
+        self.assertIn("ThLanguage.tr('%02d  %s  ·  %d 節')", picker)
+        chainlist = inspect.getsource(ui.ThUiToolBoxTentacleSpring._setChainListF)
+        self.assertIn("ThLanguage.tr('%02d  %s（屬性）')", chainlist)
+        self.assertIn('_fullNodeF', chainlist)
+
+
 if __name__ == "__main__":
     unittest.main()

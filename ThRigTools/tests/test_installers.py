@@ -73,6 +73,16 @@ class TestInstallers(unittest.TestCase):
         self.assertIn("startswith('thRigToolsFiles.rig')", source)
         self.assertIn("已載入", source)
 
+    def test_main_installer_clears_integrated_tools_and_package_attrs(self):
+        """主工具內建三支工具：按鈕要一併清 UI／核心快取與父套件屬性。"""
+        source = _readF("install.py")
+        for name in ("thHairCard2Curve", "thHairCard2CurveUI",
+                     "thTentacleSpring", "thTentacleSpringUI",
+                     "thTentacleWave", "thTentacleWaveUI"):
+            self.assertIn(name, source)
+        self.assertIn("delattr(_pkg", source)
+        self.assertIn("topLevelWidgets", source)
+
     def test_tentacle_installers_close_windows_and_print_version(self):
         """按鈕要先關掉所有舊視窗、載入後印出版本（避免又看到舊版）。"""
         for name in ("install_tentacleWave.py", "install_tentacleSpring.py"):

@@ -123,6 +123,11 @@ MOTION_EPS_ROT = 0.5     # 判定「有動作」的旋轉門檻（度）
 MOTION_EPS_MOVE = 0.01   # 判定「有動作」的位移門檻（單位）
 AXIS_MODES = ["free", "x", "y", "z", "xy", "xz", "yz"]
 
+def QT_TRANSLATE_NOOP(context, sourceText):
+    """給 lupdate 掃描用的 no-op（本核心不 import Qt，執行期原樣回傳）。"""
+    return sourceText
+
+
 #: 情境預設：(id, 顯示名稱, {屬性: 值})。
 #: 只列可調的 6 個參數；`springEnabled` 與烘焙狀態不列入，套用時不會被打開或關掉。
 #: 數值是在 10 節（每節 2 單位）測試鏈、24 fps、根部平移 0→14→0 的案例上量的，
@@ -130,19 +135,19 @@ AXIS_MODES = ["free", "x", "y", "z", "xy", "xz", "yz"]
 #:   air  76° / 20°  、water 28° / 10°  、honey 20° / 3.8°
 #:   space 67° / 30° 、taut 1.4° / 0.2°
 SPRING_PRESETS = (
-    ("air", "一般大氣", {
+    ("air", QT_TRANSLATE_NOOP("ThLanguage", "一般大氣"), {
         "springStiffness": 0.50, "springDamping": 0.35, "springGain": 0.15,
         "springTipWeight": 0.85, "springMaxAngle": 45.0, "springMaxSpeed": 480.0}),
-    ("water", "水中", {
+    ("water", QT_TRANSLATE_NOOP("ThLanguage", "水中"), {
         "springStiffness": 0.30, "springDamping": 1.20, "springGain": 0.20,
         "springTipWeight": 0.65, "springMaxAngle": 55.0, "springMaxSpeed": 240.0}),
-    ("honey", "濃稠液體", {
+    ("honey", QT_TRANSLATE_NOOP("ThLanguage", "濃稠液體"), {
         "springStiffness": 0.10, "springDamping": 1.80, "springGain": 0.45,
         "springTipWeight": 0.55, "springMaxAngle": 60.0, "springMaxSpeed": 90.0}),
-    ("space", "無重力", {
+    ("space", QT_TRANSLATE_NOOP("ThLanguage", "無重力"), {
         "springStiffness": 0.40, "springDamping": 0.05, "springGain": 0.12,
         "springTipWeight": 0.80, "springMaxAngle": 45.0, "springMaxSpeed": 720.0}),
-    ("taut", "硬挺", {
+    ("taut", QT_TRANSLATE_NOOP("ThLanguage", "硬挺"), {
         "springStiffness": 1.20, "springDamping": 1.00, "springGain": 0.12,
         "springTipWeight": 0.50, "springMaxAngle": 20.0, "springMaxSpeed": 480.0}),
 )
@@ -159,6 +164,49 @@ S = {}
 
 def _shortNameF(node):
     return node.rsplit("|", 1)[-1].split(":")[-1]
+
+
+_ROTATE_ORDERS = (
+    om2.MEulerRotation.kXYZ,
+    om2.MEulerRotation.kYZX,
+    om2.MEulerRotation.kZXY,
+    om2.MEulerRotation.kXZY,
+    om2.MEulerRotation.kYXZ,
+    om2.MEulerRotation.kZYX,
+)
+
+
+def _rotateOrderF(node):
+    """節點自己的 rotateOrder（Maya 列舉 0..5 對應 OpenMaya 列舉）。"""
+    try:
+        index = int(cmds.getAttr(node + ".rotateOrder"))
+    except Exception:
+        index = 0
+    return _ROTATE_ORDERS[index] if 0 <= index < len(_ROTATE_ORDERS) else _ROTATE_ORDERS[0]
+
+
+def _eulerDegToQuatF(values, order):
+    return om2.MEulerRotation(
+        math.radians(float(values[0])),
+        math.radians(float(values[1])),
+        math.radians(float(values[2])),
+        order).asQuaternion()
+
+
+def _quatToEulerDegF(quat, order):
+    euler = quat.asEulerRotation().reorder(order)
+    return (math.degrees(euler.x), math.degrees(euler.y), math.degrees(euler.z))
+
+
+def _undoStateF():
+    """不 flush undo queue 的 undo 狀態查詢（state=True 會 flush 歷史）。"""
+    try:
+        return bool(cmds.undoInfo(q=True, stateWithoutFlush=True))
+    except Exception:
+        try:
+            return bool(cmds.undoInfo(q=True, swf=True))
+        except Exception:
+            return True
 
 
 def _matF(node):
@@ -266,15 +314,48 @@ def _writeMetaF(node, meta):
                  json.dumps(meta, ensure_ascii=False), type="string")
 
 
-def _dataNodeF(root):
-    """找回這個根控制器的資料節點（改名或重開場景都還找得到）。"""
-    if not cmds.objExists(root):
+def _uuidF(node):
+    try:
+        values = cmds.ls(node, uuid=True) or []
+        return values[0] if values else None
+    except Exception:
         return None
+
+
+def _nodeByUuidF(value):
+    if not value or not isinstance(value, str):
+        return None
+    try:
+        found = cmds.ls(value, long=True) or []
+        return found[0] if found else None
+    except Exception:
+        return None
+
+
+def _dataNodeF(root):
+    """找回這個根控制器的資料節點（重開場景、短名／完整路徑都能對到）。"""
+    if not root or not cmds.objExists(root):
+        return None
+    rootLong = _resolveNodeF(root, strict=False)
+    if not rootLong:
+        return None
+    rootUuid = _uuidF(rootLong)
     plugs = cmds.ls("*.%s" % DATA_ATTR) or []
     for plug in plugs:
         node = plug.split(".")[0]
         meta = _readMetaF(node)
-        if meta and meta.get("root") == root:
+        if not meta:
+            continue
+        if meta.get("rootUuid") and rootUuid and meta.get("rootUuid") == rootUuid:
+            return node
+        metaRoot = meta.get("root")
+        if not metaRoot:
+            continue
+        metaRootLong = _resolveNodeF(metaRoot, strict=False)
+        if metaRootLong == rootLong:
+            return node
+        # 舊資料沒有 rootUuid：meta 記的是短名而呼叫端給完整路徑時，用葉名比對
+        if metaRootLong is None and _shortNameF(metaRoot) == _shortNameF(rootLong):
             return node
     return None
 
@@ -485,6 +566,8 @@ def _rotationSpanF(node, start, end):
         return 0.0
     worst = 0.0
     base = None
+    if int(end) < int(start):
+        return 0.0
     step = max(1, int((int(end) - int(start)) / 24) or 1)
     frames = list(range(int(start), int(end) + 1, step))
     if frames and frames[-1] != int(end):
@@ -523,6 +606,8 @@ def _motionSpanF(node, start, end):
     """
     if not node or not cmds.objExists(node):
         return {"rotationDeg": 0.0, "translate": 0.0}
+    if int(end) < int(start):
+        return {"rotationDeg": 0.0, "translate": 0.0}
     step = max(1, int((int(end) - int(start)) / 24) or 1)
     rotation = 0.0
     translation = 0.0
@@ -530,7 +615,7 @@ def _motionSpanF(node, start, end):
     baseQuat = None
     basePos = None
     frames = list(range(int(start), int(end) + 1, step))
-    if frames[-1] != int(end):
+    if frames and frames[-1] != int(end):
         frames.append(int(end))
     for frame in frames:
         matrix = _matrixAtF(node, frame)   # DG context：不動時間軸，畫面不會被快轉
@@ -622,14 +707,21 @@ def _captureRestF(root, followers):
         parents.append(parentNames[0] if parentNames else None)
         parentMatrices.append([_matF(parentNames[0])[i] for i in range(16)]
                               if parentNames else [matrix[i] for i in range(16)])
+    if not positions:
+        # 沒有 follower（例如整條鏈都沒有動作時先佔位）→ 給一個空但合法的靜止資料
+        positions = [om2.MVector(0.0, 0.0, 0.0)]
     diffs = [positions[i + 1] - positions[i] for i in range(len(positions) - 1)]
     if diffs:
         diffs.append(diffs[-1])
     else:
-        diffs.append(om2.MVector(1.0, 0.0, 0.0))
-    if not positions:
-        # 沒有 follower（例如整條鏈都沒有動作時先佔位）→ 給一個空但合法的靜止資料
-        positions = [om2.MVector(0.0, 0.0, 0.0)]
+        # 只有 1 個 follower：rest 方向用「驅動源→follower」在驅動源局部座標的方向，
+        # 不要硬寫 (1,0,0)（會讓方向不是沿 X 的鏈彎錯軸）。
+        single = positions[0]
+        if single.length() > 1e-6:
+            direction = single.normal()
+        else:
+            direction = om2.MVector(1.0, 0.0, 0.0)
+        diffs.append(direction)
     inverseRoot = rm.inverse()
     rest = {
         "pos": [[p.x, p.y, p.z] for p in list(positions) + [positions[-1] + diffs[-1]]],
@@ -715,8 +807,8 @@ def _resetSimF(root, restorePose=True):
             continue
         try:
             euler = cmds.getAttr(follower + ".rotate")[0]
-            state["lastLocal"][follower] = om2.MEulerRotation(
-                *[math.radians(value) for value in euler]).asQuaternion()
+            state["lastLocal"][follower] = _eulerDegToQuatF(
+                euler, _rotateOrderF(follower))
         except Exception:
             continue
     state["Tprev"] = [(p.rotateBy(rq) + rp) for p in state["restPos"]]
@@ -815,8 +907,11 @@ def _stepF(root, dt):
                 points.append(prevPoint)
         prevPoint = points[-1]
 
-    undoState = cmds.undoInfo(q=True, state=True)
-    cmds.undoInfo(swf=False)
+    undoState = _undoStateF()
+    try:
+        cmds.undoInfo(swf=False)
+    except Exception:
+        undoState = None
     try:
         rootMatrix = rq.asMatrix()
         inverseRootMatrix = rq.inverse().asMatrix()
@@ -861,14 +956,19 @@ def _stepF(root, dt):
                     targetQuat = om2.MQuaternion.slerp(
                         previousQuat, targetQuat, stepLimit / swing)
             store[follower] = targetQuat
-            localEuler = targetQuat.asEulerRotation()
+            # 依 follower 自己的 rotateOrder 轉成歐拉角，非 XYZ 控制器才不會寫錯
+            localEuler = targetQuat.asEulerRotation().reorder(_rotateOrderF(follower))
             cmds.setAttr(follower + ".rotate",
                          math.degrees(localEuler.x),
                          math.degrees(localEuler.y),
                          math.degrees(localEuler.z))
             previousWorld = worldMatrix
     finally:
-        cmds.undoInfo(swf=undoState)
+        if undoState is not None:
+            try:
+                cmds.undoInfo(swf=undoState)
+            except Exception:
+                pass
 
     state["Tprev"] = targets
     state["ticks"] += 1
@@ -1023,7 +1123,12 @@ def _stopFastF(root):
 
 def _watchTickF(root):
     state = S.get(root)
-    if not state or not state["ready"] or state["baking"]:
+    if not state:
+        return
+    if not cmds.objExists(root) or not cmds.attributeQuery("springEnabled", n=root, ex=True):
+        _teardownF(root, removeData=False)
+        return
+    if not state["ready"] or state["baking"]:
         return
     if _isPlayingF():
         _startFastF(root)
@@ -1076,6 +1181,31 @@ def _wakeF(root):
         _tickF(root)
 
 
+def _ensureLiveStateF(root, meta=None, reset=False):
+    """S 沒有 live state（重開場景／S.clear）時，從 data node 的 meta 重建。"""
+    if not root or not cmds.objExists(root):
+        return None
+    state = S.get(root)
+    if state and state.get("ready"):
+        dataNode = state.get("dataNode")
+        if not dataNode or cmds.objExists(dataNode):
+            if meta is not None:
+                state["meta"] = meta
+            return state
+        _teardownF(root, removeData=False)
+    node = _dataNodeF(root)
+    if meta is None and node:
+        meta = _readMetaF(node)
+    if not meta:
+        return None
+    fresh = _stateFromMetaF(root, meta)
+    fresh["dataNode"] = node
+    S[root] = fresh
+    _resetSimF(root, restorePose=bool(reset))
+    _ensureEngineF(root)
+    return S.get(root)
+
+
 def _teardownF(root, removeData=False):
     state = S.pop(root, None)
     if not state:
@@ -1125,34 +1255,104 @@ def _installedRootsF():
     「節點還在、且屬性還在」的那些根。
     """
     roots = []
+    seenPaths = set()
     for root in list(S.keys()):
-        if cmds.objExists(root) and cmds.attributeQuery("springEnabled", n=root, ex=True):
-            roots.append(root)
+        state = S.get(root)
+        if (not cmds.objExists(root)
+                or not cmds.attributeQuery("springEnabled", n=root, ex=True)):
+            # 場景切換／根被刪：別留著計時器与 scriptJob
+            _teardownF(root, removeData=False)
+            continue
+        dataNode = (state or {}).get("dataNode")
+        if dataNode and not cmds.objExists(dataNode):
+            _teardownF(root, removeData=False)
+            continue
+        path = _resolveNodeF(root, strict=False) or root
+        if path in seenPaths:
+            continue
+        seenPaths.add(path)
+        roots.append(root)
     for node in cmds.ls("*" + DATA_SUFFIX + "*", type="network", long=False) or []:
-        root = (_readMetaF(node) or {}).get("root")
-        if root and root not in roots and cmds.objExists(root):
-            roots.append(root)
+        meta = _readMetaF(node) or {}
+        root = _nodeByUuidF(meta.get("rootUuid")) or meta.get("root")
+        if not root or not cmds.objExists(root):
+            continue
+        path = _resolveNodeF(root, strict=False) or root
+        if path in seenPaths:
+            continue
+        seenPaths.add(path)
+        roots.append(_displayNameF(_resolveNodeF(root, strict=False) or root))
     return roots
+
+
+def _canonicalInstalledRootF(name):
+    """把使用者給的名字（完整路徑／唯一短名／鏈上任一節）解析成安裝的根。"""
+    if not name:
+        return None
+    if not cmds.objExists(name):
+        return None
+    # 重名短名在這裡直接丟清楚錯誤，不要亂挑
+    targetLong = _resolveNodeF(name, strict=True)
+    targetUuid = _uuidF(targetLong)
+
+    def matchesF(nodeName):
+        if not nodeName or not cmds.objExists(nodeName):
+            return False
+        longName = _resolveNodeF(nodeName, strict=False)
+        if longName and targetLong and longName == targetLong:
+            return True
+        nodeUuid = _uuidF(nodeName) if longName else None
+        return bool(nodeUuid and targetUuid and nodeUuid == targetUuid)
+
+    def matchesMetaF(meta):
+        if not meta:
+            return False
+        if targetUuid:
+            if meta.get("rootUuid") and meta.get("rootUuid") == targetUuid:
+                return True
+            if targetUuid in [u for u in (meta.get("chainUuids") or []) if u]:
+                return True
+            if targetUuid in [u for u in (meta.get("followerUuids") or []) if u]:
+                return True
+        root = meta.get("root")
+        if root and matchesF(root):
+            return True
+        return any(matchesF(c) for c in (meta.get("chain") or []))
+
+    def resolveRootNameF(meta, fallback):
+        uuidRoot = _nodeByUuidF(meta.get("rootUuid"))
+        if uuidRoot:
+            return _displayNameF(uuidRoot)
+        return fallback
+
+    # 先查記憶體狀態（含 meta 的 chain）
+    for root, state in list(S.items()):
+        meta = state.get("meta") or {}
+        if not cmds.objExists(root) and not meta:
+            continue
+        if matchesMetaF(meta) or matchesF(root):
+            liveRoot = _nodeByUuidF(meta.get("rootUuid")) or root
+            if liveRoot and cmds.objExists(liveRoot):
+                return _displayNameF(_resolveNodeF(liveRoot, strict=False) or liveRoot)
+            return root
+    # 再查場景裡的 data node
+    for node in cmds.ls("*" + DATA_SUFFIX + "*", type="network", long=False) or []:
+        meta = _readMetaF(node) or {}
+        if matchesMetaF(meta):
+            root = meta.get("root")
+            if root and not cmds.objExists(root):
+                root = None
+            root = resolveRootNameF(meta, root or targetLong)
+            if root and cmds.objExists(root):
+                return root
+    return None
 
 
 def _findInstalledRootF(name):
     """把「根、或鏈上任何一節」對到真正安裝的根；找不到回 ``None``。"""
     if not name:
         return None
-    if name in S and cmds.objExists(name):
-        return name
-    for root, state in S.items():
-        if not cmds.objExists(root):
-            continue
-        chain = (state.get("meta") or {}).get("chain") or []
-        if name in chain:
-            return root
-    for node in cmds.ls("*" + DATA_SUFFIX + "*", type="network", long=False) or []:
-        meta = _readMetaF(node) or {}
-        root = meta.get("root")
-        if root and (name == root or name in (meta.get("chain") or [])):
-            return root
-    return None
+    return _canonicalInstalledRootF(name)
 
 
 def _resolveInstalledRootF(name, strict=False):
@@ -1241,65 +1441,147 @@ def thAddTentacleSpringF(rootCtrl=None, controls=None, replace=True,
         if not followers:
             followers = chain[1:]
 
-    node = _dataNodeF(root)
-    meta = _readMetaF(node) if node else None
-    if meta and not replace:
-        return {"ok": True, "existing": True, "root": root, "chain": chain,
-                "followers": followers, "dataNode": node}
-
-    created = []
-    if meta is None:
-        meta = {
-            "version": VERSION,
-            "root": root,
-            "createdAttrs": [],
-            "createdAt": time.strftime("%Y-%m-%d %H:%M:%S"),
-        }
-    created = _buildAttrsF(root, warnings)
-    meta.setdefault("createdAttrs", [])
-    for name in created:
-        if name not in meta["createdAttrs"]:
-            meta["createdAttrs"].append(name)
+    # 先驗證 overrides（型別／範圍）再碰場景：不能屬性建了一半才丟錯
+    defs = dict((name, (typ, default, low, high))
+                for name, typ, default, low, high, _nice in ROOT_ATTRS)
+    overrideValues = {}
     for key, value in overrides.items():
         if key not in ATTR_NAMES:
             raise ValueError("不認得的參數 %r；可用：%s" % (key, ATTR_NAMES))
-        if not cmds.attributeQuery(key, n=root, ex=True):
-            raise ValueError("控制器上沒有 %s" % key)
-        cmds.setAttr("%s.%s" % (root, key), value)
-
-    if node is None:
-        node = cmds.createNode("network",
-                               name=_uniqueNodeF(_shortNameF(root) + DATA_SUFFIX))
-        cmds.addAttr(node, ln=DATA_ATTR, dt="string")
+        typ, _default, low, high = defs[key]
         try:
-            cmds.setAttr(node + ".isHistoricallyInteresting", 0)
+            if typ == "bool":
+                checked = 1 if int(float(value)) else 0
+            elif typ == "enum":
+                checked = int(round(float(value)))
+                if not 0 <= checked < len(AXIS_MODES):
+                    raise ValueError("枚舉超出範圍")
+            else:
+                checked = float(value)
+                if checked < low or checked > high:
+                    raise ValueError("超出範圍")
         except Exception:
-            pass
+            raise ValueError("參數 %s 的值不合法：%r" % (key, value))
+        overrideValues[key] = checked
+
+    node = _dataNodeF(root)
+    metaOld = _readMetaF(node) if node else None
+    if metaOld and not replace:
+        return {"ok": True, "existing": True, "root": root, "chain": chain,
+                "followers": followers, "dataNode": node}
 
     previous = S.get(root)
-    if previous:
-        _teardownF(root, removeData=False)
+    attrsBefore = {}
+    for name in ATTR_NAMES:
+        if cmds.attributeQuery(name, n=root, ex=True):
+            try:
+                attrsBefore[name] = cmds.getAttr("%s.%s" % (root, name))
+            except Exception:
+                attrsBefore[name] = None
+    nodeNew = None
+    nodeExisted = bool(node)
+    oldMetaJson = None
+    if node and cmds.objExists(node) and cmds.attributeQuery(DATA_ATTR, n=node, ex=True):
+        try:
+            oldMetaJson = cmds.getAttr("%s.%s" % (node, DATA_ATTR))
+        except Exception:
+            oldMetaJson = None
+    created = []
+    meta = (json.loads(json.dumps(metaOld)) if metaOld else {
+        "version": VERSION,
+        "root": root,
+        "createdAttrs": [],
+        "createdAt": time.strftime("%Y-%m-%d %H:%M:%S"),
+    })
+    engine = {"timers": False, "jobs": []}
+    try:
+        created = _buildAttrsF(root, warnings)
+        meta.setdefault("createdAttrs", [])
+        for name in created:
+            if name not in meta["createdAttrs"]:
+                meta["createdAttrs"].append(name)
+        for key, value in overrideValues.items():
+            if not cmds.attributeQuery(key, n=root, ex=True):
+                raise ValueError("控制器上沒有 %s" % key)
+            cmds.setAttr("%s.%s" % (root, key), value)
 
-    if (recaptureRest or not meta.get("rest") or meta.get("chain") != chain
-            or meta.get("driver") != driver):
-        rest = _captureRestF(driver, followers)
-        meta["rest"] = rest
-    meta["chain"] = list(chain)
-    meta["followers"] = list(followers)
-    meta["driver"] = driver
-    meta["driverMode"] = mode
-    meta["driverDetail"] = detail
-    meta["driverMotion"] = dict(motion)
-    meta["toolVersion"] = __version__
-    meta["version"] = VERSION
-    meta["name"] = _shortNameF(node)
-    _writeMetaF(node, meta)
+        if node is None:
+            node = cmds.createNode("network",
+                                   name=_uniqueNodeF(_shortNameF(root) + DATA_SUFFIX))
+            nodeNew = node
+            cmds.addAttr(node, ln=DATA_ATTR, dt="string")
+            try:
+                cmds.setAttr(node + ".isHistoricallyInteresting", 0)
+            except Exception:
+                pass
 
-    state = _stateFromMetaF(root, meta)
-    state["dataNode"] = node
-    S[root] = state
-    _resetSimF(root)
-    engine = _ensureEngineF(root)
+        recaptureNeeded = bool(
+            not meta.get("bake") and (
+                recaptureRest or not meta.get("rest") or meta.get("chain") != chain
+                or meta.get("driver") != driver))
+        if recaptureNeeded:
+            if not recaptureRest and meta.get("rest"):
+                # 重抓 rest 前先把目前的模擬變形還原成舊 rest，避免把變形當新 rest
+                oldLocal = (meta["rest"].get("localRot") or {})
+                for nodeName, values in oldLocal.items():
+                    if not cmds.objExists(nodeName):
+                        continue
+                    try:
+                        cmds.setAttr(nodeName + ".rotate", float(values[0]),
+                                     float(values[1]), float(values[2]))
+                    except Exception:
+                        pass
+            meta["rest"] = _captureRestF(driver, followers)
+        meta["chain"] = list(chain)
+        meta["followers"] = list(followers)
+        meta["driver"] = driver
+        meta["driverMode"] = mode
+        meta["driverDetail"] = detail
+        meta["driverMotion"] = dict(motion)
+        meta["toolVersion"] = __version__
+        meta["version"] = VERSION
+        meta["name"] = _shortNameF(node)
+        meta["root"] = root
+        meta["rootUuid"] = _uuidF(root)
+        meta["chainUuids"] = [_uuidF(c) for c in chain]
+        meta["followerUuids"] = [_uuidF(c) for c in followers]
+        _writeMetaF(node, meta)
+
+        if previous:
+            _teardownF(root, removeData=False)
+        state = _stateFromMetaF(root, meta)
+        state["dataNode"] = node
+        S[root] = state
+        _resetSimF(root)
+        engine = _ensureEngineF(root)
+    except Exception:
+        # 回滾：這次新建的屬性／資料節點清掉；既有屬性值還原
+        if nodeNew and cmds.objExists(nodeNew):
+            try:
+                cmds.delete(nodeNew)
+            except Exception:
+                pass
+        elif nodeExisted and oldMetaJson is not None and cmds.objExists(node):
+            try:
+                cmds.setAttr("%s.%s" % (node, DATA_ATTR), oldMetaJson, type="string")
+            except Exception:
+                pass
+        for name in ATTR_NAMES:
+            if name in attrsBefore:
+                if attrsBefore[name] is not None and cmds.attributeQuery(name, n=root, ex=True):
+                    try:
+                        cmds.setAttr("%s.%s" % (root, name), attrsBefore[name])
+                    except Exception:
+                        pass
+            elif cmds.attributeQuery(name, n=root, ex=True):
+                try:
+                    cmds.deleteAttr("%s.%s" % (root, name))
+                except Exception:
+                    pass
+        if previous:
+            previous["ready"] = True
+            S[root] = previous
+        raise
 
     if not engine["timers"]:
         warnings.append("沒有 Qt 事件迴圈（batch／mayapy）：播放期間不會自動 tick；"
@@ -1331,18 +1613,21 @@ def thResetTentacleSpringF(rootCtrl):
     if not meta:
         raise RuntimeError("這條鏈還沒安裝跟隨模擬：%s" % root)
     followers = meta["followers"]
-    meta["rest"] = _captureRestF(root, followers)
+    driver = meta.get("driver") or root
+    # 與安裝／模擬一致：rest 是相對「驅動來源」的座標系，不是 root
+    meta["rest"] = _captureRestF(driver, followers)
     _writeMetaF(node, meta)
-    state = S.get(root)
-    if state:
-        state["meta"] = meta
-        rest = meta["rest"]
-        state["restPos"] = [om2.MVector(*p) for p in rest["pos"]]
-        state["restLen"] = list(rest["len"])
-        state["restDir"] = [om2.MVector(*d) for d in rest["dir"]]
-        state["restMat"] = [om2.MMatrix(m) for m in rest["mat"]]
-        state["restQuat"] = [_quatF(om2.MMatrix(m)) for m in rest["mat"]]
-        _resetSimF(root)
+    previous = S.get(root)
+    fresh = _stateFromMetaF(root, meta)
+    fresh["dataNode"] = node
+    if previous:
+        for key in ("jobs", "fast", "watch", "ticks", "settled", "enabledPrev",
+                    "lastFrame", "last", "lastLocal"):
+            fresh[key] = previous.get(key) if key in ("jobs", "fast", "watch") else fresh.get(key)
+    S[root] = fresh
+    if not previous:
+        _ensureEngineF(root)
+    _resetSimF(root)
     return {"ok": True, "root": root, "restCaptured": True}
 
 
@@ -1362,6 +1647,7 @@ def thSetTentacleSpringEnabledF(rootCtrl, enabled):
         raise RuntimeError("控制器上沒有 springEnabled：%s" % root)
     node = _dataNodeF(root)
     meta = _readMetaF(node) if node else {}
+    _ensureLiveStateF(root, meta or None)
     bake = (meta or {}).get("bake") or {}
     layer = bake.get("layer")
     cmds.setAttr(root + ".springEnabled", 1 if enabled else 0)
@@ -1405,6 +1691,7 @@ def thApplyTentacleSpringPresetF(rootCtrl, presetId):
             continue
         cmds.setAttr("%s.%s" % (root, name), value)
         applied[name] = value
+    _ensureLiveStateF(root)
     _wakeF(root)
     return {"ok": True, "root": root, "preset": wanted[0], "label": wanted[1],
             "applied": applied, "missing": missing}
@@ -1432,13 +1719,16 @@ def thGetTentacleSpringInfoF(rootCtrl=None):
     """回報目前安裝狀態；沒安裝回傳 ``None``。"""
     try:
         root = _resolveInstalledRootF(rootCtrl) or _resolveRootF(rootCtrl)
-    except ValueError:
+    except ValueError as exc:
+        if "名稱重複" in str(exc):
+            raise
         return None
     node = _dataNodeF(root)
     meta = _readMetaF(node) if node else None
     if not meta:
         return None
-    state = S.get(root)
+    # 重開場景／S 被清空時，讀 info 就把 live state 與引擎（batch 只有狀態）重建
+    state = _ensureLiveStateF(root, meta)
     info = {
         "root": root,
         "driver": meta.get("driver") or root,
@@ -1503,7 +1793,6 @@ def _refreshDriverF(root, meta, start, end):
         return None
     info = thResolveTentacleSpringDriverF(chain, start, end)
     followers = list(info["followers"]) or chain[1:]
-    node = state_dataNode = None
     modeChanged = info["mode"] != meta.get("driverMode")
     driverChanged = info["driver"] != meta.get("driver")
     meta["followers"] = followers
@@ -1518,7 +1807,8 @@ def _refreshDriverF(root, meta, start, end):
                 st["meta"] = meta
                 st["followers"] = followers
                 st["inert"] = (info["mode"] == "none")
-            node = st.get("dataNode") if st else None
+            # S 空時（重開場景）也要從 data node 找回並寫回 meta
+            node = ((st.get("dataNode") if st else None) or _dataNodeF(root))
             if node and cmds.objExists(node):
                 meta["driver"] = info["driver"]
                 _writeMetaF(node, meta)
@@ -1548,7 +1838,7 @@ def _refreshDriverF(root, meta, start, end):
         meta["driverMode"] = info["mode"]
         meta["driverDetail"] = info["detail"]
         meta["driverMotion"] = dict(info["motion"])
-        node = state.get("dataNode") if state else None
+        node = ((state.get("dataNode") if state else None) or _dataNodeF(root))
         if node and cmds.objExists(node):
             _writeMetaF(node, meta)
         if state is not None:
@@ -1591,13 +1881,18 @@ def thCheckTentacleSpringDriverF(rootCtrl=None, start=None, end=None):
     用來提示「你的動畫其實打在更上面」。
     """
     root = _resolveInstalledRootF(rootCtrl) or _resolveRootF(rootCtrl)
-    state = S.get(root) or {}
-    meta = state.get("meta") or (_readMetaF(_dataNodeF(root) or "") or {})
+    node = _dataNodeF(root)
+    meta = _readMetaF(node) if node else {}
+    state = _ensureLiveStateF(root, meta or None) or S.get(root) or {}
+    if not meta:
+        meta = state.get("meta") or {}
     driver = meta.get("driver") or root
     frameStart = int(start if start is not None
                      else cmds.playbackOptions(q=True, min=True))
     frameEnd = int(end if end is not None
                    else cmds.playbackOptions(q=True, max=True))
+    if frameEnd < frameStart:
+        raise ValueError("影格範圍不對：%s → %s" % (frameStart, frameEnd))
     step = max(1, int((frameEnd - frameStart) / 24) or 1)
     frames = list(range(frameStart, frameEnd + 1, step))
     if frames[-1] != frameEnd:
@@ -1721,6 +2016,9 @@ def thBakeTentacleSpringF(rootCtrl=None, start=None, end=None, layer=False,
                 "message": "已經有一份烘焙結果，請先 thClearTentacleSpringBakeF 清掉",
                 "bake": dict(meta["bake"])}
 
+    # 重開場景／S 空時先重建 live state（batch 不建 timer）
+    state = _ensureLiveStateF(root, meta)
+    meta = (state or {}).get("meta") or meta
     driver = _refreshDriverF(root, meta, frameStart, frameEnd)
     if driver is not None and driver["mode"] == "none":
         return {"ok": False, "reason": "driver_static",
@@ -1741,7 +2039,7 @@ def thBakeTentacleSpringF(rootCtrl=None, start=None, end=None, layer=False,
                                driver["rotationDeg"], hint)),
                 "driver": driver}
 
-    state = S.get(root) or _stateFromMetaF(root, meta)
+    state = _ensureLiveStateF(root, meta) or S.get(root) or _stateFromMetaF(root, meta)
     S.setdefault(root, state)
     state["meta"] = meta
     followers = state["followers"]
@@ -1762,6 +2060,12 @@ def thBakeTentacleSpringF(rootCtrl=None, start=None, end=None, layer=False,
                             % (frameStart, frameEnd, ", ".join(sorted(conflicts)))),
                 "conflicts": sorted(conflicts)}
 
+    undoOpened = False
+    try:
+        cmds.undoInfo(openChunk=True, chunkName="TentacleSpringBake")
+        undoOpened = True
+    except Exception:
+        undoOpened = False
     state["baking"] = True
     _stopFastF(root)
     current = cmds.currentTime(q=True)
@@ -1769,43 +2073,102 @@ def thBakeTentacleSpringF(rootCtrl=None, start=None, end=None, layer=False,
                           for axis in ("rotateX", "rotateY", "rotateZ")}
                for follower in followers}
     layerCreated = None
+    bake = None
     try:
-        if layer:
-            name = layerName or ("%s_springBake" % _shortNameF(root))
-            if cmds.objExists(name) and cmds.nodeType(name) == "animLayer":
-                raise RuntimeError("anim layer 已存在：%s，請先清除" % name)
-            layerCreated = cmds.animLayer(
-                name, override=True,
-                attribute=["%s.rotate" % follower for follower in followers])
-            if isinstance(layerCreated, (list, tuple)):
-                layerCreated = layerCreated[0]
-        data = _simulateRangeF(root, frameStart, frameEnd)
-        for follower in followers:
-            for frame, rot in data[follower]:
-                for axis, value in zip(("rotateX", "rotateY", "rotateZ"), rot):
-                    kwargs = {"at": axis, "t": frame, "v": value}
-                    if layerCreated:
-                        kwargs["animLayer"] = layerCreated
-                    cmds.setKeyframe(follower, **kwargs)
+        try:
+            if layer:
+                name = layerName or ("%s_springBake" % _shortNameF(root))
+                if cmds.objExists(name):
+                    kind = cmds.nodeType(name)
+                    if kind == "animLayer":
+                        raise RuntimeError("anim layer 已存在：%s，請先清除" % name)
+                    raise RuntimeError(
+                        "節點名稱 %s 已被非動畫層節點（%s）佔用，"
+                        "請用 layerName= 指定別的名字" % (name, kind))
+                layerCreated = cmds.animLayer(
+                    name, override=True,
+                    attribute=["%s.rotate" % follower for follower in followers])
+                if isinstance(layerCreated, (list, tuple)):
+                    layerCreated = layerCreated[0]
+            data = _simulateRangeF(root, frameStart, frameEnd)
+            for follower in followers:
+                for frame, rot in data[follower]:
+                    for axis, value in zip(("rotateX", "rotateY", "rotateZ"), rot):
+                        kwargs = {"at": axis, "t": frame, "v": value}
+                        if layerCreated:
+                            kwargs["animLayer"] = layerCreated
+                        cmds.setKeyframe(follower, **kwargs)
+            bake = {
+                "layer": layerCreated,
+                "start": frameStart,
+                "end": frameEnd,
+                "frames": frameEnd - frameStart + 1,
+                "followers": list(followers),
+                "previous": {follower: {axis: [list(k) for k in channels[(follower, axis)]]
+                                        for axis in ("rotateX", "rotateY", "rotateZ")}
+                             for follower in followers},
+                "restore": preBake,
+                "bakedAt": time.strftime("%Y-%m-%d %H:%M:%S"),
+                "version": __version__,
+            }
+            meta["bake"] = bake
+            _writeMetaF(node, meta)
+        except Exception:
+            # 失敗清理：刪掉本次建立的 anim layer；Base 還原範圍內原 key 與姿態
+            meta.pop("bake", None)
+            try:
+                if node and cmds.objExists(node):
+                    _writeMetaF(node, meta)
+            except Exception:
+                pass
+            if layerCreated and cmds.objExists(layerCreated):
+                try:
+                    if cmds.nodeType(layerCreated) == "animLayer":
+                        cmds.delete(layerCreated)
+                except Exception:
+                    pass
+            elif not layer:
+                for follower in followers:
+                    for axis in ("rotateX", "rotateY", "rotateZ"):
+                        plug = "%s.%s" % (follower, axis)
+                        if not cmds.objExists(plug):
+                            continue
+                        try:
+                            cmds.cutKey(follower, at=axis,
+                                        t=(frameStart, frameEnd))
+                        except Exception:
+                            pass
+                        for keyTime, value in channels[(follower, axis)]:
+                            if frameStart - 1e-6 <= keyTime <= frameEnd + 1e-6:
+                                try:
+                                    cmds.setKeyframe(follower, at=axis,
+                                                     t=keyTime, v=value)
+                                except Exception:
+                                    pass
+                for follower, perAxis in preBake.items():
+                    if not cmds.objExists(follower):
+                        continue
+                    try:
+                        cmds.setAttr(follower + ".rotate",
+                                     float(perAxis["rotateX"]),
+                                     float(perAxis["rotateY"]),
+                                     float(perAxis["rotateZ"]))
+                    except Exception:
+                        pass
+            raise
+        finally:
+            state["baking"] = False
+            try:
+                cmds.currentTime(current)
+            except Exception:
+                pass
     finally:
-        state["baking"] = False
-        cmds.currentTime(current)
+        if undoOpened:
+            try:
+                cmds.undoInfo(closeChunk=True)
+            except Exception:
+                pass
 
-    bake = {
-        "layer": layerCreated,
-        "start": frameStart,
-        "end": frameEnd,
-        "frames": frameEnd - frameStart + 1,
-        "followers": list(followers),
-        "previous": {follower: {axis: [list(k) for k in channels[(follower, axis)]]
-                                for axis in ("rotateX", "rotateY", "rotateZ")}
-                     for follower in followers},
-        "restore": preBake,
-        "bakedAt": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "version": __version__,
-    }
-    meta["bake"] = bake
-    _writeMetaF(node, meta)
     state["meta"] = meta
     state["frozen"] = True          # 播放交給烘焙曲線，引擎不疊加
     _resetSimF(root)
@@ -1825,9 +2188,14 @@ def thClearTentacleSpringBakeF(rootCtrl=None):
     bake = meta["bake"]
     removedLayer = None
     layer = bake.get("layer")
-    if layer and cmds.objExists(layer) and cmds.nodeType(layer) == "animLayer":
-        cmds.delete(layer)
-        removedLayer = layer
+    layerMissing = False
+    if layer:
+        # 烘在 anim layer：layer 被使用者手動刪掉時不可誤切 Base key
+        if cmds.objExists(layer) and cmds.nodeType(layer) == "animLayer":
+            cmds.delete(layer)
+            removedLayer = layer
+        else:
+            layerMissing = True
     else:
         for follower in bake.get("followers") or []:
             for axis in ("rotateX", "rotateY", "rotateZ"):
@@ -1862,12 +2230,15 @@ def thClearTentacleSpringBakeF(rootCtrl=None):
 
     meta.pop("bake", None)
     _writeMetaF(node, meta)
-    state = S.get(root)
+    state = _ensureLiveStateF(root, meta) or S.get(root)
     if state:
         state["meta"] = meta
         state["frozen"] = False
         _resetSimF(root, restorePose=False)
-    return {"ok": True, "root": root, "cleared": True, "layer": removedLayer}
+    message = ("動畫層 %s 已不存在（可能被手動刪除）：未改動 Base key" % layer
+               if layerMissing else "")
+    return {"ok": True, "root": root, "cleared": True, "layer": removedLayer,
+            "layerMissing": layerMissing, "message": message}
 
 
 def thRemoveAllTentacleSpringsF(clearBake=True):

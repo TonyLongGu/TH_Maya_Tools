@@ -90,6 +90,11 @@ def _length(points):
 
 def _resample(points, count):
     """依弧長重新取樣成 count 點。"""
+    count = int(count)
+    if count < 2:
+        raise ValueError("samples 至少要有 2 點，收到 %r" % (count,))
+    if not points:
+        raise ValueError("無法重新取樣空的路徑")
     if len(points) == 1:
         return [om.MVector(points[0]) for _ in range(count)]
     cumulative = [0.0]
@@ -241,6 +246,33 @@ def _principal_axis_line(points, shell_vertices, samples, mean_edge):
     return _resample(rows, samples)
 
 
+def _average_chains(chains, samples=12):
+    """把多條中軸鏈平均成一條。
+
+    各鏈長度可能不同：先各自依弧長重取樣成同樣點數、方向對齊後再逐點平均，
+    每個位置都有所有鏈覆蓋，不會像舊版只除以鏈數而讓尾端往原點縮／折返。
+    """
+    if not chains:
+        return []
+    target = max(2, int(samples))
+    resampled = [_resample(chain, target) for chain in chains]
+    base = resampled[0]
+    aligned = [base]
+    for other in resampled[1:]:
+        direct = ((other[0] - base[0]).length()
+                  + (other[-1] - base[-1]).length())
+        flipped = ((other[-1] - base[0]).length()
+                   + (other[0] - base[-1]).length())
+        aligned.append(list(reversed(other)) if flipped < direct else other)
+    acc = []
+    for index in range(target):
+        point = om.MVector()
+        for chain in aligned:
+            point += chain[index]
+        acc.append(point / len(aligned))
+    return _resample(acc, target)
+
+
 def _centerline(points, edges, shell_vertices, samples=12):
     adjacency = defaultdict(list)
     boundary = set()
@@ -295,14 +327,7 @@ def _centerline(points, edges, shell_vertices, samples=12):
                 chains.append(_cross_section_centers(points, shell_vertices, path, radius))
         if chains:
             if len(chains) > 1:
-                base = chains[0]
-                acc = [om.MVector(base[i]) for i in range(len(base))]
-                for other in chains[1:]:
-                    if (other[0] - base[0]).length() > (other[-1] - base[0]).length():
-                        other = list(reversed(other))
-                    for i in range(min(len(other), len(acc))):
-                        acc[i] += other[i]
-                acc = [p / len(chains) for p in acc]
+                acc = _average_chains(chains, samples)
             else:
                 acc = chains[0]
             if len(acc) >= 2:
@@ -350,35 +375,78 @@ def _orient(line, mode, scalp_fn):
 
 # ---------------------------------------------------------------- 主流程
 
+def _long_name(node):
+    """把節點解析成唯一長路徑；同名無法分辨時回原值。"""
+    if not node:
+        return node
+    try:
+        matches = cmds.ls(node, long=True) or []
+    except (ValueError, RuntimeError):
+        matches = []
+    if len(matches) == 1:
+        return matches[0]
+    return node
+
+
 def _visible_shape(mesh):
-    shapes = [s for s in (cmds.listRelatives(mesh, ad=True, type="mesh", f=False) or [])
+    # 用 fullPath=True：同名 shape 時才會拿到唯一、可用的長路徑
+    shapes = [s for s in (cmds.listRelatives(mesh, ad=True, type="mesh", fullPath=True) or [])
               if not cmds.getAttr(s + ".intermediateObject")]
     return shapes[0] if shapes else None
 
 
 def _default_prefix(mesh):
-    return mesh.split("_")[0]
+    return mesh.rsplit("|", 1)[-1].split(":")[-1].split("_")[0]
 
 
 def _unique_group(base):
     """同名群組已存在且有內容時，改用 base1 / base2 …，避免重跑時疊進舊資料。"""
+    if not cmds.ls(base, long=True):
+        return base
     if not cmds.objExists(base):
         return base
     if not (cmds.listRelatives(base, children=True) or []):
         return base
     index = 1
-    while cmds.objExists("%s%d" % (base, index)):
+    while cmds.ls("%s%d" % (base, index), long=True):
         index += 1
     return "%s%d" % (base, index)
 
 
 def _unique_name(base):
-    if not cmds.objExists(base):
+    if not cmds.ls(base, long=True):
         return base
     index = 1
-    while cmds.objExists("%s_%d" % (base, index)):
+    while cmds.ls("%s_%d" % (base, index), long=True):
         index += 1
     return "%s_%d" % (base, index)
+
+
+def _resolve_group_name(group, mesh):
+    """取得明確的輸出群組名：新群組用建立時回傳的名字，既有群組用唯一解析。"""
+    if group:
+        matches = cmds.ls(group, long=True) or []
+        if not matches:
+            raise RuntimeError("找不到指定的群組：%s" % group)
+        if len(matches) > 1:
+            raise RuntimeError(
+                "群組名稱重複，無法判斷是哪一個：%s（%s）"
+                % (group, "、".join(matches[:4])))
+        resolved = matches[0]
+        short = resolved.rsplit("|", 1)[-1]
+        return group if group == short else resolved
+    meshLeaf = mesh.rsplit("|", 1)[-1]
+    base = _unique_group(meshLeaf + "_NURBS_grp")
+    matches = cmds.ls(base, long=True) or []
+    if not matches:
+        created = cmds.group(empty=True, name=base)
+        # cmds.group 回傳的就是建立成功的唯一名字（不再用 ls(group_name)[0] 猜）
+        return created.rsplit("|", 1)[-1] if created else base
+    if len(matches) > 1:
+        raise RuntimeError(
+            "群組名稱重複，無法判斷是哪一個：%s（%s）"
+            % (base, "、".join(matches[:4])))
+    return matches[0].rsplit("|", 1)[-1]
 
 
 def thConvertHairCardMeshF(mesh, samples=DEFAULT_SAMPLES, min_len=DEFAULT_MIN_LEN,
@@ -389,6 +457,9 @@ def thConvertHairCardMeshF(mesh, samples=DEFAULT_SAMPLES, min_len=DEFAULT_MIN_LE
     回傳的 dict 至少含：``mesh``、``group``、``curves``、``skipped``、
     ``length_min``、``length_max``、``offset_median``、``offset_max``。
     """
+    samples = int(samples)
+    if samples < 2:
+        raise ValueError("samples 至少要有 2 點，收到 %r" % (samples,))
     shape = _visible_shape(mesh)
     if not shape:
         raise RuntimeError("找不到 mesh shape：%s" % mesh)
@@ -398,17 +469,15 @@ def thConvertHairCardMeshF(mesh, samples=DEFAULT_SAMPLES, min_len=DEFAULT_MIN_LE
     # 依「最小頂點索引」排序，輸出順序穩定、可重跑
     shells.sort(key=min)
 
-    group_name = group or _unique_group(mesh + "_NURBS_grp")
-    if not cmds.objExists(group_name):
-        cmds.group(empty=True, name=group_name)
-    group_name = cmds.ls(group_name, long=False)[0]
+    group_name = _resolve_group_name(group, mesh)
 
-    scalp_fn = _closest_distance_fn(scalp) if (scalp and cmds.objExists(scalp)) else None
+    scalp_fn = _closest_distance_fn(_long_name(scalp)) if (scalp and cmds.objExists(scalp)) else None
     surface_fn = _closest_distance_fn(shape)
     base_prefix = prefix or _default_prefix(mesh)
 
     made, lengths, deviations = [], [], []
     skipped = 0
+    cancelled = False
 
     cmds.progressWindow(title="髮片轉曲線", progress=0,
                         status="%s：%d 張卡片" % (mesh, len(shells)),
@@ -416,6 +485,9 @@ def thConvertHairCardMeshF(mesh, samples=DEFAULT_SAMPLES, min_len=DEFAULT_MIN_LE
     try:
         for index, shell in enumerate(shells):
             if cmds.progressWindow(query=True, isCancelled=True):
+                cancelled = True
+                # 已建立的曲線保留；剩下沒處理的卡片算跳過，統計才一致
+                skipped += len(shells) - index
                 break
             cmds.progressWindow(edit=True,
                                 progress=int(100.0 * index / max(1, len(shells))),
@@ -446,6 +518,7 @@ def thConvertHairCardMeshF(mesh, samples=DEFAULT_SAMPLES, min_len=DEFAULT_MIN_LE
         "length_max": round(max(lengths), 2) if lengths else 0.0,
         "offset_median": round(sorted(deviations)[len(deviations) // 2], 2) if deviations else 0.0,
         "offset_max": round(max(deviations), 2) if deviations else 0.0,
+        "cancelled": cancelled,
     }
     if verbose:
         print("[HairCard2Curve] {mesh}: {curves} 條（跳過 {skipped}）、"
@@ -462,7 +535,10 @@ def thConvertSelectedHairCardsF(samples=DEFAULT_SAMPLES, min_len=DEFAULT_MIN_LEN
     回傳每個 mesh 一份統計 dict 的 list（同 ``thConvertHairCardMeshF``）。
     整批轉換包在同一個 undo chunk 裡，按一次 Ctrl+Z 就全部還原。
     """
-    selection = cmds.ls(selection=True) or []
+    samples = int(samples)
+    if samples < 2:
+        raise ValueError("samples 至少要有 2 點，收到 %r" % (samples,))
+    selection = cmds.ls(selection=True, long=True) or []
     if not selection:
         cmds.warning("先選取要轉換的髮片 mesh。")
         return []
@@ -470,7 +546,7 @@ def thConvertSelectedHairCardsF(samples=DEFAULT_SAMPLES, min_len=DEFAULT_MIN_LEN
     meshes = []
     for node in selection:
         if cmds.nodeType(node) == "mesh":
-            parent = cmds.listRelatives(node, parent=True, f=False)
+            parent = cmds.listRelatives(node, parent=True, fullPath=True)
             node = parent[0] if parent else node
         if cmds.nodeType(node) == "transform" and _visible_shape(node):
             if node not in meshes:
@@ -489,12 +565,31 @@ def thConvertSelectedHairCardsF(samples=DEFAULT_SAMPLES, min_len=DEFAULT_MIN_LEN
                 results.append(thConvertHairCardMeshF(
                     mesh, samples=samples, min_len=min_len, orient=orient,
                     scalp=scalp, prefix=prefix, group=group, verbose=verbose))
+            except Exception as exc:
+                # 單一 mesh 失敗不影響後面：記一筆失敗摘要，UI 才能顯示哪個失敗
+                results.append({
+                    "mesh": mesh,
+                    "group": None,
+                    "curves": 0,
+                    "skipped": 0,
+                    "length_min": 0.0,
+                    "length_max": 0.0,
+                    "offset_median": 0.0,
+                    "offset_max": 0.0,
+                    "cancelled": False,
+                    "error": str(exc),
+                })
+                if verbose:
+                    print("[HairCard2Curve] 失敗：%s（%s）" % (mesh, exc))
             finally:
                 cmds.progressWindow(endProgress=True)
     finally:
         cmds.undoInfo(closeChunk=True)
 
     total = sum(r["curves"] for r in results)
+    failed = [r for r in results if r.get("error")]
     if verbose:
-        print("[HairCard2Curve] 完成：%d 個 mesh、共 %d 條曲線" % (len(results), total))
+        print("[HairCard2Curve] 完成：%d 個 mesh、共 %d 條曲線%s" % (
+            len(results), total,
+            ("、%d 個失敗" % len(failed)) if failed else ""))
     return results

@@ -15,14 +15,19 @@
 
 | 工具 | UI 模組 | 獨立視窗 | 併進主工具列 | 文件 |
 |---|---|---|---|---|
-| 觸手波動 | `thRigToolsFiles.thTentacleWaveUI` | `thShowTentacleWaveWindowF()` | `ThUiToolBoxTentacleWave(layout, False)` | [thTentacleWaveUI.md](thTentacleWaveUI.md) |
-| 觸手跟隨模擬 | `thRigToolsFiles.thTentacleSpringUI` | `thShowTentacleSpringWindowF()` | `ThUiToolBoxTentacleSpring(layout, False)` | [thTentacleSpring.md](thTentacleSpring.md) |
+| 觸手波動 | `thRigToolsFiles.thTentacleWaveUI` | `thShowTentacleWaveWindowF()` | `ThUiToolBoxTentacleWave(layout, False)`（主工具「動畫」分頁，Dynamics outliner 之後、平滑動畫曲線之前） | [thTentacleWaveUI.md](thTentacleWaveUI.md) |
+| 觸手跟隨模擬 | `thRigToolsFiles.thTentacleSpringUI` | `thShowTentacleSpringWindowF()` | `ThUiToolBoxTentacleSpring(layout, False)`（主工具「動畫」分頁，與 Wave 相鄰） | [thTentacleSpring.md](thTentacleSpring.md) |
+| 髮片轉曲線 | `thRigToolsFiles.thHairCard2CurveUI` | `thShowHairCard2CurveWindowF()` | `ThUiToolBoxHairCard2Curve(layout, False)`（主工具「通用」分頁） | [thHairCard2Curve.py](../../ThRigTools/thRigToolsFiles/thHairCard2Curve.py) |
 
 UI 模組是唯一允許 import `rig` 的例外（它要用 `ThUiOther`／`ThUiToolBox`）；
-工具本體 `thTentacleWave.py`／`thTentacleSpring.py` 仍然只依賴 `maya.cmds`。
+工具本體 `thTentacleWave.py`／`thTentacleSpring.py`／`thHairCard2Curve.py` 仍然只依賴 `maya.cmds`。
 
-兩個觸手工具都有 shelf 安裝檔：`install_tentacleWave.py`／`install_tentacleSpring.py`
-（拖進 Maya 視窗就多一顆按鈕，`thRemoveMenusF()` 移除）。
+三支工具現在都由主工具 `install.py` 的 shelf 按鈕直接載入（包含在 `ThUiMain` 的
+「通用」／「動畫」分頁，右上角 `+` 仍可另開小視窗）。舊的三支獨立安裝檔
+`install_tentacleWave.py`／`install_tentacleSpring.py`／`install_hairCard2Curve.py`
+保留為 legacy 入口，按下去仍開各自的獨立視窗（不改既有 shelf 按鈕，`thRemoveMenusF()` 移除）。
+`install.py` 按主按鈕時會一併清掉 `thRigToolsFiles.rig*` 與這三支工具的 UI／核心模組快取
+（含父套件屬性）並關閉舊獨立視窗，所以改過程式、UI Size 或語系後按主按鈕就是最新版。
 
 ## 載入方式（共通）
 

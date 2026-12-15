@@ -157,6 +157,28 @@ STATUS_COLOR_ERROR = 'rgb(220,150,140)'
 STATUS_BREAK_CHARS = '|_/\\:.'
 
 
+def _fullNodeF(node):
+    """盡量解析成場景中的完整 DAG 路徑（UI_STYLE：UserRole 存完整名）。"""
+    if not node:
+        return node
+    try:
+        matches = cmds.ls(node, long=True) or []
+        if len(matches) == 1:
+            return matches[0]
+    except Exception:
+        pass
+    return node
+
+
+def _sameNodeF(a, b):
+    if not a or not b:
+        return False
+    try:
+        return _fullNodeF(a) == _fullNodeF(b)
+    except Exception:
+        return a == b
+
+
 def _breakableTextF(text, breakChars=None):
     """在分隔符後面插入零寬空白（U+200B），讓長節點名可以在分隔處換行。
 
@@ -272,6 +294,7 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         self._fieldRows = []
         self._rows = {}
         self._bakeInfo = None
+        self._shownOnce = False
         self._buildUiF()
 
     # ---------------------------------------------------------- 介面組裝
@@ -301,8 +324,8 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         group = QtWidgets.QGroupBox(ThLanguage.tr('場景中已安裝的效果'))
         layout = QtWidgets.QVBoxLayout()
         layout.setContentsMargins(
-            ThUiConfig.pxF(4), ThUiConfig.pxF(4),
-            ThUiConfig.pxF(4), ThUiConfig.pxF(4))
+            4 * ThUiConfig.pxSize, 4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize, 4 * ThUiConfig.pxSize)
         layout.setSpacing(2 * ThUiConfig.pxSize)
         group.setLayout(layout)
         self.layout.addWidget(group)
@@ -321,13 +344,12 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         row.addWidget(self.rescanButton)
         self.removeAllButton = ThUiAppPushButton(ThLanguage.tr('移除全部'))
         self.removeAllButton.setToolTip(ThLanguage.tr(
-            '把場景裡**所有**這套工具的安裝一次拆掉（屬性、資料節點、烘焙 key）；'
+            '把場景裡所有這套工具的安裝一次拆掉（屬性、資料節點、烘焙 key）；'
             '不會刪控制器或骨架'))
         row.addWidget(self.removeAllButton)
         layout.addLayout(row)
 
-        self.picker.currentIndexChanged.connect(self._pickerChangedF)
-        # 使用者「再點一次同一套」也要載入（currentIndexChanged 不會響），用 activated
+        # 只用 activated：選不同項或「再點同一項」都只載入一次
         try:
             self.picker.activated[int].connect(self._pickerChangedF)
         except Exception:
@@ -343,8 +365,8 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         group = QtWidgets.QGroupBox(ThLanguage.tr('控制器（依選取順序）'))
         layout = QtWidgets.QVBoxLayout()
         layout.setContentsMargins(
-            ThUiConfig.pxF(4), ThUiConfig.pxF(4),
-            ThUiConfig.pxF(4), ThUiConfig.pxF(4))
+            4 * ThUiConfig.pxSize, 4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize, 4 * ThUiConfig.pxSize)
         layout.setSpacing(2 * ThUiConfig.pxSize)
         group.setLayout(layout)
         self.layout.addWidget(group)
@@ -372,14 +394,18 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         self.loadButton = ThUiAppPushButton(ThLanguage.tr('讀取選取'))
         self.loadButton.setToolTip(ThLanguage.tr(
             '在場景裡依順序選好控制器（根 → 尾）再按這裡；只選一個就沿階層自動抓整串'))
-        rowButtons.addWidget(self.loadButton)
+        rowButtons.addWidget(self.loadButton, 1)
         self.extendButton = ThUiAppPushButton(ThLanguage.tr('補齊下游'))
         self.extendButton.setToolTip(ThLanguage.tr(
             '只選了鏈的前幾節時，從最後一節往下自動補齊（預設不自動做）'))
-        rowButtons.addWidget(self.extendButton)
+        rowButtons.addWidget(self.extendButton, 1)
         self.selectButton = ThUiAppPushButton(ThLanguage.tr('選取鏈'))
         self.selectButton.setToolTip(ThLanguage.tr('在場景裡選起清單中的控制器'))
-        rowButtons.addWidget(self.selectButton)
+        rowButtons.addWidget(self.selectButton, 1)
+        maxButtonWidth = max(b.sizeHint().width()
+                             for b in (self.loadButton, self.extendButton, self.selectButton))
+        for chainButton in (self.loadButton, self.extendButton, self.selectButton):
+            chainButton.setMinimumWidth(maxButtonWidth)
         layout.addLayout(rowButtons)
 
         self.loadButton.clicked.connect(self._loadSelectionF)
@@ -412,7 +438,7 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
     @staticmethod
     def _driverTextF(text):
         """驅動來源的顯示文字：固定用「驅動來源：內容」單行格式。"""
-        return '%s：%s' % (ThLanguage.tr('驅動來源'), text)
+        return ThLanguage.tr('%s：%s') % (ThLanguage.tr('驅動來源'), text)
 
     def _statusSectionF(self):
         self.statusLabel = ThUiLabelAnnotation('')
@@ -428,18 +454,21 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         group = QtWidgets.QGroupBox(ThLanguage.tr('參數（存在根控制器上）'))
         outer = QtWidgets.QVBoxLayout()
         outer.setContentsMargins(
-            ThUiConfig.pxF(4), ThUiConfig.pxF(4),
-            ThUiConfig.pxF(4), ThUiConfig.pxF(4))
+            4 * ThUiConfig.pxSize, 4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize, 4 * ThUiConfig.pxSize)
         outer.setSpacing(2 * ThUiConfig.pxSize)
         group.setLayout(outer)
         self.layout.addWidget(group)
         self._paramGroup = group
 
+        presetRowWidget = QtWidgets.QWidget()
         rowPreset = QtWidgets.QHBoxLayout()
         rowPreset.setContentsMargins(0, 0, 0, 0)
         rowPreset.setSpacing(2 * ThUiConfig.pxSize)
+        presetRowWidget.setLayout(rowPreset)
+        outer.addWidget(presetRowWidget)
+        self._fieldRows.append(presetRowWidget)
         presetLabel = ThUiFieldLabel(ThLanguage.tr('情境預設'))
-        self._fieldRows.append(presetLabel)
         rowPreset.addWidget(presetLabel)
         self.presetCombo = ThUiComboBox()
         self.presetCombo.setSizeAdjustPolicy(
@@ -454,7 +483,6 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         self.presetButton.setToolTip(ThLanguage.tr(
             '套用這組參數到根控制器（一次 undo 可還原）'))
         rowPreset.addWidget(self.presetButton)
-        outer.addLayout(rowPreset)
         self.presetButton.clicked.connect(self._applyPresetF)
 
         self.enabledCheck = QtWidgets.QCheckBox(ThLanguage.tr('啟用跟隨模擬'))
@@ -473,55 +501,64 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
                 row.setToolTip(ThLanguage.tr(FIELD_TOOLTIPS[name]))
             outer.addWidget(row)
 
+        axisRowWidget = QtWidgets.QWidget()
         rowAxis = QtWidgets.QHBoxLayout()
         rowAxis.setContentsMargins(0, 0, 0, 0)
         rowAxis.setSpacing(2 * ThUiConfig.pxSize)
+        axisRowWidget.setLayout(rowAxis)
+        outer.addWidget(axisRowWidget)
+        self._fieldRows.append(axisRowWidget)
+        self._axisRowWidget = axisRowWidget
         axisLabel = ThUiFieldLabel(ThLanguage.tr('影響軸'))
-        self._fieldRows.append(axisLabel)
         rowAxis.addWidget(axisLabel)
         self.axisCombo = ThUiComboBox()
         for value, text in AXIS_MODE_LABELS:
             self.axisCombo.addItem(ThLanguage.tr(text), value)
         self.axisCombo.setToolTip(ThLanguage.tr('只讓指定軸向的彎曲生效（根控制器局部座標）'))
         rowAxis.addWidget(self.axisCombo, 1)
-        outer.addLayout(rowAxis)
         self.axisCombo.currentIndexChanged.connect(self._axisChangedF)
 
         # 標籤欄與數值框寬度全區統一（2026-11-14 使用者定案）：
         # 由最長的那個標籤決定欄寬，其餘同寬右對齊；數值框固定寬度，
-        # 滑桿起點與數值框起點才會整排對齊。字寬用 QFontMetrics 算，
-        # 不用 sizeHint（面板第一次顯示前，sizeHint 還是預設最小值）。
+        # 滑桿起點與數值框起點才會整排對齊。showEvent 字型 polish 後再量。
         self._alignFieldWidthsF()
 
     def _alignFieldWidthsF(self):
-        labels = ([row.label for row in self._rows.values()]
-                  + [label for label in self._fieldRows
-                     if isinstance(label, ThUiFieldLabel)])
+        labels = QtWidgets.QWidget.findChildren(self, ThUiFieldLabel)
         if not labels:
             return
-        metrics = labels[0].fontMetrics()
-        try:
-            width = max(metrics.horizontalAdvance(label.text())
-                        for label in labels) + 8
-        except AttributeError:      # PySide2 舊版沒有 horizontalAdvance
-            width = max(metrics.width(label.text()) for label in labels) + 8
+        width = 0
         for label in labels:
-            label.setMinimumWidth(width)
-            label.setMaximumWidth(width)
-        spinWidth = int(58 * ThUiConfig.pxSize)
-        for row in self._rows.values():
-            row.spin.setMinimumWidth(spinWidth)
-            row.spin.setMaximumWidth(spinWidth)
+            metrics = label.fontMetrics()
+            try:
+                advance = metrics.horizontalAdvance(label.text())
+            except AttributeError:      # PySide2 舊版沒有 horizontalAdvance
+                advance = metrics.width(label.text())
+            width = max(width, advance)
+        width = max(width, ThUiConfig.fieldLabelWidth * ThUiConfig.pxSize)
+        width += 3 * ThUiConfig.pxSize          # QSS 的 padding-right
+        for label in labels:
+            label.setFixedWidth(width)
+        spinWidth = ThUiConfig.pxF(58)
+        spins = [row.spin for row in self._rows.values()]
+        for name in ('startSpin', 'endSpin'):
+            spin = getattr(self, name, None)
+            if spin is not None:
+                spins.append(spin)
+        for spin in spins:
+            spin.setMinimumWidth(spinWidth)
+            spin.setMaximumWidth(spinWidth)
 
     def showEvent(self, event):
         try:
             super().showEvent(event)
         except Exception:
             pass
-        # 顯示後字型才定案，寬度重算一次（只做一次）
-        if not getattr(self, '_fieldWidthsAligned', False):
-            self._alignFieldWidthsF()
-            self._fieldWidthsAligned = True
+        # 顯示後字型才 polish 定案，寬度每次 show 都重算（UI Size／字型可變）
+        self._alignFieldWidthsF()
+        if not self._shownOnce:
+            self._shownOnce = True
+            self.refreshF()
 
     def _actionSectionF(self):
         layout = QtWidgets.QHBoxLayout()
@@ -535,7 +572,7 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         layout.addWidget(self.removeButton)
         self.resetButton = ThUiAppPushButton(ThLanguage.tr('重置'))
         self.resetButton.setToolTip(ThLanguage.tr(
-            '清空清單、參數回到預設值、狀態列清空；只重置這個面板，'
+            '重置清單、參數回到預設值、狀態列；只重置這個面板，'
             '場景裡的安裝不會被拆（要拆按「移除」）'))
         layout.addWidget(self.resetButton)
         self.layout.addLayout(layout)
@@ -552,27 +589,37 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         group = QtWidgets.QGroupBox(ThLanguage.tr('烘焙'))
         outer = QtWidgets.QVBoxLayout()
         outer.setContentsMargins(
-            ThUiConfig.pxF(4), ThUiConfig.pxF(4),
-            ThUiConfig.pxF(4), ThUiConfig.pxF(4))
+            4 * ThUiConfig.pxSize, 4 * ThUiConfig.pxSize,
+            4 * ThUiConfig.pxSize, 4 * ThUiConfig.pxSize)
         outer.setSpacing(2 * ThUiConfig.pxSize)
         group.setLayout(outer)
         self.layout.addWidget(group)
         self._bakeGroup = group
 
+        bakeRangeWidget = QtWidgets.QWidget()
         rowRange = QtWidgets.QHBoxLayout()
         rowRange.setContentsMargins(0, 0, 0, 0)
         rowRange.setSpacing(2 * ThUiConfig.pxSize)
+        bakeRangeWidget.setLayout(rowRange)
+        outer.addWidget(bakeRangeWidget)
+        self._fieldRows.append(bakeRangeWidget)
         startLabel = ThUiFieldLabel(ThLanguage.tr('起始格'))
-        self._fieldRows.append(startLabel)
         rowRange.addWidget(startLabel)
         self.startSpin = ThUiSpinBox(min_=-10000, max_=10000)
         rowRange.addWidget(self.startSpin)
         endLabel = ThUiFieldLabel(ThLanguage.tr('結束格'))
-        self._fieldRows.append(endLabel)
         rowRange.addWidget(endLabel)
         self.endSpin = ThUiSpinBox(min_=-10000, max_=10000)
         rowRange.addWidget(self.endSpin)
-        outer.addLayout(rowRange)
+        # 建構當下就填入播放範圍（嵌入主工具時不會停在 0–0）
+        try:
+            self.startSpin.setValue(int(cmds.playbackOptions(q=True, min=True)))
+            self.endSpin.setValue(int(cmds.playbackOptions(q=True, max=True)))
+        except Exception:
+            self.startSpin.setValue(1)
+            self.endSpin.setValue(120)
+        self.startSpin.valueChanged.connect(lambda _v: self._refreshDriverStateF())
+        self.endSpin.valueChanged.connect(lambda _v: self._refreshDriverStateF())
 
         self.layerCheck = QtWidgets.QCheckBox(ThLanguage.tr('烘到獨立 anim layer'))
         self.layerCheck.setToolTip(ThLanguage.tr('Base 層的既有動畫完全不受影響；清除時整層刪掉'))
@@ -655,6 +702,7 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
             return
         roots = ts.thGetInstalledTentacleSpringRootsF()
         current = self._root or (picker.currentData() if picker.count() else None)
+        currentLong = _fullNodeF(current) if current else None
         self._syncingPicker = True
         try:
             picker.clear()
@@ -669,16 +717,16 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
             picker.setEnabled(True)
             self.removeAllButton.setEnabled(True)
             self.removeAllButton.setToolTip(ThLanguage.tr(
-                '把場景裡**所有**這套工具的安裝一次拆掉（屬性、資料節點、烘焙 key）；'
+                '把場景裡所有這套工具的安裝一次拆掉（屬性、資料節點、烘焙 key）；'
                 '不會刪控制器或骨架'))
             index = 0
             for order, root in enumerate(roots):
                 info = ts.thGetTentacleSpringInfoF(root) or {}
-                label = '%02d  %s  ·  %d 節' % (
+                label = ThLanguage.tr('%02d  %s  ·  %d 節') % (
                     order + 1, root.rsplit('|', 1)[-1], len(info.get('chain') or []))
                 picker.addItem(label, root)
                 picker.setItemData(order, root, QtCore.Qt.ToolTipRole)
-                if root == current:
+                if currentLong and _fullNodeF(root) == currentLong:
                     index = order
             picker.setCurrentIndex(index)
         finally:
@@ -691,35 +739,66 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         root = self.picker.currentData()
         if not root:
             return
-        info = ts.thGetTentacleSpringInfoF(root)
-        if not info:
-            self._logF(ThLanguage.tr('這套已經不在場景裡了：%s') % root, error=True)
-            self._syncInstalledPickerF()
-            return
-        self._setChainListF(info['chain'])
-        self._applyStateF(info, updateChain=False)
-        self._logF(ThLanguage.tr('已載入場景中的安裝：%s（%d 節）')
-                   % (info['root'], len(info['chain'])))
+        try:
+            info = ts.thGetTentacleSpringInfoF(root)
+            if not info:
+                self._logF(ThLanguage.tr('這套已經不在場景裡了：%s') % root, error=True)
+                self._syncInstalledPickerF()
+                return
+            self._setChainListF(info['chain'])
+            self._applyStateF(info, updateChain=False)
+            self._logF(ThLanguage.tr('已載入場景中的安裝：%s（%d 節）')
+                       % (info['root'], len(info['chain'])))
+        except Exception as exc:
+            self._logF(ThLanguage.tr('載入安裝失敗：%s') % exc, error=True)
 
     def _rescanF(self):
-        """只重掃「場景中已安裝的效果」，不要動下面的鏈清單。
-
-        舊版這裡會連同「目前選取」一起讀進清單，所以使用者選一個物件按掃描，
-        看起來像工具「找到」了那個效果（2026-11-13 回報）。
-        """
-        self._syncInstalledPickerF()
-        roots = ts.thGetInstalledTentacleSpringRootsF()
-        if roots:
+        """重掃「場景中已安裝的效果」，並更新目前狀態／面板，不載入目前選取。"""
+        try:
+            self._syncInstalledPickerF()
+            roots = ts.thGetInstalledTentacleSpringRootsF()
+            if not roots:
+                # 場景沒有安裝：保留清單（若使用者手選），把安裝相關面板回到未安裝
+                self._applyStateF(None, updateChain=False)
+                self._syncInstalledPickerF()
+                self._logF(ThLanguage.tr(
+                    '掃描結果：場景裡沒有本工具的安裝。清單裡的控制器只是「選取」，還沒安裝；'
+                    '要裝請按「安裝 / 更新」'), error=True)
+                return
+            # _root 空或已不存在 → 載入 picker 選中的那套
+            if not self._root or not cmds.objExists(self._root):
+                pickerRoot = (self.picker.currentData()
+                              if hasattr(self, 'picker') and self.picker.count() else None)
+                info = ts.thGetTentacleSpringInfoF(pickerRoot) if pickerRoot else None
+                if not info:
+                    info = ts.thGetTentacleSpringInfoF(roots[0])
+                if info:
+                    self._root = info.get('root')
+                    self._setChainListF(info.get('chain') or [])
+                    self._applyStateF(info, updateChain=False)
+                    self._setChainGroupStateF(info)
+            else:
+                info = ts.thGetTentacleSpringInfoF(self._root)
+                if info:
+                    self._applyStateF(info, updateChain=False)
+                else:
+                    self._applyStateF(None, updateChain=False)
+            self._syncInstalledPickerF()
             self._logF(ThLanguage.tr('掃描結果：場景中有 %d 套安裝（下拉可選）')
                        % len(roots))
-            return
-        self._logF(ThLanguage.tr(
-            '掃描結果：場景裡沒有本工具的安裝。清單裡的控制器只是「選取」，還沒安裝；'
-            '要裝請按「安裝 / 更新」'), error=True)
+        except Exception as exc:
+            self._logF(ThLanguage.tr('重新掃描失敗：%s') % exc, error=True)
 
     def _removeAllF(self):
         """一次拆掉場景裡所有本工具的安裝。"""
-        result = ts.thRemoveAllTentacleSpringsF()
+        self._beginUndoF()
+        try:
+            result = ts.thRemoveAllTentacleSpringsF()
+        except Exception as exc:
+            self._logF(ThLanguage.tr('移除全部失敗：%s') % exc, error=True)
+            return
+        finally:
+            self._endUndoF()
         self._setChainListF([])
         self._root = None
         self.refreshF()
@@ -727,7 +806,7 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         if not result.get('count') and not failed:
             self._logF(ThLanguage.tr('場景裡沒有本工具的安裝'), error=True)
             return
-        text = ThLanguage.tr('已移除全部：%d 套' % result['count'])
+        text = ThLanguage.tr('已移除全部：%d 套') % result['count']
         if failed:
             text += ThLanguage.tr('（%d 套失敗：%s）') % (
                 len(failed), failed[0].get('error'))
@@ -738,16 +817,36 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         installed = ts.thGetInstalledTentacleSpringRootsF()
         selected = cmds.ls(selection=True, long=True) or []
         root = None
+        # 1) 目前的選取（完整路徑／唯一短名／選到 follower 都對到安裝根）
         for node in selected:
-            if node in installed:
-                root = node
+            info = ts.thGetTentacleSpringInfoF(node)
+            if info and info.get('root'):
+                root = info['root']
                 break
+        # 2) 面板目前的 root（仍安裝時沿用）
+        if root is None and self._root:
+            info = ts.thGetTentacleSpringInfoF(self._root)
+            if info and info.get('root'):
+                root = info['root']
+        # 3) picker 目前選中的安裝
         if root is None and installed:
-            root = installed[0]
+            picker = getattr(self, 'picker', None)
+            pickerRoot = picker.currentData() if picker is not None and picker.count() else None
+            if pickerRoot:
+                info = ts.thGetTentacleSpringInfoF(pickerRoot)
+                if info and info.get('root'):
+                    root = info['root']
+        if root is None and installed:
+            info = ts.thGetTentacleSpringInfoF(installed[0])
+            root = (info or {}).get('root') or installed[0]
         if root is None and selected:
             root = selected[0]
         self._root = root if root and cmds.objExists(root) else None
-        info = ts.thGetTentacleSpringInfoF(self._root) if self._root else None
+        try:
+            info = ts.thGetTentacleSpringInfoF(self._root) if self._root else None
+        except Exception as exc:
+            info = None
+            self._logF(ThLanguage.tr('讀取狀態失敗：%s') % exc, error=True)
         self._applyStateF(info, updateChain=True)
         self._syncInstalledPickerF()
         if info:
@@ -765,9 +864,14 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         driver = info.get('driver') or root
         driverText = (driver if driver == root
                       else ThLanguage.tr('%s（上層）') % driver)
-        return ThLanguage.tr('已安裝：%d 節 · 驅動來源 %s · tick %d%s') % (
+        text = ThLanguage.tr('已安裝：%d 節 · 驅動來源 %s · tick %d%s') % (
             len(info.get('chain') or []), driverText, engine.get('ticks', 0),
-            '· 即時計時器運行中' if engine.get('fastTimer') else '')
+            ThLanguage.tr('· 即時計時器運行中') if engine.get('fastTimer') else '')
+        lastError = (info.get('lastError') or '').strip()
+        if lastError:
+            lines = [line for line in lastError.splitlines() if line.strip()]
+            text += ThLanguage.tr(' · 上次錯誤：%s') % (lines[-1] if lines else lastError)
+        return text
 
     def _applyStateF(self, info, updateChain=True):
         """依安裝資訊刷新介面（參數、啟用狀態、烘焙、驅動來源）。
@@ -783,6 +887,11 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
             # 沒安裝時顯示屬性預設值，而不是每個數值框的下限（避免誤會成「參數被改爛」）
             self._syncAttrsF(defaultAttrsF())
             self._setEnabledStateF(False)
+            if hasattr(self, 'axisCombo'):
+                self.axisCombo.setEnabled(False)
+            if hasattr(self, '_axisRowWidget'):
+                self._axisRowWidget.setEnabled(False)
+            self.enabledCheck.setEnabled(False)
             self._bakeInfo = None
             self.bakeLabel.setText('')
             self._setChainGroupStateF(None)
@@ -803,6 +912,20 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         self._bakeInfo = info.get('bake') or None
         self._syncBakeLabelF()
         self._syncBakeToggleF()
+        # 舊版缺屬性：對應控件停用並說清楚（不可看得到卻寫不進去）
+        if 'springEnabled' not in available:
+            self.enabledCheck.setEnabled(False)
+            self.enabledCheck.setToolTip(ThLanguage.tr(
+                '這個場景的安裝是舊版、沒有 springEnabled 屬性；請按「安裝 / 更新」升級'))
+        if 'springAxisMode' not in available:
+            self.axisCombo.setEnabled(False)
+            if hasattr(self, '_axisRowWidget'):
+                self._axisRowWidget.setEnabled(False)
+            self.axisCombo.setToolTip(ThLanguage.tr(
+                '這個場景的安裝是舊版、沒有 springAxisMode 屬性；請按「安裝 / 更新」升級'))
+        else:
+            self.axisCombo.setToolTip(ThLanguage.tr(
+                '只讓指定軸向的彎曲生效（根控制器局部座標）'))
         self._setChainGroupStateF(info)
         self._refreshDriverStateF()
         return info
@@ -844,10 +967,11 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         if bake.get('start') is None:
             self.bakeLabel.setText(ThLanguage.tr('尚未烘焙'))
             return
+        layerText = (ThLanguage.tr('· anim layer %s') % bake['layer']
+                     if bake.get('layer') else '')
         self.bakeLabel.setText(ThLanguage.tr('已烘焙 %s–%s（%s 格）%s') % (
             int(bake.get('start', 0)), int(bake.get('end', 0)),
-            int(bake.get('frames', 0)),
-            '· anim layer %s' % bake['layer'] if bake.get('layer') else ''))
+            int(bake.get('frames', 0)), layerText))
 
     def _syncBakeToggleF(self):
         """烘焙後「啟用跟隨模擬」怎麼作用：烤到動畫層＝靜音那層，烤在 Base＝停用。"""
@@ -880,15 +1004,16 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
     def _setChainListF(self, chain):
         self.chainList.clear()
         for index, node in enumerate(chain or []):
+            fullNode = _fullNodeF(node)
             # 顯示用短名；資料存完整路徑（同名節點時才分辨得出是哪一組）
-            label = node.rsplit('|', 1)[-1].split(':')[-1]
+            label = fullNode.rsplit('|', 1)[-1].split(':')[-1]
             if index == 0:
-                text = '%02d  %s（屬性）' % (index + 1, label)
+                text = ThLanguage.tr('%02d  %s（屬性）') % (index + 1, label)
             else:
-                text = '%02d  %s' % (index + 1, label)
+                text = ThLanguage.tr('%02d  %s') % (index + 1, label)
             item = QtWidgets.QListWidgetItem(text)
-            item.setData(QtCore.Qt.UserRole, node)
-            item.setToolTip(node)
+            item.setData(QtCore.Qt.UserRole, fullNode)
+            item.setToolTip(fullNode)
             self.chainList.addItem(item)
 
     def _syncAttrsF(self, attrs):
@@ -906,35 +1031,36 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         finally:
             self._syncing = False
 
-    # ---------------------------------------------------------- 鏈
-
     def _loadSelectionF(self):
         """讀取選取：一律以**場景目前的選取**重抓（多選＝依選取順序當鏈清單）。
 
         以前單選時會沿用清單第一節，所以「清單已經有東西」就永遠讀不到新選的
         那一顆，使用者看到的就是「按了不會刷新」（2026-11-13 回報）。
         """
-        selected = (cmds.ls(orderedSelection=True, long=True)
-                    or cmds.ls(selection=True, long=True) or [])
-        if not selected:
-            self._logF(ThLanguage.tr('請先在場景選取控制器，再按「讀取選取」'),
-                          error=True)
-            return
-        if len(selected) > 1:
-            self._setChainListF(selected)
-            self._root = selected[0]
-            # 這一條若是已安裝的鏈，參數區要跟著亮起來（清單照舊用剛讀到的）
-            info = ts.thGetTentacleSpringInfoF(self._root)
-            self._applyStateF(info, updateChain=False)
-            warnings = ts.thValidateTentacleSpringChainF(selected)
-            if warnings:
-                self._logF(ThLanguage.tr('讀到 %d 節，但：%s')
-                              % (len(selected), warnings[0]), error=True)
+        try:
+            selected = (cmds.ls(orderedSelection=True, long=True)
+                        or cmds.ls(selection=True, long=True) or [])
+            if not selected:
+                self._logF(ThLanguage.tr('請先在場景選取控制器，再按「讀取選取」'),
+                           error=True)
                 return
-            self._logF(ThLanguage.tr('讀到 %d 節（根：%s），按「安裝 / 更新」')
-                          % (len(selected), selected[0]))
-            return
-        self._loadChainF(selected[0])
+            if len(selected) > 1:
+                self._setChainListF(selected)
+                self._root = selected[0]
+                # 這一條若是已安裝的鏈，參數區要跟著亮起來（清單照舊用剛讀到的）
+                info = ts.thGetTentacleSpringInfoF(self._root)
+                self._applyStateF(info, updateChain=False)
+                warnings = ts.thValidateTentacleSpringChainF(selected)
+                if warnings:
+                    self._logF(ThLanguage.tr('讀到 %d 節，但：%s')
+                               % (len(selected), warnings[0]), error=True)
+                    return
+                self._logF(ThLanguage.tr('讀到 %d 節（根：%s），按「安裝 / 更新」')
+                           % (len(selected), selected[0]))
+                return
+            self._loadChainF(selected[0])
+        except Exception as exc:
+            self._logF(ThLanguage.tr('讀取選取失敗：%s') % exc, error=True)
 
     def _loadChainF(self, root=None):
         """沿階層抓一條鏈並刷新清單。
@@ -949,7 +1075,11 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         if not root or not cmds.objExists(root):
             self._logF(ThLanguage.tr('找不到控制器：%s') % (root or '（空）'), error=True)
             return
-        chain = ts.thGetTentacleSpringChainF(root)
+        try:
+            chain = ts.thGetTentacleSpringChainF(root)
+        except Exception as exc:
+            self._logF(ThLanguage.tr('抓鏈失敗：%s') % exc, error=True)
+            return
         self._setChainListF(chain)
         self._root = chain[0] if chain else root
         info = ts.thGetTentacleSpringInfoF(self._root)
@@ -959,31 +1089,55 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
             self._checkVersionF(info)
             return
         self._logF(ThLanguage.tr('抓到 %d 節（根：%s），按「安裝 / 更新」')
-                      % (len(chain), root))
+                   % (len(chain), root))
 
     def _selectChainF(self):
-        names = [self.chainList.item(i).data(QtCore.Qt.UserRole)
-                 for i in range(self.chainList.count())]
-        # 清單可能留著已被刪除／改名的節點：先濾掉，免得 cmds.select 拋錯
-        names = [n for n in names if n and cmds.objExists(n)]
-        if not names:
-            self._logF(ThLanguage.tr('清單裡的控制器都不在場景裡了：按「讀取選取」重抓'),
-                          error=True)
-            return
-        cmds.select(names, replace=True)
+        self._beginUndoF()
+        try:
+            names = [self.chainList.item(i).data(QtCore.Qt.UserRole)
+                     for i in range(self.chainList.count())]
+            # 清單可能留著已被刪除／改名的節點：先濾掉，免得 cmds.select 拋錯
+            names = [n for n in names if n and cmds.objExists(n)]
+            if not names:
+                self._logF(ThLanguage.tr('清單裡的控制器都不在場景裡了：按「讀取選取」重抓'),
+                           error=True)
+                return
+            cmds.select(names, replace=True)
+        except Exception as exc:
+            self._logF(ThLanguage.tr('選取鏈失敗：%s') % exc, error=True)
+        finally:
+            self._endUndoF()
 
     def _extendChainF(self):
         """從清單最後一節往下補齊（使用者只選了前幾節時用）。"""
+        try:
+            names = [self.chainList.item(i).data(QtCore.Qt.UserRole)
+                     for i in range(self.chainList.count())]
+            if not names:
+                self._logF(ThLanguage.tr('清單是空的：先「讀取選取」'), error=True)
+                return
+            tail = ts.thGetTentacleSpringChainF(names[-1])
+            merged = names + [c for c in tail[1:] if not _sameNodeF(c, n) for n in names]
+            self._setChainListF(merged)
+            if merged:
+                self._root = merged[0]
+            # 清單已變更、場景安裝仍是舊 followers：標題回到未更新、提示按安裝/更新
+            self._setChainGroupStateF(None)
+            self._refreshDriverStateF()
+            self._logF(ThLanguage.tr('已補齊下游：%d 節；請按「安裝 / 更新」更新安裝')
+                       % len(merged))
+        except Exception as exc:
+            self._logF(ThLanguage.tr('補齊下游失敗：%s') % exc, error=True)
+
+    def _chainMatchesInstalledF(self, info):
+        if not info:
+            return False
         names = [self.chainList.item(i).data(QtCore.Qt.UserRole)
                  for i in range(self.chainList.count())]
-        if not names:
-            self._logF(ThLanguage.tr('清單是空的：先「讀取選取」'), error=True)
-            return
-        tail = ts.thGetTentacleSpringChainF(names[-1])
-        merged = names + [c for c in tail[1:] if c not in names]
-        self._setChainListF(merged)
-        self._refreshDriverStateF()
-        self._logF(ThLanguage.tr('已補齊下游：%d 節') % len(merged))
+        installedChain = list(info.get('chain') or [])
+        if len(names) != len(installedChain):
+            return False
+        return all(_sameNodeF(a, b) for a, b in zip(names, installedChain))
 
     def _refreshDriverStateF(self):
         """唯讀判定驅動來源，並據此決定烘焙鈕能不能按。"""
@@ -996,7 +1150,14 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
                 self.bakeButton.setEnabled(False)
             return
         try:
-            info = ts.thResolveTentacleSpringDriverF(names)
+            start = int(self.startSpin.value()) if hasattr(self, 'startSpin') else None
+            end = int(self.endSpin.value()) if hasattr(self, 'endSpin') else None
+            if start is not None and end is not None and end < start:
+                info = ts.thResolveTentacleSpringDriverF(names, start, end)
+            elif start is not None and end is not None:
+                info = ts.thResolveTentacleSpringDriverF(names, start, end)
+            else:
+                info = ts.thResolveTentacleSpringDriverF(names)
         except Exception as exc:
             self.driverLabel.setText(
                 self._driverTextF(ThLanguage.tr('判定失敗：%s') % exc))
@@ -1016,18 +1177,35 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         # 一般狀態（含「沒有動作來源」）用提示色，不要像報錯
         self.driverLabel.setStyleSheet('color: %s;' % STATUS_COLOR_OK)
         if hasattr(self, 'bakeButton'):
-            installed = bool(self._root and ts.thGetTentacleSpringInfoF(self._root))
-            self.bakeButton.setEnabled(installed and mode != 'none')
+            try:
+                installedInfo = (ts.thGetTentacleSpringInfoF(self._root)
+                                 if self._root else None)
+            except Exception:
+                installedInfo = None
+            installed = bool(installedInfo)
+            chainMatches = self._chainMatchesInstalledF(installedInfo)
+            hasBake = bool(installedInfo and installedInfo.get('bake'))
+            self.bakeButton.setEnabled(installed and chainMatches and not hasBake
+                                       and mode != 'none')
+            if installed and not chainMatches:
+                self.bakeButton.setToolTip(ThLanguage.tr(
+                    '清單已變更，請先按「安裝 / 更新」更新安裝再烘焙'))
 
     def _selectChainItemF(self, item):
-        node = item.data(QtCore.Qt.UserRole)
-        if node and cmds.objExists(node):
-            cmds.select(node, replace=True)
+        try:
+            node = item.data(QtCore.Qt.UserRole)
+            if node and cmds.objExists(node):
+                cmds.select(node, replace=True)
+        except Exception as exc:
+            self._statusF(ThLanguage.tr('選取失敗：%s') % exc, error=True)
 
     # ---------------------------------------------------------- 寫入
 
     def _beginUndoF(self):
-        cmds.undoInfo(openChunk=True, chunkName='TentacleSpring')
+        try:
+            cmds.undoInfo(openChunk=True, chunkName='TentacleSpring')
+        except Exception:
+            pass
 
     def _endUndoF(self):
         try:
@@ -1043,7 +1221,12 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
             return
         self._beginUndoF()
         try:
-            cmds.setAttr(plug, float(value))
+            if attr == 'springAxisMode':
+                cmds.setAttr(plug, int(round(float(value))))
+            else:
+                cmds.setAttr(plug, float(value))
+        except Exception as exc:
+            self._statusF(ThLanguage.tr('寫入 %s 失敗：%s') % (attr, exc), error=True)
         finally:
             self._endUndoF()
 
@@ -1058,16 +1241,37 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         self._beginUndoF()
         try:
             result = ts.thApplyTentacleSpringPresetF(self._root, presetId)
+        except Exception as exc:
+            self._logF(ThLanguage.tr('套用預設失敗：%s') % exc, error=True)
+            return
         finally:
             self._endUndoF()
         info = ts.thGetTentacleSpringInfoF(self._root) or {}
         self._syncAttrsF(info.get('attrs') or {})
-        self._logF(ThLanguage.tr('已套用預設：%s') % result.get('label'))
+        label = result.get('label')
+        text = ThLanguage.tr('已套用預設：%s') % ThLanguage.tr(label or '')
+        if result.get('missing'):
+            text += ThLanguage.tr('（略過缺少的屬性：%s）') % ', '.join(result['missing'])
+        self._logF(text, error=bool(result.get('missing')))
 
     def _enabledChangedF(self, checked):
         if self._syncing or not self._root:
             return
-        result = ts.thSetTentacleSpringEnabledF(self._root, bool(checked))
+        self._beginUndoF()
+        try:
+            result = ts.thSetTentacleSpringEnabledF(self._root, bool(checked))
+        except Exception as exc:
+            self._logF(ThLanguage.tr('切換啟用狀態失敗：%s') % exc, error=True)
+            info = ts.thGetTentacleSpringInfoF(self._root) or {}
+            attrs = info.get('attrs') or {}
+            self._syncing = True
+            try:
+                self.enabledCheck.setChecked(bool(attrs.get('springEnabled', True)))
+            finally:
+                self._syncing = False
+            return
+        finally:
+            self._endUndoF()
         mode = (result or {}).get('mode')
         if mode == 'bake_layer':
             self._logF(ThLanguage.tr('已%s烘焙動畫層：%s') % (
@@ -1102,12 +1306,15 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         if not names or not cmds.objExists(names[0]):
             self._logF(ThLanguage.tr('請先在場景選取控制器，再按「讀取選取」'), error=True)
             return
+        self._beginUndoF()
         try:
             info = ts.thAddTentacleSpringF(names[0], controls=names,
                                            recaptureRest=self.recaptureCheck.isChecked())
         except Exception as exc:
             self._logF(ThLanguage.tr('安裝失敗：%s') % exc, error=True)
             return
+        finally:
+            self._endUndoF()
         self._setChainListF(info['chain'])
         self.refreshF()
         warnings = [w for w in info.get('warnings') or [] if 'Qt' not in w]
@@ -1129,54 +1336,69 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
             return False
         source = driver.get('driver') or root
         self._logF(ThLanguage.tr(
-            '已安裝，但目前不會有變化：%s 在播放範圍內沒有旋轉（只有平移不算），'
-            '在它身上做旋轉（或更上層、且那一層有動畫）才會有跟隨。') % source,
+            '已安裝，但目前不會有變化：%s 在播放範圍內沒有旋轉、也沒有平移'
+            '（世界矩陣沒有變化）；在它身上做動畫（或更上層、且那一層有動畫）才會有跟隨。') % source,
             error=True)
         return True
 
     def _removeF(self):
         # 只拆「面板這條」：以前 _root 不是安裝的根時會退而拆「第一條已安裝」，
         # 使用者看著 A 的清單按「移除」卻拆掉別條 B。
-        info = ts.thGetTentacleSpringInfoF(self._root) if self._root else None
-        root = (info or {}).get('root')
-        installed = ts.thGetInstalledTentacleSpringRootsF()
-        if not root:
-            if installed:
-                self._logF(ThLanguage.tr(
-                    '清單這條沒有安裝；目前安裝的是 %s。選它再按「讀取選取」，'
-                    '或在場景選它之後再按「移除」') % '、'.join(installed), error=True)
-            else:
-                self._logF(ThLanguage.tr('沒有可移除的安裝'), error=True)
+        try:
+            info = ts.thGetTentacleSpringInfoF(self._root) if self._root else None
+            root = (info or {}).get('root')
+            installed = ts.thGetInstalledTentacleSpringRootsF()
+            if not root:
+                if installed:
+                    self._logF(ThLanguage.tr(
+                        '清單這條沒有安裝；目前安裝的是 %s。選它再按「讀取選取」，'
+                        '或在場景選它之後再按「移除」') % '、'.join(installed), error=True)
+                else:
+                    self._logF(ThLanguage.tr('沒有可移除的安裝'), error=True)
+                return
+            self._beginUndoF()
+            try:
+                result = ts.thRemoveTentacleSpringF(root)
+            finally:
+                self._endUndoF()
+        except Exception as exc:
+            self._logF(ThLanguage.tr('移除失敗：%s') % exc, error=True)
             return
-        result = ts.thRemoveTentacleSpringF(root)
         self.refreshF()
         self._logF(ThLanguage.tr('已移除：%s（屬性 %d 個、烘焙 %s）') % (
             result.get('root'), len(result.get('attrs') or []),
-            '已清' if result.get('clearedBake') else '無'))
+            ThLanguage.tr('已清') if result.get('clearedBake') else ThLanguage.tr('無')))
 
     def _resetF(self):
-        """重置：清空清單、參數回預設值、狀態列清空（只動面板，不動場景）。
+        """重置：重置清單、參數回預設值、狀態列（只動面板，不動場景）。
 
         拆場景裡的安裝是「移除」的工作：這裡刻意不碰它，避免使用者只是想重選
         一條鏈卻把 rig 上的屬性、烘焙全刪掉。
         """
-        self._root = None
-        self._bakeInfo = None
-        self._setChainListF([])
-        self._syncAttrsF(defaultAttrsF())
-        self._setEnabledStateF(False)
-        self.bakeLabel.setText('')
-        self.recaptureCheck.setChecked(False)
-        self.layerCheck.setChecked(False)
+        self._beginUndoF()
         try:
-            self.startSpin.setValue(int(cmds.playbackOptions(q=True, min=True)))
-            self.endSpin.setValue(int(cmds.playbackOptions(q=True, max=True)))
-        except Exception:
-            pass
-        self._refreshDriverStateF()   # 清單空了：驅動來源回「尚未判定」、烘焙鈕停用
-        self._syncInstalledPickerF()  # 場景裡的安裝沒被動，下拉要留著
-        self._logF(ThLanguage.tr(
-            '已重置：清單與參數回到預設（場景未變動；要拆安裝請按「移除」）'))
+            self._root = None
+            self._bakeInfo = None
+            self._setChainListF([])
+            self._syncAttrsF(defaultAttrsF())
+            self._setEnabledStateF(False)
+            self.bakeLabel.setText('')
+            self.recaptureCheck.setChecked(False)
+            self.layerCheck.setChecked(False)
+            try:
+                self.startSpin.setValue(int(cmds.playbackOptions(q=True, min=True)))
+                self.endSpin.setValue(int(cmds.playbackOptions(q=True, max=True)))
+            except Exception:
+                pass
+            self._setChainGroupStateF(None)
+            self._refreshDriverStateF()   # 清單空了：驅動來源回「尚未判定」、烘焙鈕停用
+            self._syncInstalledPickerF()  # 場景裡的安裝沒被動，下拉要留著
+            self._logF(ThLanguage.tr(
+                '已重置：清單與參數回到預設（場景未變動；要拆安裝請按「移除」）'))
+        except Exception as exc:
+            self._logF(ThLanguage.tr('重置失敗：%s') % exc, error=True)
+        finally:
+            self._endUndoF()
 
     # ---------------------------------------------------------- 烘焙
 
@@ -1189,8 +1411,15 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         if end < start:
             self._logF(ThLanguage.tr('影格範圍不對：%s → %s') % (start, end), error=True)
             return
-        result = ts.thBakeTentacleSpringF(self._root, start, end,
-                                          layer=self.layerCheck.isChecked())
+        self._beginUndoF()
+        try:
+            result = ts.thBakeTentacleSpringF(self._root, start, end,
+                                              layer=self.layerCheck.isChecked())
+        except Exception as exc:
+            self._logF(ThLanguage.tr('烘焙失敗：%s') % exc, error=True)
+            return
+        finally:
+            self._endUndoF()
         if not result.get('ok'):
             self._logF(ThLanguage.tr('沒有烘焙：%s') % result.get('message', ''), error=True)
             return
@@ -1201,10 +1430,22 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
     def _clearBakeF(self):
         if not self._root:
             return
-        result = ts.thClearTentacleSpringBakeF(self._root)
+        self._beginUndoF()
+        try:
+            result = ts.thClearTentacleSpringBakeF(self._root)
+        except Exception as exc:
+            self._logF(ThLanguage.tr('清除烘焙失敗：%s') % exc, error=True)
+            return
+        finally:
+            self._endUndoF()
         self.refreshF()
-        self._logF(ThLanguage.tr('已清除烘焙') if result.get('cleared')
-                      else ThLanguage.tr('沒有烘焙結果可清'))
+        if result.get('cleared'):
+            text = ThLanguage.tr('已清除烘焙')
+            if result.get('message'):
+                text += ' · ' + result.get('message')
+            self._logF(text)
+        else:
+            self._logF(ThLanguage.tr('沒有烘焙結果可清'))
 
 
 # ------------------------------------------------------------------ 獨立視窗
@@ -1216,37 +1457,35 @@ def thShowTentacleSpringWindowF(parent=None):
     """開一扇獨立的觸手跟隨模擬視窗；已經開著就提到前面。"""
     global _WINDOW
     try:
-        if _WINDOW is not None and _WINDOW.isVisible():
-            # 版本不同＝模組重載後的舊視窗，關掉重建（否則標題永遠停在舊版）
-            if _WINDOW.property('tsVersion') != ts.__version__:
-                _WINDOW.close()
-                _WINDOW.deleteLater()
-                _WINDOW = None
-            else:
+        if _WINDOW is not None:
+            if _WINDOW.isVisible() and _WINDOW.property('tsVersion') == ts.__version__:
                 _WINDOW.raise_()
                 _WINDOW.activateWindow()
                 _WINDOW.toolBox.refreshF()
                 return _WINDOW
+            # 已按 X 隱藏或舊版：清掉重建，不留下隱藏實例
+            _WINDOW.close()
+            _WINDOW.deleteLater()
+            _WINDOW = None
     except RuntimeError:  # C++ 物件已被 Maya 回收
         _WINDOW = None
 
     app = QtWidgets.QApplication.instance()
-    if app is not None:
-        for widget in app.topLevelWidgets():
+    if app is not None and hasattr(app, 'topLevelWidgets'):
+        for widget in list(app.topLevelWidgets()):
             try:
-                if (isinstance(widget, ThUiOther)
-                        and widget.windowTitle().startswith('Tentacle Spring')
-                        and widget.isVisible()):
-                    # 版本不同就是模組重載後的舊視窗：關掉重建，否則標題會一直停在舊版
-                    if widget.property('tsVersion') != ts.__version__:
-                        widget.close()
-                        widget.deleteLater()
-                        continue
+                if not (isinstance(widget, ThUiOther)
+                        and widget.windowTitle().startswith('Tentacle Spring')):
+                    continue
+                if widget.isVisible() and widget.property('tsVersion') == ts.__version__:
                     _WINDOW = widget
                     widget.raise_()
                     widget.activateWindow()
                     widget.toolBox.refreshF()
                     return widget
+                # 版本不同或已關閉隱藏：清掉
+                widget.close()
+                widget.deleteLater()
             except RuntimeError:
                 continue
 
@@ -1256,16 +1495,15 @@ def thShowTentacleSpringWindowF(parent=None):
     top = window.toolBox.topBotton
     for button in (top.copyWidgetButton, top.help, top.demo):
         button.hide()
-    window.toolBox.startSpin.setValue(int(cmds.playbackOptions(q=True, min=True)))
-    window.toolBox.endSpin.setValue(int(cmds.playbackOptions(q=True, max=True)))
     window.toolBox.refreshF()
     window.show()
+    window.toolBox.refreshF()
     _WINDOW = window
     return window
 
 
 def thCloseTentacleSpringWindowF():
-    """關掉所有觸手跟隨視窗（沒開就什麼都不做）。"""
+    """關掉所有觸手跟隨視窗（沒開就什麼都不做；不動主工具內嵌實例）。"""
     global _WINDOW
     try:
         if _WINDOW is not None:
@@ -1275,7 +1513,7 @@ def thCloseTentacleSpringWindowF():
         pass
     _WINDOW = None
     app = QtWidgets.QApplication.instance()
-    if app is not None:
+    if app is not None and hasattr(app, 'topLevelWidgets'):
         for widget in list(app.topLevelWidgets()):
             try:
                 if (isinstance(widget, ThUiOther)
@@ -1285,7 +1523,3 @@ def thCloseTentacleSpringWindowF():
             except RuntimeError:
                 continue
     _WINDOW = None
-
-
-
-

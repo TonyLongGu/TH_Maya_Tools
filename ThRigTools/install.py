@@ -67,16 +67,62 @@ if hasattr(cmds, "thLogoUiInstance"):
         cmds.thLogoUiInstance.deleteLater()
     except:
         pass
+# 主工具現在內嵌三支外部工具：先關掉舊獨立視窗（不動 shelf 按鈕）
+try:
+    from PySide6 import QtWidgets as _qt
+except ImportError:
+    try:
+        from PySide2 import QtWidgets as _qt
+    except ImportError:
+        _qt = None
+if _qt is not None:
+    _app = _qt.QApplication.instance()
+    if _app is not None and hasattr(_app, 'topLevelWidgets'):
+        for _w in list(_app.topLevelWidgets()):
+            try:
+                _title = _w.windowTitle() or ''
+                if (_title.startswith(('Tentacle Wave', 'Tentacle Spring',
+                                       'Hair Card 2 Curve'))):
+                    # 觸手波動正在預覽時先停掉，避免關掉後計時器還在寫場景
+                    try:
+                        if hasattr(_w, 'toolBox') and hasattr(_w.toolBox, '_stopPreviewF'):
+                            _w.toolBox._stopPreviewF(refresh=False)
+                    except Exception:
+                        pass
+                    _w.close()
+                    _w.deleteLater()
+            except Exception:
+                pass
 # 在刪除模組前，先清理 QApplication 中的翻譯器
 if 'thRigToolsFiles.rig' in sys.modules:
     try:
         sys.modules['thRigToolsFiles.rig'].ThLanguage.setLanguageF('zh_TW')
     except Exception as e:
         print(f"清理語言失敗: {{e}}")
-# 強制清除模組
+# 強制清除模組（主工具 + 三支內建工具的核心／UI）
 for mod in list(sys.modules.keys()):
-    if mod.startswith('thRigToolsFiles.rig'):
-        sys.modules.pop(mod)
+    if (mod.startswith('thRigToolsFiles.rig')
+            or mod in ('thRigToolsFiles.thHairCard2Curve',
+                       'thRigToolsFiles.thHairCard2CurveUI',
+                       'thRigToolsFiles.thTentacleSpring',
+                       'thRigToolsFiles.thTentacleSpringUI',
+                       'thRigToolsFiles.thTentacleWave',
+                       'thRigToolsFiles.thTentacleWaveUI')
+            or mod.startswith(('thRigToolsFiles.thHairCard2Curve.',
+                               'thRigToolsFiles.thHairCard2CurveUI.',
+                               'thRigToolsFiles.thTentacleSpringUI.',
+                               'thRigToolsFiles.thTentacleWaveUI.'))):
+        sys.modules.pop(mod, None)
+# 父套件上的舊模組屬性也清掉（避免 from . import 拿到舊模組）
+try:
+    _pkg = __import__('thRigToolsFiles')
+    for _mod in ('thHairCard2Curve', 'thHairCard2CurveUI',
+                 'thTentacleSpring', 'thTentacleSpringUI',
+                 'thTentacleWave', 'thTentacleWaveUI'):
+        if getattr(_pkg, _mod, None) is not None:
+            delattr(_pkg, _mod)
+except Exception:
+    pass
 # 重新載入
 import thRigToolsFiles.rig
 print('[TH RIG TOOLS] 已載入 %s（mtime %s）' % (thRigToolsFiles.rig.__file__,

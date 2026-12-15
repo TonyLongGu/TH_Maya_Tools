@@ -127,6 +127,7 @@ __all__ = [
     "thGetTentacleWaveInfoF",
     "thGetWaveChainF",
     "thGetSelectedChainF",
+    "thResolveWaveGroupsF",
     "thBuildWaveExpressionF",
     "thRebuildTentacleWaveF",
     "thSetWaveLayersF",
@@ -363,6 +364,8 @@ def _exprNameF(rootCtrl):
 
 def _findExprF(rootCtrl):
     """找回這個根的表達式：先照命名規則，找不到再用 UUID 掃（layer 模式會改根的路徑）。"""
+    if not rootCtrl:
+        raise ValueError("需要 rootCtrl（根控制器名稱）")
     name = _exprNameF(rootCtrl)
     meta = _readMetaF(name)
     if meta:
@@ -997,6 +1000,15 @@ def _ensureAttrsF(rootCtrl, overrides=None, chainLength=None,
                     warnings.append("%s.%s 的形狀與目前定義不同（型別或上下限），"
                                     "rebuild 不重建它、已打的 key 保留" % (rootCtrl, name))
                 continue
+            # 有動畫曲線的屬性不能 deleteAttr（會連 key 一起刪）：寧可保留舊形狀
+            try:
+                if cmds.keyframe("%s.%s" % (rootCtrl, name), q=True):
+                    if warnings is not None:
+                        warnings.append("%s.%s 上有 key，保留舊屬性形狀（不刪除）"
+                                        % (rootCtrl, name))
+                    continue
+            except Exception:
+                pass
             current = cmds.getAttr("%s.%s" % (rootCtrl, name))
             cmds.deleteAttr("%s.%s" % (rootCtrl, name))
             value = overrides.get(name, current)
@@ -1067,47 +1079,156 @@ def _parseTriF(tri, layerCount):
     return picked
 
 
+def _writeExpressionTextF(exprName, text, oldText=None):
+    """把 expression 的文字寫成 ``text``；既有節點用 edit，新節點才建立。
+
+    建立／修改失敗時會盡量還原 ``oldText``，避免舊表達式消失後只剩半套場景。
+    回傳實際的 expression 節點名稱。
+    """
+    existed = bool(cmds.objExists(exprName))
+    if existed and oldText is None:
+        try:
+            oldText = cmds.expression(exprName, q=True, s=True) or ""
+        except Exception:
+            oldText = ""
+    try:
+        if existed:
+            cmds.expression(exprName, e=True, s=text)
+        else:
+            cmds.expression(n=exprName, s=text, ae=True)
+        found = cmds.ls(exprName, type="expression") or []
+        if not found:
+            raise RuntimeError(
+                "表達式沒有建立成功（%s），請檢查節點名稱是否含非法字元" % exprName)
+        return found[0]
+    except Exception:
+        if existed and oldText:
+            try:
+                cmds.expression(exprName, e=True, s=oldText)
+            except Exception:
+                pass
+        raise
+
+
+def _cleanupNewInstallF(rootCtrl, preAttrs, createdGroups, exprName=None):
+    """新增安裝中途失敗時，把這次建立的屬性／群組／表達式收乾淨。"""
+    if exprName and cmds.objExists(exprName):
+        try:
+            cmds.delete(exprName)
+        except Exception:
+            pass
+    for waveGroup, info in list((createdGroups or {}).items()):
+        try:
+            if cmds.objExists(waveGroup):
+                _unwrapWaveGroupF(waveGroup, info)
+        except Exception:
+            pass
+    if rootCtrl and cmds.objExists(rootCtrl):
+        for name in list(ALL_ATTR_NAMES) + list(LEGACY_ATTRS) + [LAYER_COUNT_ATTR]:
+            if name in preAttrs:
+                continue
+            try:
+                if cmds.attributeQuery(name, n=rootCtrl, ex=True):
+                    cmds.deleteAttr("%s.%s" % (rootCtrl, name))
+            except Exception:
+                pass
+
+
+def _snapshotAttrValuesF(rootCtrl):
+    """呼叫前快照所有 wave* 屬性的存在與目前值（rollback 用）。"""
+    snapshot = {}
+    for name in list(ALL_ATTR_NAMES) + list(LEGACY_ATTRS) + [LAYER_COUNT_ATTR]:
+        exists = cmds.attributeQuery(name, n=rootCtrl, ex=True)
+        value = None
+        if exists:
+            try:
+                value = cmds.getAttr("%s.%s" % (rootCtrl, name))
+            except Exception:
+                value = None
+        snapshot[name] = (exists, value)
+    return snapshot
+
+
+def _restoreAttrValuesF(rootCtrl, snapshot):
+    """把屬性值／存在狀態還原到快照；這次新建的屬性刪掉。"""
+    if not rootCtrl or not cmds.objExists(rootCtrl) or not snapshot:
+        return
+    for name, (existed, value) in snapshot.items():
+        try:
+            plug = "%s.%s" % (rootCtrl, name)
+            if existed:
+                if value is not None and cmds.attributeQuery(name, n=rootCtrl, ex=True):
+                    cmds.setAttr(plug, value)
+            elif cmds.attributeQuery(name, n=rootCtrl, ex=True):
+                keyed = False
+                try:
+                    keyed = bool(cmds.keyframe(plug, q=True))
+                except Exception:
+                    keyed = False
+                if not keyed:
+                    cmds.deleteAttr(plug)
+        except Exception:
+            pass
+
+
+def _restoreCreatedGroupsF(oldCreated, groupSuffix="_wave"):
+    """replace 失敗且舊 _wave 群組已拆時，依 meta 把群組接回去（盡量沿用原名）。"""
+    restored = {}
+    for oldGroup, info in (oldCreated or {}).items():
+        info = dict(info or {})
+        if cmds.objExists(oldGroup):
+            restored[oldGroup] = info
+            continue
+        ctrl = _byUuidF(info.get("ctrlUuid") or info.get("ctrl"))
+        if not ctrl or not cmds.objExists(ctrl):
+            continue
+        parent = _byUuidF(info.get("parent")) if info.get("parent") else None
+        host = parent if parent and cmds.objExists(parent) else None
+        try:
+            waveGroup, parentRef = _wrapCtrlWithWaveGroupF(ctrl, host, groupSuffix)
+        except Exception:
+            continue
+        oldLeaf = oldGroup.rsplit("|", 1)[-1]
+        try:
+            if waveGroup.rsplit("|", 1)[-1] != oldLeaf:
+                waveGroup = cmds.rename(waveGroup, oldLeaf)
+        except Exception:
+            pass
+        key = oldGroup if cmds.objExists(oldGroup) else waveGroup
+        info.update({"ctrl": ctrl, "parent": parentRef})
+        restored[key] = info
+    return restored
+
+
+def _zeroStaleDrivenF(oldMeta, driven):
+    """replace 後舊 driven 清單裡不再驅動的通道歸零（有 key 或接線的不動）。"""
+    if not oldMeta:
+        return
+    for path in _asListF(oldMeta.get("driven")):
+        if path in driven or not cmds.objExists(path):
+            continue
+        try:
+            if cmds.listConnections(path, s=True, d=False):
+                continue
+            if cmds.keyframe(path, q=True):
+                continue
+            cmds.setAttr(path, 0.0)
+        except Exception:
+            pass
+
+
 def thAddTentacleWaveF(rootCtrl=None, controls=None, groups=None, axis=None,
                        channel="rotate", mode=None, createGroup=False,
                        groupSuffix="_wave", replace=True, checkAxis=True,
                        rebuild=False, layers=None, tri=None, **overrides):
     """在一條 FK 控制器鏈上掛觸手波動表達式。
 
-    參數
-    ----
-    controls: 使用者自己給的控制器清單，順序＝根 → 尾。綁定架構每隻不同時用這個；
-              ``cmds.ls(orderedSelection=True)`` 或 ``thGetSelectedChainF()`` 直接丟進來。
-    groups:   要直接驅動的既有群組（進階用法，不建新節點）。與 controls 二選一。
-    rootCtrl: 放 wave* 參數的控制器；不給就用 controls／groups 的第一顆。
-    createGroup: True＝在每顆控制器**上方**自動插一個 ``<ctrl>_wave`` 群組，表達式
-              裝在群組上，控制器本身完全不受影響（動畫師照常打 key）。
-              False（預設）＝表達式直接驅動控制器／群組，該通道歸表達式管。
-    mode:     None（預設）＝有 controls 且 createGroup 就走 layer，其餘 direct；
-              "layer"＝強制插群組；"direct"＝強制直接驅動。
-    groupSuffix: 自動建立的群組名稱後綴（預設 ``_wave``，撞名自動加序號）。
-    axis:     "x"/"y"/"z"/"xy"/"xz"/"yz"，指**群組自己的局部軸**；給 None（預設）
-              就自動挑「上下起伏」的那一個。必須與鏈的方向垂直才有彎曲效果
-              （平行＝扭轉，看不出波動）。
-    channel:  "rotate"（預設，彎曲）或 "translate"（平移）。
-    replace:  同一個根控制器已經有波動時，先拆再掛（預設 True）。
-    rebuild:  True＝不拆不掛，只呼叫 :func:`thRebuildTentacleWaveF` 重建表達式
-              （給「鏈加減了一節」用）。這條路**不動屬性**，已打的 key 不會掉；
-              不能同時給 overrides。
-    layers:   要用幾層（2–4，預設沿用目前的 ``waveLayerCount``，沒有就 2）。
-              降層時多出來的層只把 Enable 歸零，屬性和已打的 key 都保留。
-    checkAxis: 軸與鏈平行時擋下來並建議可用軸（預設 True）。
-    overrides: waveAmp／waveLength／wavePhase／waveTipGain／waveStart／
-              waveEnd／waveAxis／wave2Enable／wave2Amp／wave2Length／
-              wave2Phase／wave2TipGain／wave2Axis／waveEnable。
-
-    回傳 dict：root／expression／controls／groups／created／driven／mode／
-    channel／axis／chainAxis／added。``layer`` 模式插完群組後路徑會變，回傳的
-    ``root``／``controls`` 一律是**現在有效**的路徑（UI 直接拿來查狀態、按移除）。
+    ``createGroup=True`` 會在控制器上方插 ``<ctrl>_wave`` 群組（layer 模式）；
+    ``createGroup=False`` 直接驅動控制器／``groups``（direct 模式）。已存在安裝且
+    ``replace=True`` 時會依這次的 ``createGroup``／``mode`` **切換模式**：direct→layer
+    補包群組、layer→direct 拆掉舊群組並回到 ``_grp3``／控制器目標；既有屬性值、
+    相位 key、層數、tri 與 groupSuffix／axis 都保留，失敗時回滾。
     """
-    if controls is not None and groups is not None:
-        raise ValueError("controls 與 groups 只能給一個（controls＝控制器清單，"
-                         "groups＝要直接驅動的既有群組）")
-
     controls = _asListF(controls)
     groups = _asListF(groups)
 
@@ -1119,11 +1240,35 @@ def thAddTentacleWaveF(rootCtrl=None, controls=None, groups=None, axis=None,
         target = rootCtrl or (controls[0] if controls else (groups[0] if groups else None))
         return thRebuildTentacleWaveF(rootCtrl=target, controls=controls or None)
 
+    earlyExprName, earlyMeta = (None, None)
+    if rootCtrl:
+        try:
+            earlyExprName, earlyMeta = _findExprF(rootCtrl)
+        except Exception:
+            earlyMeta = None
+
     if not controls and not groups:
-        if not rootCtrl:
-            raise ValueError("至少給 rootCtrl／controls／groups 其中一個")
-        chain = thGetWaveChainF(rootCtrl)
-        controls, groups = chain["controls"], chain["groups"]
+        if earlyMeta:
+            # 既有安裝：用 meta 的 UUID 找回目前路徑（layer 模式根被搬進 _wave）
+            controls = [n for n in (_byUuidF(u) for u in _asListF(earlyMeta.get("controlUuids")))
+                        if n and cmds.objExists(n)]
+            if not controls:
+                controls = [n for n in (_fullNameF(x) for x in _asListF(earlyMeta.get("controls")))
+                            if n and cmds.objExists(n)]
+            if earlyMeta.get("targetKind") == "group":
+                groups = [n for n in (_fullNameF(x) for x in _asListF(earlyMeta.get("groups")))
+                          if n and cmds.objExists(n)]
+        else:
+            if not rootCtrl:
+                raise ValueError("至少給 rootCtrl／controls／groups 其中一個")
+            chain = thGetWaveChainF(rootCtrl)
+            controls, groups = chain["controls"], chain["groups"]
+
+    if earlyMeta and earlyMeta.get("bake"):
+        bake = earlyMeta["bake"]
+        raise RuntimeError(
+            "這條鏈有一份烘焙結果（%s–%s）：請先 thClearTentacleWaveBakeF 清掉，"
+            "再重新套用" % (bake.get("start"), bake.get("end")))
 
     # 先解析成完整路徑：同名場景傳短名（例如 "ctrl0"）一定歧義，
     # 在這裡擋下來並列候選，不要讓後面的 cmds 丟出看不懂的 Maya 錯誤。
@@ -1133,8 +1278,6 @@ def thAddTentacleWaveF(rootCtrl=None, controls=None, groups=None, axis=None,
         if cmds.nodeType(node) not in ("transform", "joint"):
             raise ValueError("不是 transform／joint：%s" % node)
 
-    # reference 進來的節點是唯讀：加不了 wave* 屬性，也接不上表達式輸出。
-    # 先擋下來講清楚，不要讓使用者在半途看到 Maya 的原始錯誤。
     referenced = _referencedNodesF(controls + groups)
     if referenced:
         raise ValueError(
@@ -1144,13 +1287,14 @@ def thAddTentacleWaveF(rootCtrl=None, controls=None, groups=None, axis=None,
             "③真的要在本地場景控制，只能先解除 reference（unreference／import）。"
             % ", ".join(referenced))
 
-    # 一律用完整名字（含命名空間）：同一個角色 import 兩次時，
-    # 表達式與 _wave 群組才會各自落在自己的命名空間，不會互撞。
-    # 場景有同名節點時 _displayNameF 會回完整 DAG 路徑（表達式也吃完整路徑）。
     controls = [_displayNameF(n) for n in controls]
     groups = [_displayNameF(n) for n in groups]
     if rootCtrl:
-        rootCtrl = _displayNameF(rootCtrl)
+        live = _resolveNodeF(rootCtrl, strict=False)
+        if live:
+            rootCtrl = _displayNameF(live)
+        elif earlyMeta:
+            rootCtrl = _displayNameF(_byUuidF(earlyMeta.get("rootUuid")) or rootCtrl)
 
     if len(controls or groups) < 2:
         raise ValueError("至少要兩節才有波動")
@@ -1165,7 +1309,6 @@ def thAddTentacleWaveF(rootCtrl=None, controls=None, groups=None, axis=None,
         raise ValueError("不認得的參數：%s（可用：%s）" % (
             ", ".join(unknown), ", ".join(WAVE_ATTR_NAMES)))
 
-    # 距離要在動 DAG 之前量（建群組會改父子，但世界座標不變，先量較單純）
     chainNodes = controls or groups
     distances = _chainDistancesF(chainNodes)
     chainLength = distances[-1] if distances else 0.0
@@ -1175,9 +1318,16 @@ def thAddTentacleWaveF(rootCtrl=None, controls=None, groups=None, axis=None,
     if not cmds.objExists(rootCtrl):
         raise ValueError("找不到節點：%s" % rootCtrl)
 
+    if earlyMeta and earlyMeta.get("channel") in _AXIS_CHANNELS:
+        channel = earlyMeta["channel"]
+
     chainAxis = _chainAxisF(chainNodes)
     if axis is None:
-        axis = _autoAxisF(chainNodes, chainAxis)
+        oldAxis = (earlyMeta or {}).get("axis")
+        if oldAxis in _AXIS_CHANNELS[channel]:
+            axis = oldAxis
+        else:
+            axis = _autoAxisF(chainNodes, chainAxis)
     if axis not in _AXIS_CHANNELS[channel]:
         raise ValueError("axis 只能是 %s" % "/".join(sorted(_AXIS_CHANNELS[channel])))
     if checkAxis and chainAxis and chainAxis in axis:
@@ -1187,12 +1337,14 @@ def thAddTentacleWaveF(rootCtrl=None, controls=None, groups=None, axis=None,
             "這條鏈沿 %s 延伸，改用 axis='%s' 或 '%s'（要繞過檢查給 checkAxis=False）"
             % (axis, chainAxis.upper(), remaining[0], remaining[1]))
 
-    exprName = _exprNameF(rootCtrl)
-
-    # 層數先驗證（在動任何東西之前）：overrides 指到第 N 層、但層數不夠就直接擋，
-    # 不能先 replace 拆掉既有波動才發現參數不能用。
-    requested = layers if layers is not None else _resolveLayerCountF(rootCtrl)
-    requested = max(MIN_LAYERS, min(int(requested), MAX_LAYERS))
+    if layers is not None:
+        requested = max(MIN_LAYERS, min(int(layers), MAX_LAYERS))
+    elif rootCtrl and cmds.attributeQuery(LAYER_COUNT_ATTR, n=rootCtrl, ex=True):
+        requested = _resolveLayerCountF(rootCtrl)
+    elif earlyMeta and earlyMeta.get("layers"):
+        requested = max(MIN_LAYERS, min(int(earlyMeta["layers"]), MAX_LAYERS))
+    else:
+        requested = MIN_LAYERS
     highest = _highestLayerInOverridesF(overrides)
     if highest > requested:
         raise ValueError(
@@ -1200,32 +1352,39 @@ def thAddTentacleWaveF(rootCtrl=None, controls=None, groups=None, axis=None,
             "先給 layers=%d（或把 %s 調到 %d）再設定這些參數。"
             % (highest, requested, highest, LAYER_COUNT_ATTR, highest))
 
-    # 三軸：tri= 明確指定，或 overrides 裡把某層的 AxisMode 設成 1
-    triLayers = _parseTriF(tri, requested)
-    for key in overrides:
-        if key in AXIS_MODE_NAMES and int(round(float(overrides[key]))) == 1:
-            triLayers = sorted(set(triLayers) | {AXIS_MODE_NAMES.index(key) + 1})
+    if tri is not None:
+        triLayers = _parseTriF(tri, requested)
+    else:
+        triLayers = _resolveTriLayersF(rootCtrl, requested) if rootCtrl else []
+        if not triLayers and earlyMeta:
+            triLayers = sorted(set(int(n) for n in _asListF(earlyMeta.get("tri"))
+                                   if 1 <= int(n) <= requested))
+    for key, value in overrides.items():
+        if key in AXIS_MODE_NAMES:
+            layerNo = AXIS_MODE_NAMES.index(key) + 1
+            if int(round(float(value))) == 1:
+                triLayers = sorted(set(triLayers) | {layerNo})
+            else:
+                triLayers = [n for n in triLayers if n != layerNo]
+    triLayers = [n for n in triLayers if 1 <= n <= requested]
     if triLayers and channel != "rotate":
         raise ValueError("三軸（tri）模式只支援 rotate 通道；translate 是單軸的")
 
-    # 身分一律先記成 UUID：layer 模式會改 DAG 路徑，同名場景的字串路徑尤其容易失效
     rootUuid = _uuidF(_resolveNodeF(rootCtrl, strict=False) or rootCtrl)
     ctrlUuids = [_uuidF(_resolveNodeF(c, strict=False) or c) for c in controls]
 
-    # 已經有波動時找回**同一個**表達式：根被 _wave 群組包過之後，它的路徑已經不是
-    # 當初建立表達式時那個名字，只照命名規則會找不到、於是多掛第二個表達式。
-    exprName, _oldMeta = _findExprF(rootCtrl)
-    if cmds.objExists(exprName):
-        if replace:
-            thRemoveTentacleWaveF(rootCtrl)
-            # 拆完群組，控制器與根都回到原位：用 UUID 換回目前路徑再繼續
-            controls = [n for n in (_displayNameF(_byUuidF(u)) for u in ctrlUuids) if n]
-            rootCtrl = _displayNameF(_byUuidF(rootUuid) or rootCtrl)
-        else:
+    exprName = earlyExprName if earlyMeta else _exprNameF(rootCtrl)
+    if cmds.objExists(exprName) and not earlyMeta:
+        if not replace:
             raise RuntimeError("已經有波動表達式：%s" % exprName)
+        cmds.delete(exprName)
+    if earlyMeta and not replace:
+        raise RuntimeError("已經有波動表達式：%s" % exprName)
+    replacing = bool(earlyMeta)
+    oldMode = (earlyMeta or {}).get("mode") or "direct"
+    oldCreated = dict((earlyMeta or {}).get("created") or {}) if replacing else {}
+    modeSwitch = bool(replacing and oldMode != mode)
 
-    # direct 的目標是既有節點：先檢查有沒有 key／連線，避免屬性加完才失敗。
-    # layer 的目標是這次新建的群組，一定是乾淨的。
     if mode == "direct":
         _targets = list(controls) if (controls and not groups) else list(groups)
         _plugs = _drivenPlugsF(channel, axis, chainAxis, triLayers)
@@ -1235,7 +1394,12 @@ def thAddTentacleWaveF(rootCtrl=None, controls=None, groups=None, axis=None,
                 _full = "%s.%s" % (_node, _plug)
                 try:
                     _hasKey = int(cmds.keyframe(_full, q=True, keyframeCount=True) or 0) > 0
-                    _hasConn = bool(cmds.listConnections(_full, d=False))
+                    _sources = cmds.listConnections(_full, s=True, d=False) or []
+                    if replacing and earlyMeta and _full in _asListF(earlyMeta.get("driven")):
+                        _sources = []
+                    elif replacing and earlyExprName:
+                        _sources = [s for s in _sources if s != earlyExprName]
+                    _hasConn = bool(_sources)
                 except Exception:
                     continue
                 if _hasKey or _hasConn:
@@ -1245,121 +1409,231 @@ def thAddTentacleWaveF(rootCtrl=None, controls=None, groups=None, axis=None,
                 "這些屬性已經有 keyframe 或連線，表達式不能接管（先清掉那些 key 再試）：\n%s"
                 % "\n".join(_conflicts[:6]))
 
-    # 拆除之後才補 waveLayerCount 與屬性（拆除會把屬性全刪，先設就會被拆掉）
-    layerCount = _ensureLayerCountAttrF(rootCtrl, layers)
-    _muteExtraLayersF(rootCtrl, layerCount)
+    attrSnapshot = _snapshotAttrValuesF(rootCtrl)
+    preAttrs = set(name for name, (exists, _v) in attrSnapshot.items() if exists)
+    previousLayerAttr = _resolveLayerCountF(rootCtrl)
+    oldExprText = ""
+    if replacing and cmds.objExists(exprName):
+        try:
+            oldExprText = cmds.expression(exprName, q=True, s=True) or ""
+        except Exception:
+            oldExprText = ""
 
-    added = _ensureAttrsF(rootCtrl, overrides, chainLength=chainLength,
-                          layerCount=layerCount, triLayers=triLayers)
-    # 有 AxisMode 屬性的層：照這次的 triLayers 設定 0／1（沒有的層不動）
-    for layer in range(1, layerCount + 1):
-        name = _layerPrefixF(layer) + AXIS_MODE_SUFFIX
-        if cmds.attributeQuery(name, n=rootCtrl, ex=True):
-            cmds.setAttr("%s.%s" % (rootCtrl, name),
-                         1 if layer in triLayers else 0)
-
-    for legacy in LEGACY_ATTRS:
-        if cmds.attributeQuery(legacy, n=rootCtrl, ex=True):
-            cmds.deleteAttr("%s.%s" % (rootCtrl, legacy))
-
-    # -- layer：在控制器上方插一層專用群組，控制器保持乾淨
+    effectiveSuffix = ((earlyMeta or {}).get("groupSuffix")
+                       if replacing and groupSuffix == "_wave" else groupSuffix) or "_wave"
     created = {}
-    if mode == "layer":
-        hosts = []
-        if controls and not groups:
-            for ctrl in controls:
-                ctrlPath = _resolveNodeF(ctrl, strict=False) or ctrl
-                hosts.append((_uuidF(ctrlPath) or ctrlPath, None))
+    pendingOldRemovals = []
+    oldGroupsUnwrapped = False
+    coreDone = False
+    try:
+        if layers is not None or (requested != MIN_LAYERS
+                                   and not cmds.attributeQuery(LAYER_COUNT_ATTR, n=rootCtrl, ex=True)):
+            layerCount = _ensureLayerCountAttrF(rootCtrl, requested)
         else:
-            for group in groups:
-                kids = [c for c in (cmds.listRelatives(group, c=True, type="transform",
-                                                       fullPath=True) or [])
-                        if [s for s in (cmds.listRelatives(c, s=True, fullPath=True) or [])
-                            if cmds.nodeType(s) != "joint"]]
-                if not kids:
-                    raise RuntimeError("無法判斷 %s 底下的控制器，layer 模式不適用" % group)
-                kidPath = _resolveNodeF(kids[0], strict=False) or kids[0]
-                groupPath = _resolveNodeF(group, strict=False) or group
-                hosts.append((_uuidF(kidPath) or kidPath, _uuidF(groupPath) or groupPath))
-        if not hosts and controls:
-            hosts = [(_uuidF(_resolveNodeF(c, strict=False) or c) or c, None)
-                     for c in controls]
-        for ctrl, host in hosts:
-            # 每次用量之前才把 UUID 換成目前路徑（前面插過群組，舊路徑已失效）
-            ctrlPath = _byUuidF(ctrl)
-            ctrlPath = _resolveNodeF(ctrlPath, strict=False) or ctrlPath
-            ctrlUuid = _uuidF(ctrlPath) or ctrl      # 必須在改階層前記下來
-            hostPath = _byUuidF(host) if host else None
-            waveGroup, parent = _wrapCtrlWithWaveGroupF(ctrlPath, hostPath, groupSuffix)
-            created[waveGroup] = {"ctrl": ctrlPath, "ctrlUuid": ctrlUuid,
-                                  "parent": parent}
-        groups = list(created.keys())
-        # 建群組後根控制器與每一節的路徑都變了：全部用 UUID 換回「現在」的路徑，
-        # 回傳給 UI／寫進 meta 的都必須是有效的（否則面板會以為沒掛上、按移除也找不到）。
-        rootCtrl = _displayNameF(_byUuidF(rootUuid) or rootCtrl)
-        controls = [n for n in (_displayNameF(_byUuidF(u)) for u in ctrlUuids) if n]
-    elif controls and not groups:
-        groups = list(controls)
+            layerCount = requested
 
-    # 驅動目標的種類（寫進 meta，重建時照這個種類挑目標，不從 hierarchy 反推）
-    if mode == "layer":
-        targetKind = "wave"
-    elif [_fullNameF(g) for g in groups] == [_fullNameF(c) for c in controls]:
-        targetKind = "control"
-    else:
-        targetKind = "group"
+        added = _ensureAttrsF(rootCtrl, overrides, chainLength=chainLength,
+                              deleteOnMismatch=(not replacing),
+                              layerCount=layerCount, triLayers=triLayers)
+        for layer in range(1, layerCount + 1):
+            name = _layerPrefixF(layer) + AXIS_MODE_SUFFIX
+            if cmds.attributeQuery(name, n=rootCtrl, ex=True):
+                cmds.setAttr("%s.%s" % (rootCtrl, name),
+                             1 if layer in triLayers else 0)
 
+        # -- layer：在控制器上方插一層專用群組，控制器保持乾淨
+        if mode == "layer":
+            if controls:
+                existingCreated = oldCreated if (replacing and oldMode == "layer") else {}
+                ctrlToGroup = {}
+                for waveGroup, info in existingCreated.items():
+                    ctrlU = (info or {}).get("ctrlUuid") or (info or {}).get("ctrl")
+                    ctrlP = _byUuidF(ctrlU)
+                    if ctrlP and cmds.objExists(ctrlP) and cmds.objExists(waveGroup):
+                        ctrlToGroup[_uuidF(ctrlP) or ctrlP] = (waveGroup, info)
+                for idx, ctrl in enumerate(controls):
+                    ctrlUuidNow = (ctrlUuids[idx] if idx < len(ctrlUuids) and ctrlUuids[idx]
+                                   else _uuidF(_resolveNodeF(ctrl, strict=False) or ctrl))
+                    ctrlPath = _byUuidF(ctrlUuidNow) if ctrlUuidNow else ctrl
+                    ctrlPath = _resolveNodeF(ctrlPath, strict=False) or ctrlPath
+                    ctrlUuidNow = _uuidF(ctrlPath) or ctrlUuidNow or ctrlPath
+                    found = ctrlToGroup.pop(ctrlUuidNow, None)
+                    if found:
+                        waveGroup, info = found
+                        created[waveGroup] = info
+                        continue
+                    waveGroup, parent = _wrapCtrlWithWaveGroupF(
+                        ctrlPath, None, effectiveSuffix)
+                    created[waveGroup] = {"ctrl": ctrlPath, "ctrlUuid": ctrlUuidNow,
+                                          "parent": parent}
+                for _u, (waveGroup, info) in ctrlToGroup.items():
+                    if cmds.objExists(waveGroup):
+                        pendingOldRemovals.append((waveGroup, info))
+            else:
+                hosts = []
+                for group in groups:
+                    kids = [c for c in (cmds.listRelatives(group, c=True, type="transform",
+                                                           fullPath=True) or [])
+                            if [s for s in (cmds.listRelatives(c, s=True, fullPath=True) or [])
+                                if cmds.nodeType(s) != "joint"]]
+                    if not kids:
+                        raise RuntimeError("無法判斷 %s 底下的控制器，layer 模式不適用" % group)
+                    kidPath = _resolveNodeF(kids[0], strict=False) or kids[0]
+                    groupPath = _resolveNodeF(group, strict=False) or group
+                    hosts.append((_uuidF(kidPath) or kidPath, _uuidF(groupPath) or groupPath))
+                for ctrl, host in hosts:
+                    ctrlPath = _byUuidF(ctrl)
+                    ctrlPath = _resolveNodeF(ctrlPath, strict=False) or ctrlPath
+                    ctrlUuid = _uuidF(ctrlPath) or ctrl
+                    hostPath = _byUuidF(host) if host else None
+                    waveGroup, parent = _wrapCtrlWithWaveGroupF(ctrlPath, hostPath, effectiveSuffix)
+                    created[waveGroup] = {"ctrl": ctrlPath, "ctrlUuid": ctrlUuid,
+                                          "parent": parent}
+            groups = list(created.keys())
+            rootCtrl = _displayNameF(_byUuidF(rootUuid) or rootCtrl)
+            controls = [n for n in (_displayNameF(_byUuidF(u)) for u in ctrlUuids) if n]
+        elif mode == "direct":
+            if modeSwitch and oldMode == "layer":
+                # 先用無害註解斷開舊表達式（否則刪 _wave 群組會連 expression 一起刪）
+                _writeExpressionTextF(exprName, "// switching in progress\n",
+                                      oldText=oldExprText if replacing else None)
+                oldGroupsUnwrapped = True
+                for waveGroup, info in list(oldCreated.items()):
+                    if cmds.objExists(waveGroup):
+                        try:
+                            _unwrapWaveGroupF(waveGroup, info)
+                        except Exception:
+                            pass
+                controls = [n for n in (_displayNameF(_byUuidF(u)) for u in ctrlUuids)
+                            if n and cmds.objExists(n)]
+                rootCtrl = _displayNameF(_byUuidF(rootUuid) or rootCtrl)
+                liveGroups = []
+                for group in groups:
+                    resolved = _resolveNodeF(group, strict=False)
+                    if resolved and cmds.objExists(resolved):
+                        liveGroups.append(_displayNameF(resolved))
+                groups = liveGroups
+            if controls and not groups:
+                groups = list(controls)
 
-    exprText = thBuildWaveExpressionF(rootCtrl, groups, axis=axis, channel=channel,
-                                      distances=distances, chainAxis=chainAxis,
-                                      layerCount=layerCount, triLayers=triLayers)
-    cmds.expression(n=exprName, s=exprText, ae=True)
-    found = cmds.ls(exprName, type="expression") or []
-    if not found:
-        raise RuntimeError("表達式沒有建立成功（%s），請檢查節點名稱是否含非法字元"
-                           % exprName)
-    exprNode = found[0]
+        if mode == "layer":
+            targetKind = "wave"
+        elif [_fullNameF(g) for g in groups] == [_fullNameF(c) for c in controls]:
+            targetKind = "control"
+        else:
+            targetKind = "group"
 
-    plugs = _drivenPlugsF(channel, axis, chainAxis, triLayers)
-    driven = []
-    for group in groups:
-        for plug in plugs:
-            driven.append("%s.%s" % (group, plug))
+        exprText = thBuildWaveExpressionF(rootCtrl, groups, axis=axis, channel=channel,
+                                          distances=distances, chainAxis=chainAxis,
+                                          layerCount=layerCount, triLayers=triLayers)
+        exprNode = _writeExpressionTextF(exprName, exprText,
+                                         oldText=oldExprText if replacing else None)
 
-    meta = {
-        "root": rootCtrl,
-        "rootUuid": _uuidF(_resolveNodeF(rootCtrl, strict=False) or rootCtrl),
-        "mode": mode,
-        "channel": channel,
-        "axis": axis,
-        "chainAxis": chainAxis,
-        "controls": controls,
-        "controlUuids": ctrlUuids,
-        "groups": groups,
-        "targetKind": targetKind,
-        "created": created,
-        "driven": driven,
-        "layers": layerCount,
-        "tri": triLayers,
-        "toolVersion": __version__,
-    }
-    _writeMetaF(exprNode, meta)
+        plugs = _drivenPlugsF(channel, axis, chainAxis, triLayers)
+        driven = []
+        for group in groups:
+            for plug in plugs:
+                driven.append("%s.%s" % (group, plug))
 
-    return {
-        "root": rootCtrl,
-        "expression": exprNode,
-        "controls": controls,
-        "groups": groups,
-        "created": list(created.keys()),
-        "driven": driven,
-        "mode": mode,
-        "channel": channel,
-        "axis": axis,
-        "chainAxis": chainAxis,
-        "layers": layerCount,
-        "tri": triLayers,
-        "added": added,
-    }
+        meta = {
+            "root": rootCtrl,
+            "rootUuid": _uuidF(_resolveNodeF(rootCtrl, strict=False) or rootCtrl),
+            "mode": mode,
+            "channel": channel,
+            "axis": axis,
+            "chainAxis": chainAxis,
+            "controls": controls,
+            "controlUuids": ctrlUuids,
+            "groups": groups,
+            "targetKind": targetKind,
+            "created": created if mode == "layer" else {},
+            "driven": driven,
+            "groupSuffix": effectiveSuffix,
+            "layers": layerCount,
+            "tri": triLayers,
+            "toolVersion": __version__,
+        }
+        _writeMetaF(exprNode, meta)
+        coreDone = True
+
+        # ---- 成功後的收尾（失敗時這些都還沒動，rollback 不會弄丟東西） ----
+        try:
+            if layers is not None and replacing and layerCount < previousLayerAttr:
+                _pruneExtraLayersF(rootCtrl, layerCount)
+            _muteExtraLayersF(rootCtrl, layerCount)
+            for legacy in LEGACY_ATTRS:
+                if cmds.attributeQuery(legacy, n=rootCtrl, ex=True):
+                    plug = "%s.%s" % (rootCtrl, legacy)
+                    if not cmds.keyframe(plug, q=True):
+                        cmds.deleteAttr(plug)
+            for waveGroup, info in pendingOldRemovals:
+                if cmds.objExists(waveGroup):
+                    try:
+                        _unwrapWaveGroupF(waveGroup, info)
+                    except Exception:
+                        pass
+            _zeroStaleDrivenF(earlyMeta, driven)
+        except Exception:
+            pass
+
+        return {
+            "root": rootCtrl,
+            "expression": exprNode,
+            "controls": controls,
+            "groups": groups,
+            "created": list(created.keys()) if mode == "layer" else [],
+            "driven": driven,
+            "mode": mode,
+            "targetKind": targetKind,
+            "channel": channel,
+            "axis": axis,
+            "chainAxis": chainAxis,
+            "layers": layerCount,
+            "tri": triLayers,
+            "added": added,
+        }
+    finally:
+        if not coreDone:
+            if replacing:
+                # 先把表達式改成無害註解，斷開對本次新群組／舊群組的引用，
+                # 否則拆群組會連 expression 一起被 Maya 刪掉
+                if cmds.objExists(exprName):
+                    try:
+                        cmds.expression(exprName, e=True,
+                                        s="// thTentacleWave rollback\n")
+                    except Exception:
+                        pass
+                if oldGroupsUnwrapped:
+                    try:
+                        _restoreCreatedGroupsF(oldCreated, effectiveSuffix)
+                    except Exception:
+                        pass
+                for waveGroup, info in list(created.items()):
+                    if waveGroup in oldCreated:
+                        continue
+                    if cmds.objExists(waveGroup):
+                        try:
+                            _unwrapWaveGroupF(waveGroup, info)
+                        except Exception:
+                            pass
+                if cmds.objExists(exprName):
+                    try:
+                        cmds.expression(exprName, e=True, s=oldExprText)
+                    except Exception:
+                        pass
+                    try:
+                        _writeMetaF(exprName, earlyMeta)
+                    except Exception:
+                        pass
+                liveRoot = _byUuidF(rootUuid) or rootCtrl
+                liveRoot = _resolveNodeF(liveRoot, strict=False) or liveRoot
+                _restoreAttrValuesF(liveRoot, attrSnapshot)
+            else:
+                _cleanupNewInstallF(rootCtrl, preAttrs, created,
+                                    exprName if cmds.objExists(exprName) else None)
+                liveRoot = _byUuidF(rootUuid) or rootCtrl
+                liveRoot = _resolveNodeF(liveRoot, strict=False) or liveRoot
+                _restoreAttrValuesF(liveRoot, attrSnapshot)
 
 
 # ------------------------------------------------------------------ 重建（不掉 key）
@@ -1370,6 +1644,11 @@ def _grp3OfF(ctrl, grpSuffix="_grp3"):
     parent = (cmds.listRelatives(ctrlLong, parent=True, fullPath=True) or [None])[0]
     if parent and _leafNameF(parent) == _leafNameF(ctrlLong) + grpSuffix:
         return _displayNameF(parent)
+    # layer 模式控制器被包進 <ctrl>_wave，_grp3 是它的祖父
+    if parent:
+        grand = (cmds.listRelatives(parent, parent=True, fullPath=True) or [None])[0]
+        if grand and _leafNameF(grand) == _leafNameF(ctrlLong) + grpSuffix:
+            return _displayNameF(grand)
     for name in (_nodeNameF(ctrlLong) + grpSuffix, ctrlLong + grpSuffix):
         if cmds.objExists(name):
             return _displayNameF(name)
@@ -1400,6 +1679,23 @@ def _byUuidF(value):
         return found[0] if found else value
     except Exception:
         return value
+
+
+def thResolveWaveGroupsF(controls, grpSuffix="_grp3"):
+    """依控制器清單（任意選取順序）找回每一節對應的 ``<ctrl>_grp3`` 群組。
+
+    找不到任何一節就丟 ValueError；順序與傳入的 controls 一致。
+    """
+    controls = _asListF(controls)
+    if not controls:
+        raise ValueError("需要控制器清單")
+    groups = []
+    for ctrl in controls:
+        group = _grp3OfF(ctrl, grpSuffix)
+        if group is None:
+            raise ValueError("找不到 %s 的群組（%s）" % (ctrl, grpSuffix))
+        groups.append(group)
+    return groups
 
 
 def _wrapCtrlWithWaveGroupF(ctrl, host, groupSuffix):
@@ -1499,6 +1795,13 @@ def thRebuildTentacleWaveF(rootCtrl=None, controls=None):
             "注意重掛會重建屬性，原本打在 wave* 上的 key 會消失。"
             % (exprName, rootCtrl))
 
+    if meta.get("bake"):
+        bake = meta["bake"]
+        raise RuntimeError(
+            "這條鏈有一份烘焙結果（%s–%s）：請先 thClearTentacleWaveBakeF 清掉，"
+            "才能重建（否則烘焙的 key 與 meta 會不一致）"
+            % (bake.get("start"), bake.get("end")))
+
     warnings = []
     channel = meta.get("channel") or "rotate"
     if channel not in _AXIS_CHANNELS:
@@ -1564,6 +1867,7 @@ def thRebuildTentacleWaveF(rootCtrl=None, controls=None):
     # layer ：驅動原本的 <ctrl>_wave 群組
     # 不從 thGetWaveChainF 的 groups 反推——那是鏈的 _grp3，不是驅動目標。
     addedGroups, removedGroups = [], []
+    pendingRemovals = []
     if mode == "layer" and controlsNow:
         def _ctrlKeyF(node):
             return _uuidF(_resolveNodeF(node, strict=False) or node) or node
@@ -1590,8 +1894,8 @@ def thRebuildTentacleWaveF(rootCtrl=None, controls=None):
             ctrl = _byUuidF((info or {}).get("ctrlUuid") or (info or {}).get("ctrl") or "")
             if ctrl and cmds.objExists(ctrl) and _ctrlKeyF(ctrl) not in keep \
                     and cmds.objExists(waveGroup):
-                if _unwrapWaveGroupF(waveGroup, info):
-                    removedGroups.append(waveGroup)
+                # 先不拆：等新表達式與 meta 都成功才移除，失敗才能完整回滾
+                pendingRemovals.append((waveGroup, info))
                 created.pop(waveGroup, None)
     elif targetKind == "control" and controlsNow:
         # 目標就是控制器本身；名稱優先沿用 meta 記的那串，重建後文字才逐位元相同
@@ -1639,17 +1943,68 @@ def thRebuildTentacleWaveF(rootCtrl=None, controls=None):
     if addedAttrs:
         warnings.append("補上原本缺少的屬性（既有屬性沒動）：%s" % ", ".join(addedAttrs))
 
-    # ---- 4. 只換表達式節點（meta 已在記憶體，刪掉不影響） ---------------
-    cmds.delete(exprName)
-    cmds.expression(n=exprName, s=exprText, ae=True)
-    found = cmds.ls(exprName, type="expression") or []
-    if not found:
-        raise RuntimeError("表達式沒有重建成功（%s），請檢查節點名稱是否含非法字元"
-                           % exprName)
-    exprNode = found[0]
+    # ---- 4. 就地更新表達式（先保留舊字串；失敗一定還原，不再先 delete） ----
+    oldExprText = cmds.expression(exprName, q=True, s=True) or ""
+    try:
+        exprNode = _writeExpressionTextF(exprName, exprText, oldText=oldExprText)
 
-    plugs = _drivenPlugsF(channel, axis, chainAxis, triLayers)
-    driven = ["%s.%s" % (group, plug) for group in groupsNow for plug in plugs]
+        plugs = _drivenPlugsF(channel, axis, chainAxis, triLayers)
+        driven = ["%s.%s" % (group, plug) for group in groupsNow for plug in plugs]
+
+        # 重建後路徑可能又變了（新插的群組）；meta 一律寫現在有效的路徑＋UUID
+        controlsNow = [n for n in (_displayNameF(_byUuidF(u)) for u in controlUuidsNow)
+                       if n and cmds.objExists(n)] or controlsNow
+        rootCtrl = _displayNameF(_byUuidF(rootUuidNow) or rootCtrl)
+
+        newMeta = {
+            "root": rootCtrl,
+            "rootUuid": _uuidF(_resolveNodeF(rootCtrl, strict=False) or rootCtrl),
+            "mode": mode,
+            "channel": channel,
+            "axis": axis,
+            "chainAxis": chainAxis,
+            "controls": controlsNow,
+            "controlUuids": [_uuidF(_resolveNodeF(c, strict=False) or c) for c in controlsNow],
+            "groups": groupsNow,
+            "targetKind": targetKind,
+            "created": created,
+            "driven": driven,
+            "groupSuffix": groupSuffix,
+            "layers": layerCount,
+            "tri": triLayers,
+            "toolVersion": __version__,
+        }
+        _writeMetaF(exprNode, newMeta)
+    except Exception:
+        # 先把表達式還原成舊字串（斷開新群組的引用，否則拆新群組會刪到 expression），
+        # 再拆本次新包的 _wave 群組，最後還原舊 meta
+        try:
+            if cmds.objExists(exprName):
+                cmds.expression(exprName, e=True, s=oldExprText)
+        except Exception:
+            pass
+        for waveGroup in addedGroups:
+            info = created.get(waveGroup) or {}
+            if cmds.objExists(waveGroup):
+                try:
+                    _unwrapWaveGroupF(waveGroup, info)
+                except Exception:
+                    pass
+        try:
+            if cmds.objExists(exprName):
+                _writeMetaF(exprName, meta)
+        except Exception:
+            pass
+        raise
+
+    # 成功後才移除被移出鏈的舊 _wave 群組（新表達式已不再驅動它們）
+    for waveGroup, info in pendingRemovals:
+        if cmds.objExists(waveGroup):
+            try:
+                if _unwrapWaveGroupF(waveGroup, info):
+                    removedGroups.append(waveGroup)
+            except Exception:
+                pass
 
     # 不在新 driven 清單裡的舊通道：歸零，但有 key 或已接線的不動
     for path in [p for p in _asListF(meta.get("driven")) if p not in driven]:
@@ -1663,31 +2018,6 @@ def thRebuildTentacleWaveF(rootCtrl=None, controls=None):
             cmds.setAttr(path, 0.0)
         except RuntimeError:
             pass
-
-    # 重建後路徑可能又變了（新插的群組）；meta 一律寫現在有效的路徑＋UUID
-    controlsNow = [n for n in (_displayNameF(_byUuidF(u)) for u in controlUuidsNow)
-                   if n and cmds.objExists(n)] or controlsNow
-    rootCtrl = _displayNameF(_byUuidF(rootUuidNow) or rootCtrl)
-
-    newMeta = {
-        "root": rootCtrl,
-        "rootUuid": _uuidF(_resolveNodeF(rootCtrl, strict=False) or rootCtrl),
-        "mode": mode,
-        "channel": channel,
-        "axis": axis,
-        "chainAxis": chainAxis,
-        "controls": controlsNow,
-        "controlUuids": [_uuidF(_resolveNodeF(c, strict=False) or c) for c in controlsNow],
-        "groups": groupsNow,
-        "targetKind": targetKind,
-        "created": created,
-        "driven": driven,
-        "groupSuffix": groupSuffix,
-        "layers": layerCount,
-        "tri": triLayers,
-        "toolVersion": __version__,
-    }
-    _writeMetaF(exprNode, newMeta)
 
     return {
         "root": rootCtrl,
@@ -1724,6 +2054,12 @@ def thSetWaveLayersF(rootCtrl, layers, rebuild=True):
     if not rootCtrl or not cmds.objExists(rootCtrl):
         raise ValueError("找不到節點：%s" % rootCtrl)
     rootCtrl = _fullNameF(rootCtrl)
+    _exprName, _meta = _findExprF(rootCtrl)
+    if (_meta or {}).get("bake"):
+        bake = _meta["bake"]
+        raise RuntimeError(
+            "這條鏈有一份烘焙結果（%s–%s）：請先 thClearTentacleWaveBakeF 清掉，"
+            "才能改層數" % (bake.get("start"), bake.get("end")))
     previous = _resolveLayerCountF(rootCtrl)
     count = _ensureLayerCountAttrF(rootCtrl, layers)
     warnings = []
@@ -1746,16 +2082,46 @@ def thSetWaveLayersF(rootCtrl, layers, rebuild=True):
     return out
 
 
+def _legacyLayerAxisDefaultF(layer):
+    """該層 legacy ``wave*Axis`` 的預設值（0 vertical／1 side／2 both）。"""
+    for suffix, default1, defaultN, _low, _high, _type, _enum in LAYER_FIELDS:
+        if suffix == "Axis":
+            return default1 if layer == 1 else defaultN
+    return 0
+
+
+def _legacyLayerAxesF(rootCtrl, layer, meta):
+    """legacy 模式這一層實際驅動哪幾個 rotate 軸（X／Y／Z 字母）。"""
+    axis = str((meta or {}).get("axis") or "x")
+    vert = axis[0].upper() if axis and axis[0] in "xyz" else "X"
+    chainAxis = (meta or {}).get("chainAxis")
+    candidates = [a for a in "xyz" if a != vert.lower()]
+    if chainAxis in candidates and len(candidates) > 1:
+        candidates.remove(chainAxis)
+    side = candidates[0].upper() if candidates else ("Y" if vert != "Y" else "Z")
+    prefix = _layerPrefixF(layer)
+    axisAttr = prefix + "Axis"
+    if cmds.attributeQuery(axisAttr, n=rootCtrl, ex=True):
+        mode = int(round(float(cmds.getAttr("%s.%s" % (rootCtrl, axisAttr)))))
+    else:
+        mode = _legacyLayerAxisDefaultF(layer)
+    if mode == 0:
+        return [vert]
+    if mode == 1:
+        return [side]
+    return sorted(set([vert, side]))
+
+
 def _seedTriAmpsF(rootCtrl, layer):
-    """切到三軸時，用 legacy 的振幅補一組三軸振幅（三軸還是全 0 時才做）。
+    """切到三軸時，用 legacy 的實際軸向與振幅／相位補一組三軸值。
 
-    2026-11-14 使用者回報：切到「三軸各自」後按「預覽相位」沒反應——因為
-    ``wave*AmpX/Y/Z`` 的預設值是 0，相位轉多少都乘上 0，畫面完全不動。
-    這裡把 legacy 的 ``wave*Amp`` 複製到 legacy 軸向命中的那幾軸（表達式原本
-    驅動的 rotate 通道），切過去立刻看得到動作；第三軸留 0，要加再自己調。
+    legacy 層的 ``wave*Axis``（0＝垂直、1＝側向、2＝兩者）只驅動對應的
+    rotate 軸；這裡依 meta 記錄的彎曲軸與 chainAxis 算出真正的軸，不再無差別
+    把所有被驅動軸都補滿。振幅全 0 時才補振幅；三軸相位也全 0 時才把 legacy
+    相位遷移到補上的軸，保留原本的相位差與運動方向。
 
-    三軸已經有任何非 0 值就完全不動，使用者調過的值不會被蓋掉。
-    回傳補了哪些屬性名。
+    三軸已經有任何非 0 振幅就完全不動，使用者調過的值不會被蓋掉。
+    回傳補了哪些 Amp 屬性名。
     """
     prefix = _layerPrefixF(layer)
     names = [prefix + "Amp" + axis for axis in "XYZ"]
@@ -1766,22 +2132,29 @@ def _seedTriAmpsF(rootCtrl, layer):
     legacyAmp = prefix + "Amp"
     if not cmds.attributeQuery(legacyAmp, n=rootCtrl, ex=True):
         return []
-    amp = abs(float(cmds.getAttr("%s.%s" % (rootCtrl, legacyAmp))))
-    if amp <= 1e-9:
+    amp = float(cmds.getAttr("%s.%s" % (rootCtrl, legacyAmp)))
+    if abs(amp) <= 1e-9:
         return []
     _exprName, meta = _findExprF(rootCtrl)
-    axes = []
-    for driven in _asListF((meta or {}).get("driven")):
-        plug = str(driven).split(".")[-1]
-        if plug.startswith("rotate") and plug[-1] in "XYZ":
-            axes.append(plug[-1])
-    if not axes:
-        axes = ["Y", "Z"]
+    axes = _legacyLayerAxesF(rootCtrl, layer, meta)
+
+    phaseNames = [prefix + "Phase" + axis for axis in "XYZ"]
+    seedPhase = (all(cmds.attributeQuery(n, n=rootCtrl, ex=True) for n in phaseNames)
+                 and all(abs(float(cmds.getAttr("%s.%s" % (rootCtrl, n)))) <= 1e-9
+                         for n in phaseNames))
+    legacyPhase = 0.0
+    legacyPhaseAttr = prefix + "Phase"
+    if seedPhase and cmds.attributeQuery(legacyPhaseAttr, n=rootCtrl, ex=True):
+        legacyPhase = float(cmds.getAttr("%s.%s" % (rootCtrl, legacyPhaseAttr)))
+
     seeded = []
-    for axis in sorted(set(axes)):
+    for axis in axes:
         name = prefix + "Amp" + axis
         cmds.setAttr("%s.%s" % (rootCtrl, name), amp)
         seeded.append(name)
+        if seedPhase:
+            phaseName = prefix + "Phase" + axis
+            cmds.setAttr("%s.%s" % (rootCtrl, phaseName), legacyPhase)
     return seeded
 
 
@@ -1812,24 +2185,63 @@ def thSetWaveTriModeF(rootCtrl, layer, enabled=True, rebuild=True):
         raise ValueError("第 %d 層現在沒有作用（層數 %d）；先 thSetWaveLayersF(%r, %d)"
                          % (layer, count, rootCtrl, layer))
 
-    modeName = _layerPrefixF(layer) + AXIS_MODE_SUFFIX
+    _exprName, meta = _findExprF(rootCtrl)
+    if meta and meta.get("bake"):
+        bake = meta["bake"]
+        raise RuntimeError(
+            "這條鏈有一份烘焙結果（%s–%s）：請先 thClearTentacleWaveBakeF 清掉，"
+            "才能切換軸模式" % (bake.get("start"), bake.get("end")))
+    channel = (meta or {}).get("channel") or "rotate"
+    if enabled and channel == "translate":
+        raise ValueError("三軸（tri）模式只支援 rotate 通道；translate 是單軸的")
+
+    prefix = _layerPrefixF(layer)
+    modeName = prefix + AXIS_MODE_SUFFIX
+    # 先快照這層的三軸／模式屬性：任何一步失敗就還原，不留半套
+    snapshot = {}
+    for name in [modeName] + [prefix + s for s in TRI_SUFFIXES]:
+        exists = cmds.attributeQuery(name, n=rootCtrl, ex=True)
+        snapshot[name] = (exists,
+                          cmds.getAttr("%s.%s" % (rootCtrl, name)) if exists else None)
     warnings = []
-    triLayers = [layer] if enabled else []
-    addedAttrs = _ensureAttrsF(rootCtrl, None, deleteOnMismatch=False,
-                               warnings=warnings, layerCount=count,
-                               triLayers=triLayers)
-    cmds.setAttr("%s.%s" % (rootCtrl, modeName), 1 if enabled else 0)
-    seeded = _seedTriAmpsF(rootCtrl, layer) if enabled else []
-    out = {"root": rootCtrl, "layer": layer, "enabled": bool(enabled),
-           "tri": _resolveTriLayersF(rootCtrl, count), "seededAmps": seeded,
-           "addedAttrs": addedAttrs, "expression": None, "warnings": warnings}
-    if rebuild:
-        info = thRebuildTentacleWaveF(rootCtrl)
-        out["expression"] = info["expression"]
-        out["tri"] = info["tri"]
-        out["addedAttrs"] = addedAttrs + list(info.get("addedAttrs") or [])
-        out["warnings"] = warnings + list(info.get("warnings") or [])
-    return out
+    try:
+        triLayers = [layer] if enabled else []
+        addedAttrs = _ensureAttrsF(rootCtrl, None, deleteOnMismatch=False,
+                                   warnings=warnings, layerCount=count,
+                                   triLayers=triLayers)
+        if enabled or cmds.attributeQuery(modeName, n=rootCtrl, ex=True):
+            cmds.setAttr("%s.%s" % (rootCtrl, modeName), 1 if enabled else 0)
+        seeded = _seedTriAmpsF(rootCtrl, layer) if enabled else []
+        out = {"root": rootCtrl, "layer": layer, "enabled": bool(enabled),
+               "tri": _resolveTriLayersF(rootCtrl, count), "seededAmps": seeded,
+               "addedAttrs": addedAttrs, "expression": None, "warnings": warnings}
+        if rebuild:
+            info = thRebuildTentacleWaveF(rootCtrl)
+            out["expression"] = info["expression"]
+            out["tri"] = info["tri"]
+            out["addedAttrs"] = addedAttrs + list(info.get("addedAttrs") or [])
+            out["warnings"] = warnings + list(info.get("warnings") or [])
+        return out
+    except Exception:
+        for name, (exists, value) in snapshot.items():
+            try:
+                if exists:
+                    if not rebuild and name not in tuple(prefix + s for s in TRI_SUFFIXES) \
+                            and name != modeName:
+                        continue
+                    if cmds.attributeQuery(name, n=rootCtrl, ex=True):
+                        cmds.setAttr("%s.%s" % (rootCtrl, name), value)
+                elif cmds.attributeQuery(name, n=rootCtrl, ex=True):
+                    keyed = False
+                    try:
+                        keyed = bool(cmds.keyframe("%s.%s" % (rootCtrl, name), q=True))
+                    except Exception:
+                        keyed = False
+                    if not keyed:
+                        cmds.deleteAttr("%s.%s" % (rootCtrl, name))
+            except Exception:
+                pass
+        raise
 
 
 # ------------------------------------------------------------------ 查詢／拆除
@@ -2035,52 +2447,107 @@ def thBakeTentacleWaveF(rootCtrl=None, start=None, end=None, layer=False,
 
     layerCreated = None
     exprText = cmds.expression(exprName, q=True, s=True) or ""
+    undoOpened = False
     try:
-        if layer:
-            name = layerName or ("%s_waveBake" % _shortNameF(root))
-            if cmds.objExists(name) and cmds.nodeType(name) == "animLayer":
-                raise RuntimeError("anim layer 已存在：%s，請先清除" % name)
-            layerCreated = cmds.animLayer(
-                name, override=True,
-                attribute=["%s.rotate" % target for target in targets])
-            if isinstance(layerCreated, (list, tuple)):
-                layerCreated = layerCreated[0]
-        for target, frames in samples.items():
-            for frame, pose in frames:
-                for axis, value in zip(("rotateX", "rotateY", "rotateZ"), pose):
-                    kwargs = {"at": axis, "t": frame, "v": value}
-                    if layerCreated:
-                        kwargs["animLayer"] = layerCreated
-                    cmds.setKeyframe(target, **kwargs)
-        # 表達式改成一行註解＝暫停（節點留著，meta 才不會一起消失）
-        cmds.expression(exprName, e=True,
-                        s="// paused by thBakeTentacleWaveF"
-                          " (thClearTentacleWaveBakeF restores it)\n")
+        cmds.undoInfo(openChunk=True, chunkName="TentacleWaveBake")
+        undoOpened = True
     except Exception:
-        if layerCreated and cmds.objExists(layerCreated):
-            cmds.delete(layerCreated)
-        cmds.expression(exprName, e=True, s=exprText)
-        raise
-
+        undoOpened = False
     meta2 = dict(meta)
-    meta2["bake"] = {
-        "layer": layerCreated,
-        "start": frameStart,
-        "end": frameEnd,
-        "frames": frameEnd - frameStart + 1,
-        "targets": list(targets),
-        "previous": {target: {axis: [list(pair) for pair in values]
-                             for axis, values in per.items()}
-                     for target, per in
-                     ((t, {a: channels[(t, a)]
-                           for a in ("rotateX", "rotateY", "rotateZ")})
-                      for t in targets)},
-        "restore": restore,
-        "expression": exprText,
-        "bakedAt": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "version": __version__,
-    }
-    _writeMetaF(exprName, meta2)
+    try:
+        try:
+            if layer:
+                name = layerName or ("%s_waveBake" % _leafNameF(root))
+                if cmds.objExists(name):
+                    kind = cmds.nodeType(name)
+                    if kind == "animLayer":
+                        raise RuntimeError("anim layer 已存在：%s，請先清除" % name)
+                    raise RuntimeError(
+                        "節點名稱 %s 已被非動畫層節點（%s）佔用，"
+                        "請用 layerName= 指定別的名字" % (name, kind))
+                layerCreated = cmds.animLayer(
+                    name, override=True,
+                    attribute=["%s.rotate" % target for target in targets])
+                if isinstance(layerCreated, (list, tuple)):
+                    layerCreated = layerCreated[0]
+            for target, frames in samples.items():
+                for frame, pose in frames:
+                    for axis, value in zip(("rotateX", "rotateY", "rotateZ"), pose):
+                        kwargs = {"at": axis, "t": frame, "v": value}
+                        if layerCreated:
+                            kwargs["animLayer"] = layerCreated
+                        cmds.setKeyframe(target, **kwargs)
+            # 表達式改成一行註解＝暫停（節點留著，meta 才不會一起消失）
+            cmds.expression(exprName, e=True,
+                            s="// paused by thBakeTentacleWaveF"
+                              " (thClearTentacleWaveBakeF restores it)\n")
+            meta2["bake"] = {
+                "layer": layerCreated,
+                "start": frameStart,
+                "end": frameEnd,
+                "frames": frameEnd - frameStart + 1,
+                "targets": list(targets),
+                "previous": {target: {axis: [list(pair) for pair in values]
+                                     for axis, values in per.items()}
+                             for target, per in
+                             ((t, {a: channels[(t, a)]
+                                   for a in ("rotateX", "rotateY", "rotateZ")})
+                              for t in targets)},
+                "restore": restore,
+                "expression": exprText,
+                "bakedAt": time.strftime("%Y-%m-%d %H:%M:%S"),
+                "version": __version__,
+            }
+            _writeMetaF(exprName, meta2)
+        except Exception:
+            # 失敗清理：還原表達式與 meta、刪掉本次 anim layer，Base 則清掉
+            # 本次寫入範圍的 key 並還原原本的 key／姿態
+            try:
+                if cmds.objExists(exprName):
+                    cmds.expression(exprName, e=True, s=exprText)
+                    _writeMetaF(exprName, meta)
+            except Exception:
+                pass
+            if layerCreated and cmds.objExists(layerCreated):
+                try:
+                    if cmds.nodeType(layerCreated) == "animLayer":
+                        cmds.delete(layerCreated)
+                except Exception:
+                    pass
+            elif not layer:
+                for target in targets:
+                    for axis in ("rotateX", "rotateY", "rotateZ"):
+                        if not cmds.objExists("%s.%s" % (target, axis)):
+                            continue
+                        try:
+                            cmds.cutKey(target, at=axis,
+                                        t=(frameStart, frameEnd))
+                        except Exception:
+                            pass
+                        for keyTime, value in channels[(target, axis)]:
+                            if frameStart - 1e-6 <= keyTime <= frameEnd + 1e-6:
+                                try:
+                                    cmds.setKeyframe(target, at=axis,
+                                                     t=keyTime, v=value)
+                                except Exception:
+                                    pass
+                for target, perAxis in restore.items():
+                    if not cmds.objExists(target):
+                        continue
+                    try:
+                        cmds.setAttr(target + ".rotate",
+                                     float(perAxis["rotateX"]),
+                                     float(perAxis["rotateY"]),
+                                     float(perAxis["rotateZ"]))
+                    except Exception:
+                        pass
+            raise
+    finally:
+        if undoOpened:
+            try:
+                cmds.undoInfo(closeChunk=True)
+            except Exception:
+                pass
     return {"ok": True, "root": _displayNameF(root), "start": frameStart,
             "end": frameEnd, "frames": frameEnd - frameStart + 1,
             "layer": layerCreated, "targets": len(targets),
@@ -2095,9 +2562,14 @@ def thClearTentacleWaveBakeF(rootCtrl=None):
     bake = meta["bake"]
     removedLayer = None
     layer = bake.get("layer")
-    if layer and cmds.objExists(layer) and cmds.nodeType(layer) == "animLayer":
-        cmds.delete(layer)
-        removedLayer = layer
+    layerMissing = False
+    if layer:
+        # 烘在 anim layer：layer 被手動刪除時不可誤砍 Base key
+        if cmds.objExists(layer) and cmds.nodeType(layer) == "animLayer":
+            cmds.delete(layer)
+            removedLayer = layer
+        else:
+            layerMissing = True
     else:
         for target in bake.get("targets") or []:
             if not cmds.objExists(target):
@@ -2132,7 +2604,10 @@ def thClearTentacleWaveBakeF(rootCtrl=None):
     text = bake.get("expression")
     if text and cmds.objExists(exprName):
         cmds.expression(exprName, e=True, s=text)
+    message = ("動畫層 %s 已不存在（可能被手動刪除）：未改動 Base key" % layer
+               if layerMissing else "")
     return {"ok": True, "cleared": True, "layer": removedLayer,
+            "layerMissing": layerMissing, "message": message,
             "expression": exprName}
 
 
@@ -2279,11 +2754,61 @@ def thGetInstalledTentacleWaveRootsF():
     return sorted(roots)
 
 
+def _orphanWaveExpressionsF():
+    """有 thWaveMeta、但根控制器已不在場景的殘留 expression。"""
+    orphans = []
+    for node in cmds.ls(type="expression") or []:
+        meta = _readMetaF(node)
+        if not meta:
+            continue
+        root = _byUuidF(meta.get("rootUuid")) or meta.get("root")
+        if not root or not cmds.objExists(root):
+            orphans.append((node, meta))
+    return orphans
+
+
+def _removeOrphanWaveExpressionF(exprNode, meta):
+    """安全清掉孤立 expression（根已刪）：先接回仍存在的控制器、刪空群組，再刪表達式。"""
+    for waveGroup, info in (meta.get("created") or {}).items():
+        if not cmds.objExists(waveGroup):
+            continue
+        ctrl = (info or {}).get("ctrlUuid") or (info or {}).get("ctrl")
+        ctrl = _byUuidF(ctrl) if ctrl else None
+        if ctrl and cmds.objExists(ctrl):
+            parent = _byUuidF((info or {}).get("parent"))
+            try:
+                if parent and cmds.objExists(parent):
+                    cmds.parent(ctrl, parent, relative=True)
+                else:
+                    cmds.parent(ctrl, world=True)
+            except Exception:
+                pass
+        try:
+            if cmds.objExists(waveGroup) and not cmds.listRelatives(waveGroup, c=True):
+                cmds.delete(waveGroup)
+        except Exception:
+            pass
+    for plug in _asListF(meta.get("driven")):
+        if not cmds.objExists(plug):
+            continue
+        if cmds.listConnections(plug, s=True, d=False):
+            continue
+        if cmds.keyframe(plug, q=True):
+            continue
+        try:
+            cmds.setAttr(plug, 0.0)
+        except RuntimeError:
+            pass
+    if cmds.objExists(exprNode):
+        cmds.delete(exprNode)
+
+
 def thRemoveAllTentacleWavesF():
     """把場景裡**所有**波動安裝都拆掉（給 UI 的「移除全部」與批次清理用）。
 
-    逐個呼叫 :func:`thRemoveTentacleWaveF`，一個失敗不影響其他；回傳拆了哪些、
-    哪個失敗、以及拆完還剩幾套（正常是空的）。
+    逐個呼叫 :func:`thRemoveTentacleWaveF`，一個失敗不影響其他；根已被刪掉、
+    只剩 expression 與 meta 的孤立安裝也會一併清掉。回傳拆了哪些、哪個失敗、
+    以及拆完還剩幾套（正常是空的）。
     """
     roots = list(thGetInstalledTentacleWaveRootsF())
     removed, failed = [], []
@@ -2294,7 +2819,20 @@ def thRemoveAllTentacleWavesF():
             removed.append({"root": root, "removed": bool(ok)})
         except Exception as exc:
             failed.append({"root": root, "error": str(exc)})
+    # 根不見了的殘留 expression（scan 不會列進 installed roots）
+    for exprNode, meta in _orphanWaveExpressionsF():
+        try:
+            _removeOrphanWaveExpressionF(exprNode, meta)
+            removed.append({"root": meta.get("root") or exprNode,
+                            "expression": exprNode, "removed": True,
+                            "orphan": True})
+        except Exception as exc:
+            failed.append({"root": meta.get("root") or exprNode,
+                           "error": str(exc)})
     remaining = list(thGetInstalledTentacleWaveRootsF())
+    if _orphanWaveExpressionsF():
+        failed.append({"root": "<orphan>",
+                       "error": "仍有孤立波動 expression 無法清除"})
     return {"ok": not failed, "count": len(removed), "removed": removed,
             "failed": failed, "remaining": remaining}
 

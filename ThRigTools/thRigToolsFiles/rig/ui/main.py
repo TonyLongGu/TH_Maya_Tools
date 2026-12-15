@@ -320,6 +320,9 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         widgetList.append(ThUiToolBoxListToList(layout, False))
         # 鏡像工具
         widgetList.append(ThUiToolBoxMirrorTransform(layout, False))
+        # 髮片轉曲線（外部工具 UI；函式內 import 避免 rig.ui.__init__ 注入循環）
+        from thRigToolsFiles.thHairCard2CurveUI import ThUiToolBoxHairCard2Curve
+        widgetList.append(ThUiToolBoxHairCard2Curve(layout, False))
         # 隨機工具集
         widgetList.append(ThUiToolBoxRand(layout, False))
         # 物件等距對齊
@@ -448,6 +451,11 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         widgetList.append(ThUiToolBoxDynCtrl(layout, False))
         # Dynamics outliner
         widgetList.append(ThUiToolBoxDynamicsOutliner(layout, False))
+        # 觸手跟隨、觸手波動（外部工具 UI；函式內 import 避免 rig.ui 注入循環）
+        from thRigToolsFiles.thTentacleSpringUI import ThUiToolBoxTentacleSpring
+        from thRigToolsFiles.thTentacleWaveUI import ThUiToolBoxTentacleWave
+        widgetList.append(ThUiToolBoxTentacleSpring(layout, False))
+        widgetList.append(ThUiToolBoxTentacleWave(layout, False))
         # 平滑動畫曲線
         widgetList.append(ThUiToolBoxSmoothAnimCv(layout, False))
         # Smooth IK animation
