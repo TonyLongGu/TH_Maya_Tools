@@ -596,21 +596,34 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         self.layout.addWidget(group)
         self._bakeGroup = group
 
-        bakeRangeWidget = QtWidgets.QWidget()
-        rowRange = QtWidgets.QHBoxLayout()
-        rowRange.setContentsMargins(0, 0, 0, 0)
-        rowRange.setSpacing(2 * ThUiConfig.pxSize)
-        bakeRangeWidget.setLayout(rowRange)
-        outer.addWidget(bakeRangeWidget)
-        self._fieldRows.append(bakeRangeWidget)
+        # 起始格／結束格各一列：兩個標籤（87px）＋兩個數值框（58px）若擠在同一列，
+        # 最小寬約 306px，會把 300px 主視窗撐寬並裁掉右側按鈕。拆成兩列後
+        # 每列仍是同一個 ThUiFieldLabel 欄寬＋固定 58px 數值框，數值框靠右對齊。
+        rowStartWidget = QtWidgets.QWidget()
+        rowStart = QtWidgets.QHBoxLayout()
+        rowStart.setContentsMargins(0, 0, 0, 0)
+        rowStart.setSpacing(2 * ThUiConfig.pxSize)
+        rowStartWidget.setLayout(rowStart)
+        outer.addWidget(rowStartWidget)
+        self._fieldRows.append(rowStartWidget)
         startLabel = ThUiFieldLabel(ThLanguage.tr('起始格'))
-        rowRange.addWidget(startLabel)
+        rowStart.addWidget(startLabel)
+        rowStart.addStretch(1)
         self.startSpin = ThUiSpinBox(min_=-10000, max_=10000)
-        rowRange.addWidget(self.startSpin)
+        rowStart.addWidget(self.startSpin)
+
+        rowEndWidget = QtWidgets.QWidget()
+        rowEnd = QtWidgets.QHBoxLayout()
+        rowEnd.setContentsMargins(0, 0, 0, 0)
+        rowEnd.setSpacing(2 * ThUiConfig.pxSize)
+        rowEndWidget.setLayout(rowEnd)
+        outer.addWidget(rowEndWidget)
+        self._fieldRows.append(rowEndWidget)
         endLabel = ThUiFieldLabel(ThLanguage.tr('結束格'))
-        rowRange.addWidget(endLabel)
+        rowEnd.addWidget(endLabel)
+        rowEnd.addStretch(1)
         self.endSpin = ThUiSpinBox(min_=-10000, max_=10000)
-        rowRange.addWidget(self.endSpin)
+        rowEnd.addWidget(self.endSpin)
         # 建構當下就填入播放範圍（嵌入主工具時不會停在 0–0）
         try:
             self.startSpin.setValue(int(cmds.playbackOptions(q=True, min=True)))

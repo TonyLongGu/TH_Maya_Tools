@@ -5732,7 +5732,7 @@ weight</translation>
         <translation>Root Direction:</translation>
     </message>
     <message>
-        <source>髮片轉曲線 Hair Card 2 Curve</source>
+        <source>髮片轉曲線</source>
         <translation>Hair Card 2 Curve</translation>
     </message>
     <message>

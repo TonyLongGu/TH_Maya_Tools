@@ -5735,8 +5735,8 @@
         <translation>发根方向:</translation>
     </message>
     <message>
-        <source>髮片轉曲線 Hair Card 2 Curve</source>
-        <translation>发片转曲线 Hair Card 2 Curve</translation>
+        <source>髮片轉曲線</source>
+        <translation>发片转曲线</translation>
     </message>
     <message>
         <source>點一下就在場景選取那一節</source>
