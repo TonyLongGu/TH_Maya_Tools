@@ -537,10 +537,11 @@ class CurveCVSmoothUiTest(unittest.TestCase):
         cls.QtWidgets = _qtWidgetsF()
         import thRigToolsFiles.thCurveCVSmoothUI as ui
         from thRigToolsFiles.rig.ui.widgets import (
-            ThUiConfig, ThUiFormLayout, ThUiToolBox)
+            ThUiConfig, ThUiFormLayout, ThUiSeparationLine, ThUiToolBox)
         cls.ui = ui
         cls.ThUiConfig = ThUiConfig
         cls.ThUiFormLayout = ThUiFormLayout
+        cls.ThUiSeparationLine = ThUiSeparationLine
         cls.ThUiToolBox = ThUiToolBox
         cls.parent = cls.QtWidgets.QMainWindow()
         cls.window = ui.thShowCurveCVSmoothWindowF(cls.parent)
@@ -647,6 +648,55 @@ class CurveCVSmoothUiTest(unittest.TestCase):
             self.box.resetButton.mapTo(group, self.box.resetButton.rect().topLeft()).y(),
             '兩顆按鈕應在同一列')
         self.assertEqual(self.box.runButton.height(), self.box.resetButton.height())
+
+    def test_separator_is_inside_group_between_form_and_buttons(self):
+        """「平滑選項」框內有一條框架水平分隔線，位於表單下方、按鈕列上方。"""
+        group = self.box.smoothOptionsSection
+        separators = group.findChildren(self.ThUiSeparationLine)
+        self.assertEqual(
+            len(separators), 1,
+            '「平滑選項」框內應有且只有一條 ThUiSeparationLine')
+        separator = separators[0]
+        self.assertIs(separator, self.box.optionsSeparator)
+        self.assertIs(separator.parentWidget(), group,
+                      '分隔線必須直接屬於「平滑選項」QGroupBox')
+        self.assertTrue(group.isAncestorOf(separator))
+        self.assertEqual(separator.objectName(), 'spLine',
+                         '分隔線要沿用框架 spLine 共用 QSS')
+        self.assertEqual(
+            separator.frameShape(), self.QtWidgets.QFrame.HLine,
+            '分隔線應為水平線')
+        self.assertTrue(separator.isVisible())
+
+        margin = 4 * self.ThUiConfig.pxSize
+        topLeft = separator.mapTo(group, separator.rect().topLeft())
+        bottomRight = separator.mapTo(group, separator.rect().bottomRight())
+        self.assertGreaterEqual(topLeft.x(), margin, '分隔線超出區塊左緣')
+        self.assertGreaterEqual(topLeft.y(), margin, '分隔線超出區塊上緣')
+        self.assertLessEqual(bottomRight.x(), group.width() - margin,
+                             '分隔線超出區塊右緣')
+        self.assertLessEqual(bottomRight.y(), group.height() - margin,
+                             '分隔線超出區塊下緣')
+        runLeft = self.box.runButton.mapTo(
+            group, self.box.runButton.rect().topLeft()).x()
+        resetRight = self.box.resetButton.mapTo(
+            group, self.box.resetButton.rect().topRight()).x()
+        self.assertEqual(topLeft.x(), runLeft,
+                         '分隔線左緣應與按鈕列左緣對齊')
+        self.assertEqual(bottomRight.x(), resetRight,
+                         '分隔線右緣應與按鈕列右緣對齊')
+
+        formBottom = self.box.protectCheck.mapTo(
+            group, self.box.protectCheck.rect().bottomLeft()).y()
+        buttonTop = self.box.runButton.mapTo(
+            group, self.box.runButton.rect().topLeft()).y()
+        self.assertGreater(topLeft.y(), formBottom,
+                           '分隔線應在參數表下方')
+        self.assertLess(bottomRight.y(), buttonTop,
+                        '分隔線應在「平滑選取／重置」按鈕列上方')
+        self.assertLessEqual(buttonTop - bottomRight.y(),
+                             4 * self.ThUiConfig.pxSize,
+                             '分隔線與按鈕列間距不應過大')
 
     def test_slider_and_spin_stay_in_sync(self):
         box = self.box

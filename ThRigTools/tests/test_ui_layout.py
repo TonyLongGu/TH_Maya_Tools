@@ -107,7 +107,21 @@ class TestSingleSubtoolbarTitles(unittest.TestCase):
                          '平滑選項框應由 thUiSectionF 建立，不另外自製')
         self.assertIn('thUiButtonRowF(layout1,', smooth,
                       '平滑按鈕列應放進平滑選項框的 layout')
+        self.assertIn("ThUiSeparationLine('H')", smooth,
+                      '平滑選項框內應有框架水平分隔線')
+        self.assertLess(smooth.index('layout1.addLayout(layout2)'),
+                        smooth.index('layout1.addWidget(self.optionsSeparator)'))
+        self.assertLess(smooth.index('layout1.addWidget(self.optionsSeparator)'),
+                        smooth.index('thUiButtonRowF(layout1,'),
+                        '分隔線應在表單之後、按鈕列之前')
         hair = _sourceF('thRigToolsFiles/thHairCard2CurveUI.py')
+        self.assertIn("ThUiSeparationLine('H')", hair,
+                      '轉換選項框內應有框架水平分隔線')
+        self.assertLess(hair.index('layout1.addLayout(layout2)'),
+                        hair.index('layout1.addWidget(self.optionsSeparator)'))
+        self.assertLess(hair.index('layout1.addWidget(self.optionsSeparator)'),
+                        hair.index('thUiButtonRowF(layout1,'),
+                        '分隔線應在表單之後、按鈕列之前')
         titles = re.findall(
             r"thUiSectionF\(\s*self\.layout,\s*ThLanguage\.tr\('([^']+)'\)",
             hair)

@@ -25,8 +25,9 @@ B) 併進主工具列（模組化）::
 版面走 ``rig/ui/`` 的既有框架
 ---------------------------
 * 區段：``thUiSectionF``（``ThUiFrameGrp``／``QGroupBox``），不覆寫共用樣式。
-  「平滑選項」是同一個框：上方參數表、下方動作按鈕列；之後同級功能
-  （例如「平滑進階選項」）再新增一個同層區段即可。
+  「平滑選項」是同一個框：上方參數表、中間 ``ThUiSeparationLine('H')``
+  水平分隔線、下方動作按鈕列；之後同級功能（例如「平滑進階選項」）再新增
+  一個同層區段即可。
 * 參數表：``ThUiFormLayout`` 兩欄表單；強度列是滑桿＋數值框（數值框固定寬，
   隨時看得到目前 λ），端點保護列是勾選框。
 * 按鈕：``thUiButtonRowF``，放在「平滑選項」區塊內表單下方。
@@ -52,6 +53,7 @@ try:
         ThUiFormLayout,
         ThUiLabelAnnotation,
         ThUiOther,
+        ThUiSeparationLine,
         ThUiSlider,
         ThUiToolBox,
         thUiButtonRowF,
@@ -153,6 +155,10 @@ class ThUiToolBoxCurveCVSmooth(ThUiToolBox):
         self._syncSliderFromSpinF()
         self.lambdaSlider.valueChanged.connect(self._fromSliderF)
         self.lambdaSpin.valueChanged.connect(self._fromSpinF)
+
+        # 表單與動作按鈕列之間的水平分隔線（沿用鏡像工具的框架控件與共用 QSS）
+        self.optionsSeparator = ThUiSeparationLine('H')
+        layout1.addWidget(self.optionsSeparator)
 
         # 動作按鈕列放在同一個「平滑選項」區塊的表單下方
         _, buttons = thUiButtonRowF(layout1, [

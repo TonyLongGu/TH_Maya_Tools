@@ -28,8 +28,8 @@ B) 併進主工具列（模組化）::
 ------------------------------------------------------------------------
 * 區段：``thUiSectionF(self.layout, 標題)`` → ``ThUiFrameGrp``／``QGroupBox``，
   標題置中由共用 QSS 決定，這裡不覆寫任何樣式。「轉換選項」框內是
-  參數表＋動作按鈕列；「曲線頂點選取」是另一個獨立框；只有單一子區段時
-  不另加外層小標題。
+  參數表＋``ThUiSeparationLine('H')`` 水平分隔線＋動作按鈕列；
+  「曲線頂點選取」是另一個獨立框；只有單一子區段時不另加外層小標題。
 * 表單：``ThUiFormLayout``（右對齊標籤 + ``AllNonFixedFieldsGrow``），
   每一列 ``setWidget(LabelRole, QLabel(...))`` ＋ ``setWidget(FieldRole, ...)``。
   標籤的「冒號線」對齊（右緣），不是左緣——這是其他工具看起來一致的原因。
@@ -61,6 +61,7 @@ try:
         ThUiFormLayout,
         ThUiLabelAnnotation,
         ThUiOther,
+        ThUiSeparationLine,
         ThUiSpinBox,
         ThUiToolBox,
         thUiButtonF,
@@ -212,6 +213,10 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
             '曲線前綴：留空＝用 mesh 名第一個底線前的字，'
             'Bangs02_lod0_mesh 會變成 Bangs02_guide_01'))
         layout2.setWidget(4, QtWidgets.QFormLayout.FieldRole, self.prefixEdit)
+
+        # 表單與動作按鈕列之間的水平分隔線（沿用鏡像工具的框架控件與共用 QSS）
+        self.optionsSeparator = ThUiSeparationLine('H')
+        layout1.addWidget(self.optionsSeparator)
 
         # 動作按鈕列放在同一個「轉換選項」區塊的表單下方
         _, buttons = thUiButtonRowF(layout1, [
