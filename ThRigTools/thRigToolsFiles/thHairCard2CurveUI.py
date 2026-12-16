@@ -27,13 +27,15 @@ B) 併進主工具列（模組化）::
 版面全部走 ``rig/ui/`` 的框架（跟 ``ThUiToolBoxSelectType`` 同一套）
 ------------------------------------------------------------------------
 * 區段：``thUiSectionF(self.layout, 標題)`` → ``ThUiFrameGrp``／``QGroupBox``，
-  標題置中由共用 QSS 決定，這裡不覆寫任何樣式。
+  標題置中由共用 QSS 決定，這裡不覆寫任何樣式。「轉換選項」框內是
+  參數表＋動作按鈕列；「曲線頂點選取」是另一個獨立框；只有單一子區段時
+  不另加外層小標題。
 * 表單：``ThUiFormLayout``（右對齊標籤 + ``AllNonFixedFieldsGrow``），
   每一列 ``setWidget(LabelRole, QLabel(...))`` ＋ ``setWidget(FieldRole, ...)``。
   標籤的「冒號線」對齊（右緣），不是左緣——這是其他工具看起來一致的原因。
 * scalp 列：欄位是一個組合控件（``QHBoxLayout``：唯讀 line edit ＋ ``用選取``
   小按鈕），做法同 ``ThUiToolBoxSelectType`` 的 ``customType`` 列。
-* 按鈕：``thUiButtonF``／``thUiButtonRowF``。
+* 按鈕：``thUiButtonF``／``thUiButtonRowF``，轉換按鈕列放在「轉換選項」框內。
 * 操作反饋：面板不設狀態列或結果框，訊息一律用 ``print`` 輸出到
   Maya Script Editor（stdout），加 ``[thHairCard2Curve]`` 前綴。
 * 間距與尺寸：一律 ``ThUiConfig.pxSize``／``ThUiConfig.pxF()``。
@@ -119,7 +121,6 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
 
     def _buildUiF(self):
         self._formSectionF()
-        self._actionSectionF()
         self._helpSectionF()
         # 多出來的垂直空間留在說明與端點選取之間，讓最後的「曲線頂點選取」
         # 區段貼齊面板底部，也避免拉伸上方的動作按鈕列
@@ -130,8 +131,13 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
         self._syncScalpFromSelectionF()
 
     def _formSectionF(self):
-        """參數表：thUiSectionF（標題置中）＋ ThUiFormLayout 的兩欄表單。"""
+        """「轉換選項」區塊：ThUiFormLayout 參數表＋下方動作按鈕列。
+
+        按鈕與參數在同一個 thUiSectionF 框內；「曲線頂點選取」仍是獨立區段。
+        之後同級功能直接再呼叫一次 thUiSectionF，不另加巢狀小標題。
+        """
         grpBox, layout1 = thUiSectionF(self.layout, ThLanguage.tr('轉換選項'))
+        self.conversionOptionsSection = grpBox
 
         layout2 = ThUiFormLayout()
         layout2.setContentsMargins(0, 0, 0, 0)
@@ -207,8 +213,8 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
             'Bangs02_lod0_mesh 會變成 Bangs02_guide_01'))
         layout2.setWidget(4, QtWidgets.QFormLayout.FieldRole, self.prefixEdit)
 
-    def _actionSectionF(self):
-        _, buttons = thUiButtonRowF(self.layout, [
+        # 動作按鈕列放在同一個「轉換選項」區塊的表單下方
+        _, buttons = thUiButtonRowF(layout1, [
             (ThLanguage.tr('轉換選取'), self._runF, 1),
             (ThLanguage.tr('重置'), self._resetF),
         ])

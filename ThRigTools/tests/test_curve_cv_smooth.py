@@ -589,7 +589,8 @@ class CurveCVSmoothUiTest(unittest.TestCase):
         self.assertEqual(self.box.formLayout.rowCount(), 2)
         group = self.box.formLayout.parentWidget()
         self.assertIsInstance(group, self.QtWidgets.QGroupBox)
-        self.assertTrue(group.title())
+        self.assertIs(group, self.box.smoothOptionsSection)
+        self.assertEqual(group.title(), '平滑選項')
 
         labels = []
         for index in range(2):
@@ -607,6 +608,45 @@ class CurveCVSmoothUiTest(unittest.TestCase):
         self.assertEqual(self.box.lambdaSpin.text(), '0.50',
                          'UI 要清楚顯示目前強度')
         self.assertTrue(self.box.protectCheck.isChecked())
+
+    def test_action_buttons_live_in_smooth_options_group(self):
+        """平滑選取／重置在同一個「平滑選項」框內、表單下方，不另開同名框。"""
+        group = self.box.smoothOptionsSection
+        self.assertIsInstance(group, self.QtWidgets.QGroupBox)
+        self.assertEqual(group.title(), '平滑選項')
+        self.assertTrue(group.isVisible())
+        sections = self.box.findChildren(self.QtWidgets.QGroupBox)
+        self.assertEqual([section.title() for section in sections],
+                         ['平滑選項'],
+                         '面板只能有一個「平滑選項」框，不可重複或巢狀小標題')
+        for button, text in ((self.box.runButton, '平滑選取'),
+                             (self.box.resetButton, '重置')):
+            self.assertEqual(button.text(), text)
+            self.assertIs(button.parentWidget(), group,
+                          '按鈕 %r 不在「平滑選項」區塊框內' % text)
+            self.assertTrue(group.isAncestorOf(button))
+            self.assertTrue(button.isVisible())
+            topLeft = button.mapTo(group, button.rect().topLeft())
+            bottomRight = button.mapTo(group, button.rect().bottomRight())
+            margin = 4 * self.ThUiConfig.pxSize
+            self.assertGreaterEqual(topLeft.x(), margin, '按鈕超出區塊左緣')
+            self.assertGreaterEqual(topLeft.y(), margin, '按鈕超出區塊上緣')
+            self.assertLessEqual(bottomRight.x(),
+                                 group.width() - margin,
+                                 '按鈕超出區塊右緣')
+            self.assertLessEqual(bottomRight.y(),
+                                 group.height() - margin,
+                                 '按鈕超出區塊下緣')
+        # 按鈕列在既有參數表（λ／端點保護）下方
+        self.assertGreater(
+            self.box.runButton.mapTo(group, self.box.runButton.rect().topLeft()).y(),
+            self.box.protectCheck.mapTo(group, self.box.protectCheck.rect().bottomLeft()).y(),
+            '按鈕列應在參數表下方')
+        self.assertEqual(
+            self.box.runButton.mapTo(group, self.box.runButton.rect().topLeft()).y(),
+            self.box.resetButton.mapTo(group, self.box.resetButton.rect().topLeft()).y(),
+            '兩顆按鈕應在同一列')
+        self.assertEqual(self.box.runButton.height(), self.box.resetButton.height())
 
     def test_slider_and_spin_stay_in_sync(self):
         box = self.box
@@ -759,6 +799,10 @@ class CurveCVSmoothUiTest(unittest.TestCase):
             '短表單不需要捲軸區')
         bottom = label.mapTo(self.window, label.rect().bottomLeft()).y()
         self.assertLessEqual(bottom, self.window.height())
+        group = self.box.smoothOptionsSection
+        groupRight = group.mapTo(self.box, group.rect().topRight()).x()
+        self.assertLessEqual(groupRight, self.box.width(),
+                             '平滑選項框超出面板寬度')
         self.assertLessEqual(
             self.box.minimumSizeHint().width(), 281,
             '面板最小寬超過主工具內容寬 281px')

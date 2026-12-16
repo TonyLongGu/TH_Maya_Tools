@@ -606,7 +606,9 @@ class HairCard2CurveLayoutTest(unittest.TestCase):
         group = self.box.formLayout.parentWidget()
         self.assertIsInstance(group, self.QtWidgets.QGroupBox,
                               '區段應該是 thUiSectionF 建的 QGroupBox')
-        self.assertTrue(group.title(), '區段沒有標題（thUiSectionF 要傳 title）')
+        self.assertIs(group, self.box.conversionOptionsSection)
+        self.assertEqual(group.title(), '轉換選項',
+                         '區段沒有標題或標題不是「轉換選項」')
 
     def test_labels_share_one_colon_line(self):
         """標籤右緣（冒號線）全部對齊，寬度 >= ThUiConfig.fieldLabelWidth。"""
@@ -669,12 +671,59 @@ class HairCard2CurveLayoutTest(unittest.TestCase):
                            '主要動作應該比次要動作寬')
         self.assertEqual(run.height(), reset.height(), '兩顆按鈕不同高')
 
-        section = self.box.formLayout.parentWidget()
-        sectionRight = section.x() + section.width()
-        self.assertEqual(reset.x() + reset.width(), sectionRight,
-                         '按鈕列右緣沒有對齊表單區塊右緣')
-        self.assertGreaterEqual(run.x(), section.x(),
-                                '按鈕列左緣跑到表單區塊外面')
+        section = self.box.conversionOptionsSection
+        margin = 4 * self.ThUiConfig.pxSize
+        innerRect = section.contentsRect()
+        innerLeft = section.mapTo(self.box, innerRect.topLeft()).x()
+        innerRight = section.mapTo(self.box, innerRect.topRight()).x()
+        runLeft = run.mapTo(self.box, run.rect().topLeft()).x()
+        resetRight = reset.mapTo(self.box, reset.rect().topRight()).x()
+        self.assertEqual(resetRight, innerRight - margin,
+                         '按鈕列右緣沒有對齊「轉換選項」區塊內容右緣')
+        self.assertEqual(runLeft, innerLeft + margin,
+                         '按鈕列左緣沒有對齊「轉換選項」區塊內容左緣')
+
+    def test_conversion_buttons_live_in_conversion_options_group(self):
+        """轉換選取／重置在「轉換選項」框內表單下方；端點選取維持獨立框。"""
+        from thRigToolsFiles.rig.ui.widgets import ThUiAppPushButton
+        section = self.box.conversionOptionsSection
+        self.assertIsInstance(section, self.QtWidgets.QGroupBox)
+        self.assertEqual(section.title(), '轉換選項')
+        self.assertTrue(section.isVisible())
+        sections = self.box.findChildren(self.QtWidgets.QGroupBox)
+        self.assertEqual([group.title() for group in sections],
+                         ['轉換選項', '曲線頂點選取'],
+                         '區段標題應只有「轉換選項」與「曲線頂點選取」')
+        self.assertIs(self.box.curveEndpointSection, sections[1])
+        margin = 4 * self.ThUiConfig.pxSize
+        for button, text in ((self.box.runButton, '轉換選取'),
+                             (self.box.resetButton, '重置')):
+            self.assertIsInstance(button, ThUiAppPushButton)
+            self.assertEqual(button.text(), text)
+            self.assertIs(button.parentWidget(), section,
+                          '按鈕 %r 不在「轉換選項」區塊框內' % text)
+            self.assertTrue(section.isAncestorOf(button))
+            self.assertTrue(button.isVisible())
+            topLeft = button.mapTo(section, button.rect().topLeft())
+            bottomRight = button.mapTo(section, button.rect().bottomRight())
+            self.assertGreaterEqual(topLeft.x(), margin, '按鈕超出區塊左緣')
+            self.assertGreaterEqual(topLeft.y(), margin, '按鈕超出區塊上緣')
+            self.assertLessEqual(bottomRight.x(),
+                                 section.width() - margin,
+                                 '按鈕超出區塊右緣')
+            self.assertLessEqual(bottomRight.y(),
+                                 section.height() - margin,
+                                 '按鈕超出區塊下緣')
+        self.assertGreater(
+            self.box.runButton.mapTo(
+                section, self.box.runButton.rect().topLeft()).y(),
+            self.box.prefixEdit.mapTo(
+                section, self.box.prefixEdit.rect().bottomLeft()).y(),
+            '按鈕列應在參數表下方')
+        self.assertEqual(
+            self.box.runButton.mapTo(section, self.box.runButton.rect().topLeft()).y(),
+            self.box.resetButton.mapTo(section, self.box.resetButton.rect().topLeft()).y(),
+            '兩顆按鈕應在同一列')
 
     # ------------------------------------------------------------ 曲線端點選取
 

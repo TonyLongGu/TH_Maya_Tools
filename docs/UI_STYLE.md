@@ -372,3 +372,11 @@ combo.addItem(ThLanguage.tr(LAYER_COUNT_TEXT) % value, value)
   「安裝 / 更新」、`QGroupBox` 不覆寫視窗 QSS；鏈清單 `UserRole` 存完整節點路徑、
   placeholder 顏色改由標準 palette；補齊三支 UI 與 `SPRING_PRESETS` 的 en／zh_CN
   翻譯（`.ts`、`.qm` 用 lupdate／lrelease 6.x 重出）並通過 `ui_i18n_check.py`。
+* 2026-12-16 工具面板分區：CV 點平滑的「平滑選取／重置」與髮片轉曲線的
+  「轉換選取／重置」移入各自既有的「平滑選項」／「轉換選項」`QGroupBox`
+  （參數表下方），不另開同名框；說明文字留在框外。版面原則：工具列只有一個
+  子工具列時不顯示多餘小標題（例如 `選擇: "指定" 物件`、`選擇: "序列" 物件`、
+  `選擇: "相對" 頂點` 只保留 toolbox 展開標題，內部用無標題 `ThUiFrameGrp`），
+  有多個子工具列或真正需要區分時才保留標題。新分區標題沿用既有
+  `ThLanguage.tr()` 與 en／zh_CN 翻譯條目；測試：`test_curve_cv_smooth.py`、
+  `test_haircard2curve.py`、`test_ui_layout.py`、`test_ui_panel_widths.py`。

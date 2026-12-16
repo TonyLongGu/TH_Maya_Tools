@@ -17,6 +17,16 @@ ui.thShowCurveCVSmoothWindowF()
 
 - 無 UI 核心：`thRigToolsFiles.thCurveCVSmooth.thSmoothSelectedCurveCVsF()`。
 
+## 面板結構
+
+- 工具箱展開標題：**CV 點平滑**。
+- **平滑選項**（`QGroupBox`）：上方是強度 λ 與端點保護的 `ThUiFormLayout` 表單，
+  下方是同一個框內的 **平滑選取**、**重置** 按鈕列。框線與標題都由
+  `thUiSectionF(self.layout, ThLanguage.tr('平滑選項'))` 建立，沿用共用樣式。
+- **說明文字**：在「平滑選項」框外下方；沒有多餘的巢狀小標題，也不會為了單一
+  按鈕列另開第二個框。之後要加同級功能（例如「平滑進階選項」）時，直接再呼叫
+  一次 `thUiSectionF` 新增同層區塊即可。
+
 ## 操作
 
 1. 在 Maya 選取一條或多條 NURBS 曲線的 CV 元件（例如 `guide_curve.cv[0:4]`）。

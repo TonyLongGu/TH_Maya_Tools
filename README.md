@@ -20,8 +20,8 @@ Maya 綁定（rig）與臉部工具集。整包是純 Python，不需要編譯�
 | **fk_select** | 直接 import，無 UI | 選兩顆 FK 控制器，沿 FK 層級把同方向的控制器一次選起來（吃 DAG、parentConstraint、offsetParentMatrix）。 |
 | **Tentacle Spring** | 主工具「動畫」分頁 | 觸手跟隨模擬：拖根控制器，下游關節延遲跟隨；可 bake 成關鍵影格（獨立視窗：`thShowTentacleSpringWindowF()`）。 |
 | **Tentacle Wave** | 主工具「動畫」分頁 | 觸手波動：用表達式驅動整條鏈的擺動，可指定軸、振幅、相位，可 bake（獨立視窗：`thShowTentacleWaveWindowF()`）。 |
-| **髮片轉曲線 Hair Card 2 Curve** | 主工具「通用」分頁 | 把選取的髮片 mesh 一張卡片抽一條置中 NURBS 曲線（`<mesh>_NURBS_grp`／`<prefix>_guide_##`），可直接餵 XGen Interactive Groom 的 Guide（獨立視窗：`thShowHairCard2CurveWindowF()`）。 |
-| **CV 點平滑 Curve CV Smooth** | 主工具「通用」分頁 | 對選取的 NURBS 曲線 CV 做 Laplacian 平滑：λ 可調（預設 0.5）、預設固定根端／尾端 CV，每按一次一步、可重複累積，適合微調 XGen guide 曲線（獨立視窗：`thShowCurveCVSmoothWindowF()`）。 |
+| **髮片轉曲線 Hair Card 2 Curve** | 主工具「通用」分頁 | 把選取的髮片 mesh 一張卡片抽一條置中 NURBS 曲線（`<mesh>_NURBS_grp`／`<prefix>_guide_##`），可直接餵 XGen Interactive Groom 的 Guide；面板在「轉換選項」框內集中參數與「轉換選取／重置」按鈕，「曲線頂點選取」為獨立框（獨立視窗：`thShowHairCard2CurveWindowF()`）。 |
+| **CV 點平滑 Curve CV Smooth** | 主工具「通用」分頁 | 對選取的 NURBS 曲線 CV 做 Laplacian 平滑：λ 可調（預設 0.5）、預設固定根端／尾端 CV，每按一次一步、可重複累積，適合微調 XGen guide 曲線；面板在「平滑選項」框內集中參數與「平滑選取／重置」按鈕（獨立視窗：`thShowCurveCVSmoothWindowF()`）。 |
 | **_other 小工具** | 單檔執行 | `thCopyToDesktopF`（複製工具到桌面）、`removeScriptNodeF`（清 scene 內的 scriptNode）、`startMcp`、`ThQtTranslationManager`（UI 翻譯）。 |
 
 ## 環境需求

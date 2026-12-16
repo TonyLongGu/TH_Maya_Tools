@@ -25,9 +25,11 @@ B) 併進主工具列（模組化）::
 版面走 ``rig/ui/`` 的既有框架
 ---------------------------
 * 區段：``thUiSectionF``（``ThUiFrameGrp``／``QGroupBox``），不覆寫共用樣式。
+  「平滑選項」是同一個框：上方參數表、下方動作按鈕列；之後同級功能
+  （例如「平滑進階選項」）再新增一個同層區段即可。
 * 參數表：``ThUiFormLayout`` 兩欄表單；強度列是滑桿＋數值框（數值框固定寬，
   隨時看得到目前 λ），端點保護列是勾選框。
-* 按鈕：``thUiButtonRowF``。
+* 按鈕：``thUiButtonRowF``，放在「平滑選項」區塊內表單下方。
 * 操作反饋：面板不設狀態列或結果框，訊息一律用 ``print`` 輸出到 Maya
   Script Editor（stdout），加 ``[thCurveCVSmooth]`` 前綴。
 * 間距與尺寸：一律走 ``ThUiConfig.pxSize``／``ThUiConfig.pxF()``。
@@ -94,13 +96,17 @@ class ThUiToolBoxCurveCVSmooth(ThUiToolBox):
     # ---------------------------------------------------------- 介面組裝
 
     def _buildUiF(self):
-        self._formSectionF()
-        self._actionSectionF()
+        self._optionsSectionF()
         self._helpSectionF()
 
-    def _formSectionF(self):
-        """參數表：thUiSectionF（標題置中）＋ ThUiFormLayout 的兩欄表單。"""
+    def _optionsSectionF(self):
+        """「平滑選項」區塊：ThUiFormLayout 參數表＋下方動作按鈕列。
+
+        按鈕與參數在同一個 thUiSectionF 框內，之後若要加同級的
+        「平滑進階選項」直接再呼叫一次 thUiSectionF 即可，不必外層小標題。
+        """
         grpBox, layout1 = thUiSectionF(self.layout, ThLanguage.tr('平滑選項'))
+        self.smoothOptionsSection = grpBox
 
         layout2 = ThUiFormLayout()
         layout2.setContentsMargins(0, 0, 0, 0)
@@ -148,8 +154,8 @@ class ThUiToolBoxCurveCVSmooth(ThUiToolBox):
         self.lambdaSlider.valueChanged.connect(self._fromSliderF)
         self.lambdaSpin.valueChanged.connect(self._fromSpinF)
 
-    def _actionSectionF(self):
-        _, buttons = thUiButtonRowF(self.layout, [
+        # 動作按鈕列放在同一個「平滑選項」區塊的表單下方
+        _, buttons = thUiButtonRowF(layout1, [
             (ThLanguage.tr('平滑選取'), self._runF, 1),
             (ThLanguage.tr('重置'), self._resetF),
         ])
