@@ -275,6 +275,185 @@ class HairCardSceneTest(unittest.TestCase):
         self.assertEqual(ok[0]["curves"], 1)
 
 
+def buildCurveF(name, degree, points):
+    """建立指定 degree／CV 座標的 NURBS 曲線，回傳 (transform, shape 完整路徑)。"""
+    curve = cmds.curve(name=name, degree=degree, point=points)
+    shape = cmds.listRelatives(
+        curve, shapes=True, type='nurbsCurve', fullPath=True)[0]
+    return curve, shape
+
+
+def assertPointsAlmostEqualF(testCase, actual, expected, places=4):
+    for got, want in zip(actual, expected):
+        testCase.assertAlmostEqual(got, want, places=places,
+                                   msg='座標不一致：%r != %r' % (actual, expected))
+
+
+class CurveEndpointSelectionTest(unittest.TestCase):
+    """曲線頭／尾端點選取（thSelectCurveEndpointCVsF）的行為測試。"""
+
+    #: degree 3、12 CV → spans = 12 - 3 = 9，尾索引 = 9 + 3 - 1 = 11
+    POINTS12 = [(0.15 * i * i, 0.4 * i, 0.25 * i) for i in range(12)]
+    #: degree 3、8 CV → spans = 5，尾索引 = 5 + 3 - 1 = 7
+    POINTS8 = [(0.1 * i * i, 0.3 * i, -0.1 * i) for i in range(8)]
+    #: degree 1、4 CV → spans = 3，尾索引 = 3 + 1 - 1 = 3
+    POINTS4 = [(0.0, 0.0, 0.0), (1.0, 1.0, 0.0),
+               (2.0, 0.5, 0.2), (3.0, 1.5, 0.4)]
+
+    def setUp(self):
+        cmds.file(new=True, force=True)
+
+    def test_single_curve_head_and_tail(self):
+        """單條 degree 3／12 CV：頭是 cv[0]、尾是 cv[11]（不是 cv[0]）。"""
+        curve, shape = buildCurveF('guide_curve', 3, self.POINTS12)
+        self.assertEqual(cmds.getAttr(shape + '.spans'), 9)
+        self.assertEqual(cmds.getAttr(shape + '.degree'), 3)
+        self.assertEqual(
+            h2c.thGetCurveEndpointIndexF(shape, h2c.CURVE_END_TAIL), 11)
+
+        cmds.select(curve, replace=True)
+        heads = h2c.thSelectCurveEndpointCVsF(
+            end=h2c.CURVE_END_HEAD, verbose=False)
+        self.assertEqual(heads, [shape + '.cv[0]'])
+        selected = cmds.ls(selection=True, flatten=True)
+        self.assertEqual(len(selected), 1)
+        self.assertTrue(selected[0].endswith('.cv[0]'), selected)
+        assertPointsAlmostEqualF(
+            self, cmds.pointPosition(heads[0], world=True), self.POINTS12[0])
+
+        cmds.select(curve, replace=True)
+        tails = h2c.thSelectCurveEndpointCVsF(
+            end=h2c.CURVE_END_TAIL, verbose=False)
+        self.assertEqual(tails, [shape + '.cv[11]'])
+        selected = cmds.ls(selection=True, flatten=True)
+        self.assertEqual(len(selected), 1)
+        self.assertTrue(selected[0].endswith('.cv[11]'),
+                        '尾頂點應是 cv[11]，實際選到 %s' % selected)
+        assertPointsAlmostEqualF(
+            self, cmds.pointPosition(tails[0], world=True), self.POINTS12[-1])
+
+    def test_multiple_curves_head_and_tail(self):
+        """多條曲線（degree 1 與 degree 3、不同 CV 數）一次選到全部頭／尾。"""
+        c1, s1 = buildCurveF('curve_deg1', 1, self.POINTS4)
+        c2, s2 = buildCurveF('curve_deg3_long', 3, self.POINTS12)
+        c3, s3 = buildCurveF('curve_deg3_short', 3, self.POINTS8)
+        self.assertEqual(cmds.getAttr(s1 + '.spans'), 3)
+        self.assertEqual(cmds.getAttr(s2 + '.spans'), 9)
+        self.assertEqual(cmds.getAttr(s3 + '.spans'), 5)
+
+        cmds.select([c1, c2, c3], replace=True)
+        tails = h2c.thSelectCurveEndpointCVsF(
+            end=h2c.CURVE_END_TAIL, verbose=False)
+        self.assertEqual(set(tails), {
+            s1 + '.cv[3]', s2 + '.cv[11]', s3 + '.cv[7]'})
+        selected = cmds.ls(selection=True, flatten=True)
+        self.assertEqual(len(selected), 3)
+        self.assertEqual(set(selected), {
+            'curve_deg1.cv[3]', 'curve_deg3_long.cv[11]',
+            'curve_deg3_short.cv[7]'})
+
+        cmds.select([c1, c2, c3], replace=True)
+        heads = h2c.thSelectCurveEndpointCVsF(
+            end=h2c.CURVE_END_HEAD, verbose=False)
+        self.assertEqual(set(heads), {
+            s1 + '.cv[0]', s2 + '.cv[0]', s3 + '.cv[0]'})
+        selected = cmds.ls(selection=True, flatten=True)
+        self.assertEqual(len(selected), 3)
+        self.assertEqual(set(selected), {
+            'curve_deg1.cv[0]', 'curve_deg3_long.cv[0]',
+            'curve_deg3_short.cv[0]'})
+
+    def test_curve_under_group_and_shape_selection(self):
+        """曲線在（多層）group 下：用 shape 完整路徑組出 cv 節點仍選得到。"""
+        curve, _shape = buildCurveF('grouped_curve', 3, self.POINTS12)
+        inner = cmds.group(curve, name='guide_inner_grp')
+        cmds.group(inner, name='guide_outer_grp')
+        curveLong = cmds.ls(curve, long=True)[0]
+        shapeLong = cmds.listRelatives(
+            curveLong, shapes=True, type='nurbsCurve', fullPath=True)[0]
+        self.assertIn('|guide_outer_grp|guide_inner_grp|', shapeLong)
+
+        cmds.select(curveLong, replace=True)
+        tails = h2c.thSelectCurveEndpointCVsF(
+            end=h2c.CURVE_END_TAIL, verbose=False)
+        self.assertEqual(tails, [shapeLong + '.cv[11]'])
+        selected = cmds.ls(selection=True, flatten=True)
+        self.assertEqual(len(selected), 1)
+        self.assertTrue(selected[0].endswith('.cv[11]'), selected)
+        assertPointsAlmostEqualF(
+            self, cmds.pointPosition(tails[0], world=True), self.POINTS12[-1])
+
+        # 直接選 shape 也支援
+        cmds.select(shapeLong, replace=True)
+        heads = h2c.thSelectCurveEndpointCVsF(
+            end=h2c.CURVE_END_HEAD, verbose=False)
+        self.assertEqual(heads, [shapeLong + '.cv[0]'])
+        selected = cmds.ls(selection=True, flatten=True)
+        self.assertEqual(len(selected), 1)
+        self.assertTrue(selected[0].endswith('.cv[0]'), selected)
+
+    def test_no_curve_selection_keeps_selection_and_warns(self):
+        """選取集沒有曲線（含空選取）：不崩潰、不清選取、發出 warning。"""
+        cube = cmds.polyCube(name='not_a_curve')[0]
+        cmds.select(cube, replace=True)
+        before = cmds.ls(selection=True, long=True)
+        with mock.patch.object(cmds, 'warning') as warning:
+            for end in (h2c.CURVE_END_HEAD, h2c.CURVE_END_TAIL):
+                self.assertEqual(
+                    h2c.thSelectCurveEndpointCVsF(end=end, verbose=False), [])
+                self.assertTrue(warning.called, '沒有曲線時應發出 warning')
+                self.assertEqual(cmds.ls(selection=True, long=True), before,
+                                 '沒有曲線時不可清掉原本選取')
+
+        cmds.select(clear=True)
+        with mock.patch.object(cmds, 'warning') as warning:
+            self.assertEqual(
+                h2c.thSelectCurveEndpointCVsF(verbose=False), [])
+            self.assertTrue(warning.called)
+            self.assertEqual(cmds.ls(selection=True) or [], [])
+
+    def test_mixed_curve_and_non_curve_only_selects_curve_cvs(self):
+        """混合選取：只把曲線換成端點 CV，忽略 polyCube 等其他物件。"""
+        curve, shape = buildCurveF('mixed_curve', 3, self.POINTS12)
+        cube = cmds.polyCube(name='mixed_cube')[0]
+        cmds.select([cube, curve], replace=True)
+        heads = h2c.thSelectCurveEndpointCVsF(
+            end=h2c.CURVE_END_HEAD, verbose=False)
+        self.assertEqual(heads, [shape + '.cv[0]'])
+        selected = cmds.ls(selection=True, flatten=True)
+        self.assertEqual(len(selected), 1)
+        self.assertEqual(selected, ['mixed_curve.cv[0]'])
+
+        cmds.select([cube, curve], replace=True)
+        tails = h2c.thSelectCurveEndpointCVsF(
+            end=h2c.CURVE_END_TAIL, verbose=False)
+        self.assertEqual(tails, [shape + '.cv[11]'])
+        selected = cmds.ls(selection=True, flatten=True)
+        self.assertEqual(len(selected), 1)
+        self.assertEqual(selected, ['mixed_curve.cv[11]'])
+
+    def test_selection_only_does_not_modify_geometry(self):
+        """端點選取只改選取，不改任何 CV 座標或曲線資料。"""
+        curve, shape = buildCurveF('untouched_curve', 3, self.POINTS12)
+        cvNames = [shape + '.cv[%d]' % index
+                   for index in range(len(self.POINTS12))]
+        before = [cmds.pointPosition(name, world=True) for name in cvNames]
+        cmds.select(curve, replace=True)
+        h2c.thSelectCurveEndpointCVsF(
+            end=h2c.CURVE_END_TAIL, verbose=False)
+        after = [cmds.pointPosition(name, world=True) for name in cvNames]
+        for old, new in zip(before, after):
+            assertPointsAlmostEqualF(self, new, old)
+        self.assertEqual(cmds.getAttr(shape + '.spans'), 9)
+        self.assertEqual(cmds.getAttr(shape + '.degree'), 3)
+
+    def test_invalid_end_raises_value_error(self):
+        with self.assertRaises(ValueError):
+            h2c.thSelectCurveEndpointCVsF(end='middle', verbose=False)
+        with self.assertRaises(ValueError):
+            h2c.thGetCurveEndpointIndexF('x', end='middle')
+
+
 def _qtWidgetsF():
     """回傳 QtWidgets 模組；沒有 PySide 就回 None。"""
     try:
@@ -494,6 +673,80 @@ class HairCard2CurveLayoutTest(unittest.TestCase):
                          '按鈕列右緣沒有對齊表單區塊右緣')
         self.assertGreaterEqual(run.x(), section.x(),
                                 '按鈕列左緣跑到表單區塊外面')
+
+    # ------------------------------------------------------------ 曲線端點選取
+
+    def test_curve_endpoint_buttons_exist_and_follow_framework(self):
+        """工具列有「選取頭頂點」「選取尾頂點」，用框架按鈕、尺寸與既有按鈕一致。"""
+        from thRigToolsFiles.rig.ui.widgets import ThUiAppPushButton
+        head = self.box.selectHeadButton
+        tail = self.box.selectTailButton
+        self.assertIsInstance(head, ThUiAppPushButton)
+        self.assertIsInstance(tail, ThUiAppPushButton)
+        self.assertEqual(head.text(), '選取頭頂點')
+        self.assertEqual(tail.text(), '選取尾頂點')
+        self.assertIn('CV', head.toolTip())
+        self.assertIn('CV', tail.toolTip())
+        self.assertIn('頭', head.toolTip())
+        self.assertIn('尾', tail.toolTip())
+
+        section = self.box.curveEndpointSection
+        self.assertIsInstance(section, self.QtWidgets.QGroupBox)
+        self.assertEqual(section.title(), '曲線頂點選取')
+        self.assertEqual(head.height(), tail.height())
+        self.assertEqual(head.height(), self.box.resetButton.height(),
+                         '端點按鈕與其他按鈕不同高')
+        self.assertEqual(head.width(), tail.width(),
+                         '兩顆端點按鈕應等寬')
+        gap = tail.x() - (head.x() + head.width())
+        self.assertEqual(gap, 2 * self.ThUiConfig.pxSize,
+                         '按鈕間距應走框架 2px 間距')
+        margin = 4 * self.ThUiConfig.pxSize
+        self.assertGreaterEqual(head.x(), margin)
+        self.assertLessEqual(tail.x() + tail.width(),
+                             section.width() - margin,
+                             '端點按鈕超出區段右緣')
+
+    def test_endpoint_buttons_select_head_and_tail_cvs(self):
+        """按「選取頭頂點／尾頂點」把選取的曲線換成對應 CV，並更新狀態列。"""
+        cmds.file(new=True, force=True)
+        points = CurveEndpointSelectionTest.POINTS12
+        curve = cmds.curve(name='ui_curve', degree=3, point=points)
+        shape = cmds.listRelatives(
+            curve, shapes=True, type='nurbsCurve', fullPath=True)[0]
+
+        cmds.select(curve, replace=True)
+        self.box.selectTailButton.click()
+        self._settleF()
+        selected = cmds.ls(selection=True, flatten=True)
+        self.assertEqual(selected, ['ui_curve.cv[11]'])
+        self.assertIn('尾頂點', self.box.statusLabel.text())
+        self.assertIn(self.ui.STATUS_COLOR_OK,
+                      self.box.statusLabel.styleSheet())
+        assertPointsAlmostEqualF(
+            self, cmds.pointPosition(shape + '.cv[11]', world=True),
+            points[-1])
+
+        cmds.select(curve, replace=True)
+        self.box.selectHeadButton.click()
+        self._settleF()
+        selected = cmds.ls(selection=True, flatten=True)
+        self.assertEqual(selected, ['ui_curve.cv[0]'])
+        self.assertIn('頭頂點', self.box.statusLabel.text())
+
+    def test_endpoint_button_without_curve_keeps_selection_and_reports(self):
+        """沒有曲線時按按鈕：原本選取不變、狀態列顯示清楚訊息、不出例外。"""
+        cmds.file(new=True, force=True)
+        cube = cmds.polyCube(name='ui_cube')[0]
+        cmds.select(cube, replace=True)
+        before = cmds.ls(selection=True, long=True)
+        with mock.patch.object(cmds, 'warning'):
+            self.box.selectHeadButton.click()
+            self._settleF()
+        self.assertEqual(cmds.ls(selection=True, long=True), before)
+        self.assertIn('沒有 NURBS 曲線', self.box.statusLabel.text())
+        self.assertIn(self.ui.STATUS_COLOR_ERROR,
+                      self.box.statusLabel.styleSheet())
 
     # ------------------------------------------------------------ scalp 列
     def test_scalp_row_is_one_compound_control(self):

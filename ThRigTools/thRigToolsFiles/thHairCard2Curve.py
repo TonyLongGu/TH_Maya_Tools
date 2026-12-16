@@ -69,13 +69,22 @@ DEFAULT_MIN_LEN = 3.0
 DEFAULT_ORIENT = "y"
 DEFAULT_SCALP = "SCALP_grow"
 
+#: 曲線端點選取用的端點代號（UI 與核心共用）
+CURVE_END_HEAD = "head"
+CURVE_END_TAIL = "tail"
+
 __all__ = [
     'thConvertHairCardMeshF',
     'thConvertSelectedHairCardsF',
+    'thGetCurveEndpointIndexF',
+    'thFindCurveShapesF',
+    'thSelectCurveEndpointCVsF',
     'DEFAULT_SAMPLES',
     'DEFAULT_MIN_LEN',
     'DEFAULT_ORIENT',
     'DEFAULT_SCALP',
+    'CURVE_END_HEAD',
+    'CURVE_END_TAIL',
 ]
 
 
@@ -593,3 +602,90 @@ def thConvertSelectedHairCardsF(samples=DEFAULT_SAMPLES, min_len=DEFAULT_MIN_LEN
             len(results), total,
             ("、%d 個失敗" % len(failed)) if failed else ""))
     return results
+
+
+# ---------------------------------------------------------------- 曲線端點選取
+
+def thGetCurveEndpointIndexF(shape, end=CURVE_END_HEAD):
+    """回傳曲線 shape 的端點 CV 索引：頭固定 0；尾 = spans + degree - 1。
+
+    Maya 2027 的 ``.cv[-1]`` 會被解讀成 ``cv[0]``（頭），不能用負索引取尾。
+    """
+    if end == CURVE_END_HEAD:
+        return 0
+    if end == CURVE_END_TAIL:
+        spans = int(cmds.getAttr(shape + ".spans"))
+        degree = int(cmds.getAttr(shape + ".degree"))
+        return spans + degree - 1
+    raise ValueError("end 只能是 %r 或 %r，收到 %r"
+                     % (CURVE_END_HEAD, CURVE_END_TAIL, end))
+
+
+def thFindCurveShapesF(nodes=None):
+    """從節點清單（預設目前選取）找出 NURBS 曲線 shape 的完整路徑。
+
+    選取集可以是 transform 或 shape；非曲線或無法解析的節點直接跳過。
+    回傳清單依選取順序、已去重。
+    """
+    if nodes is None:
+        nodes = cmds.ls(selection=True, long=True) or []
+    shapes = []
+    seen = set()
+    for raw in nodes or []:
+        if not raw:
+            continue
+        # 選到 component（例如 curve.cv[0]）時，先取回它所屬的節點
+        node = str(raw).split(".", 1)[0]
+        try:
+            matches = cmds.ls(node, long=True) or []
+        except (RuntimeError, ValueError):
+            matches = []
+        if len(matches) == 1:
+            node = matches[0]
+        try:
+            nodeType = cmds.nodeType(node)
+        except (RuntimeError, ValueError):
+            continue
+        if nodeType == "nurbsCurve":
+            found = [node]
+        elif nodeType == "transform":
+            found = cmds.listRelatives(
+                node, shapes=True, type="nurbsCurve", fullPath=True) or []
+        else:
+            continue
+        for shape in found:
+            if shape in seen:
+                continue
+            try:
+                if cmds.getAttr(shape + ".intermediateObject"):
+                    continue
+            except (RuntimeError, ValueError):
+                pass
+            seen.add(shape)
+            shapes.append(shape)
+    return shapes
+
+
+def thSelectCurveEndpointCVsF(end=CURVE_END_HEAD, verbose=True):
+    """把目前選取集的 NURBS 曲線換成每條曲線的頭／尾 CV 選取。
+
+    只處理選取集裡的 NURBS 曲線，其他物件忽略；選取集裡完全沒有曲線時
+    不改變原本選取、發出 warning 並回傳空清單。只改變選取，不動任何幾何。
+    回傳選到的 CV 名稱清單（``<shape 完整路徑>.cv[i]``）。
+    """
+    if end not in (CURVE_END_HEAD, CURVE_END_TAIL):
+        raise ValueError("end 只能是 %r 或 %r，收到 %r"
+                         % (CURVE_END_HEAD, CURVE_END_TAIL, end))
+    shapes = thFindCurveShapesF()
+    if not shapes:
+        cmds.warning("選取裡沒有 NURBS 曲線，選取沒有變更。")
+        return []
+    targets = []
+    for shape in shapes:
+        index = thGetCurveEndpointIndexF(shape, end)
+        targets.append("%s.cv[%d]" % (shape, index))
+    cmds.select(targets, replace=True)
+    if verbose:
+        label = "頭" if end == CURVE_END_HEAD else "尾"
+        print("[HairCard2Curve] 已選取 %d 條曲線的%s頂點" % (len(targets), label))
+    return targets

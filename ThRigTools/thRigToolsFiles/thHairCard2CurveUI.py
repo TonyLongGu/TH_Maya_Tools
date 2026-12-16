@@ -127,6 +127,7 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
     def _buildUiF(self):
         self._formSectionF()
         self._actionSectionF()
+        self._curveEndpointSectionF()
         self._statusSectionF()
         self._resultSectionF()
         self._helpSectionF()
@@ -225,6 +226,25 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
             '輸出到 <mesh>_NURBS_grp；一次 undo 可全部還原）'))
         self.resetButton.setToolTip(ThLanguage.tr(
             '選項回到預設值、清空摘要；只重置這個面板，場景裡的曲線不會被刪'))
+
+    def _curveEndpointSectionF(self):
+        """曲線端點選取：把目前選取的 NURBS 曲線換成頭／尾 CV。"""
+        grpBox, layout = thUiSectionF(
+            self.layout, ThLanguage.tr('曲線頂點選取'))
+        self.curveEndpointSection = grpBox
+        _, buttons = thUiButtonRowF(layout, [
+            (ThLanguage.tr('選取頭頂點'),
+             lambda: self._selectCurveEndpointF(h2c.CURVE_END_HEAD), 1),
+            (ThLanguage.tr('選取尾頂點'),
+             lambda: self._selectCurveEndpointF(h2c.CURVE_END_TAIL), 1),
+        ])
+        self.selectHeadButton, self.selectTailButton = buttons
+        self.selectHeadButton.setToolTip(ThLanguage.tr(
+            '把已選取 NURBS 曲線的選取轉成每條曲線的第一個 CV（頭頂點），'
+            '可立刻移動或縮放'))
+        self.selectTailButton.setToolTip(ThLanguage.tr(
+            '把已選取 NURBS 曲線的選取轉成每條曲線的最後一個 CV（尾頂點），'
+            '可立刻移動或縮放'))
 
     def _statusSectionF(self):
         self.statusLabel = ThUiLabelAnnotation('')
@@ -414,6 +434,24 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
         else:
             self._statusF(ThLanguage.tr('完成：%d 個 mesh、共 %d 條曲線（跳過 %d 張卡片）')
                           % (len(results), curves, skipped))
+
+    def _selectCurveEndpointF(self, end):
+        """工具列「選取頭頂點／尾頂點」：呼叫核心把選取換成端點 CV。"""
+        try:
+            targets = h2c.thSelectCurveEndpointCVsF(end=end)
+        except Exception as exc:  # pragma: no cover - 失敗要講清楚原因
+            self._statusF(ThLanguage.tr('選取頂點失敗：%s') % exc, error=True)
+            return
+        if not targets:
+            self._statusF(ThLanguage.tr(
+                '選取裡沒有 NURBS 曲線（原本的選取沒有變更）。'), error=True)
+            return
+        if end == h2c.CURVE_END_TAIL:
+            self._statusF(
+                ThLanguage.tr('已選取 %d 條曲線的尾頂點。') % len(targets))
+        else:
+            self._statusF(
+                ThLanguage.tr('已選取 %d 條曲線的頭頂點。') % len(targets))
 
     def _setSummaryF(self, results):
         """把核心回傳的統計寫進摘要欄（一個 mesh 兩行：身分＋數字）。"""

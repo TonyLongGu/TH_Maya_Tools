@@ -5758,5 +5758,41 @@
         <source>，表達式已暫停</source>
         <translation>，表达式已暂停</translation>
     </message>
+    <message>
+        <source>曲線頂點選取</source>
+        <translation>曲线顶点选取</translation>
+    </message>
+    <message>
+        <source>選取頭頂點</source>
+        <translation>选取头顶点</translation>
+    </message>
+    <message>
+        <source>選取尾頂點</source>
+        <translation>选取尾顶点</translation>
+    </message>
+    <message>
+        <source>把已選取 NURBS 曲線的選取轉成每條曲線的第一個 CV（頭頂點），可立刻移動或縮放</source>
+        <translation>把已选取 NURBS 曲线的选取转成每条曲线的第一个 CV（头顶点），可立刻移动或缩放</translation>
+    </message>
+    <message>
+        <source>把已選取 NURBS 曲線的選取轉成每條曲線的最後一個 CV（尾頂點），可立刻移動或縮放</source>
+        <translation>把已选取 NURBS 曲线的选取转成每条曲线的最后一个 CV（尾顶点），可立刻移动或缩放</translation>
+    </message>
+    <message>
+        <source>選取頂點失敗：%s</source>
+        <translation>选取顶点失败：%s</translation>
+    </message>
+    <message>
+        <source>選取裡沒有 NURBS 曲線（原本的選取沒有變更）。</source>
+        <translation>选取里没有 NURBS 曲线（原本的选取没有变更）。</translation>
+    </message>
+    <message>
+        <source>已選取 %d 條曲線的尾頂點。</source>
+        <translation>已选取 %d 条曲线的尾顶点。</translation>
+    </message>
+    <message>
+        <source>已選取 %d 條曲線的頭頂點。</source>
+        <translation>已选取 %d 条曲线的头顶点。</translation>
+    </message>
 </context>
 </TS>

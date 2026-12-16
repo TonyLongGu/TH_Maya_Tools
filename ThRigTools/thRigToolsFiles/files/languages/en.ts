@@ -5755,5 +5755,41 @@ weight</translation>
         <source>，表達式已暫停</source>
         <translation>, expression paused</translation>
     </message>
+    <message>
+        <source>曲線頂點選取</source>
+        <translation>Curve Endpoint Selection</translation>
+    </message>
+    <message>
+        <source>選取頭頂點</source>
+        <translation>Select Head CV</translation>
+    </message>
+    <message>
+        <source>選取尾頂點</source>
+        <translation>Select Tail CV</translation>
+    </message>
+    <message>
+        <source>把已選取 NURBS 曲線的選取轉成每條曲線的第一個 CV（頭頂點），可立刻移動或縮放</source>
+        <translation>Convert the selection of selected NURBS curves to each curve's first CV (head) so you can move or scale right away</translation>
+    </message>
+    <message>
+        <source>把已選取 NURBS 曲線的選取轉成每條曲線的最後一個 CV（尾頂點），可立刻移動或縮放</source>
+        <translation>Convert the selection of selected NURBS curves to each curve's last CV (tail) so you can move or scale right away</translation>
+    </message>
+    <message>
+        <source>選取頂點失敗：%s</source>
+        <translation>Selecting endpoint failed: %s</translation>
+    </message>
+    <message>
+        <source>選取裡沒有 NURBS 曲線（原本的選取沒有變更）。</source>
+        <translation>No NURBS curves in selection (selection unchanged).</translation>
+    </message>
+    <message>
+        <source>已選取 %d 條曲線的尾頂點。</source>
+        <translation>Selected the tail CV of %d curve(s).</translation>
+    </message>
+    <message>
+        <source>已選取 %d 條曲線的頭頂點。</source>
+        <translation>Selected the head CV of %d curve(s).</translation>
+    </message>
 </context>
 </TS>
