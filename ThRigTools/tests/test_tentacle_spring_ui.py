@@ -1,14 +1,39 @@
 # -*- coding:utf-8 -*-
-"""觸手跟隨模擬 UI（thTentacleSpringUI）的契約測試。
+"""觸手跟隨模擬 UI（thTentacleSpringUI）的契約與版面測試。
 
-這裡刻意**不建立 QWidget**：mayapy 沒有可靠的 GUI 事件迴圈，測視窗開關只會得到
-假失敗。畫面正確性由 L3 證據包（真 Maya 的 widget.grab()）負責；這個檔案只釘住
-「UI 依賴的那組名字、範圍、順序還在」——改名、刪屬性、滑桿範圍跑掉都會轉紅。
+原始碼契約測試不建立 QWidget，在 batch／mayapy 下也能跑；版面測試需要
+QApplication，Maya GUI 直接跑，或用 mayapy 的 offscreen Qt（QApplication 要在
+maya.standalone.initialize 之前建立）::
+
+    $env:QT_QPA_PLATFORM = "offscreen"
+    & mayapy.exe ThRigTools\\tests\\test_tentacle_spring_ui.py
+
+run_tests.py 的 mayapy 環境只有 QGuiApplication，版面測試會 skip。
 """
 
 import inspect
 import os
+import sys
 import unittest
+
+TH_TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if TH_TOOLS_DIR not in sys.path:
+    sys.path.insert(0, TH_TOOLS_DIR)
+
+# 直接以 mayapy 執行本檔時，QApplication 必須在載入 UI 模組前建立，
+# 否則 rig._boot 只會拿到 QGuiApplication，offscreen 版面測試全被 skip。
+if __name__ == "__main__":
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    try:
+        from PySide6 import QtWidgets as _bootstrapWidgets
+    except ImportError:
+        try:
+            from PySide2 import QtWidgets as _bootstrapWidgets
+        except ImportError:
+            _bootstrapWidgets = None
+    if (_bootstrapWidgets is not None
+            and _bootstrapWidgets.QApplication.instance() is None):
+        _bootstrapApp = _bootstrapWidgets.QApplication([])
 
 import thRigToolsFiles.thTentacleSpring as ts
 import thRigToolsFiles.thTentacleSpringUI as ui
@@ -194,6 +219,21 @@ class TestTentacleSpringUi(unittest.TestCase):
         self.assertIn("_setEnabledStateF(False)", reset)
         self.assertNotIn("thRemoveTentacleSpringF", reset)
         self.assertNotIn("thClearTentacleSpringBakeF", reset)
+
+    def test_action_row_and_separator_live_in_param_group_source(self):
+        """三個動作鈕與分隔線接在「參數（存在根控制器上）」框的 layout 裡。"""
+        param = inspect.getsource(ui.ThUiToolBoxTentacleSpring._paramSectionF)
+        action = inspect.getsource(ui.ThUiToolBoxTentacleSpring._actionSectionF)
+        self.assertIn('參數（存在根控制器上）', param)
+        self.assertIn('self._paramLayout = outer', param)
+        self.assertIn("ThUiSeparationLine('H')", action)
+        self.assertLess(action.index('self.optionsSeparator'),
+                        action.index('self.installButton'))
+        self.assertIn('self._paramLayout.addWidget(self.optionsSeparator)', action)
+        self.assertIn('self._paramLayout.addLayout(layout)', action)
+        self.assertNotIn('self.layout.addWidget(self.optionsSeparator)', action)
+        self.assertNotIn('self.layout.addLayout(layout)', action)
+        self.assertIn('self.layout.addWidget(self.recaptureCheck)', action)
 
     def test_default_attrs_match_module_defaults(self):
         defaults = ui.defaultAttrsF()
@@ -392,5 +432,211 @@ class TestTentacleSpringUiFixes(unittest.TestCase):
         self.assertIn('_fullNodeF', chainlist)
 
 
+def _qtWidgetsF():
+    try:
+        from PySide6 import QtWidgets
+    except ImportError:
+        try:
+            from PySide2 import QtWidgets
+        except ImportError:
+            return None
+    return QtWidgets
+
+
+def _widgetAppF():
+    """回傳可以建 QWidget 的 QApplication；沒有（batch 只有 QGuiApplication）回 None。"""
+    QtWidgets = _qtWidgetsF()
+    if QtWidgets is None:
+        return None
+    app = QtWidgets.QApplication.instance()
+    if app is None or not hasattr(app, 'topLevelWidgets'):
+        return None
+    return app
+
+
+class TentacleSpringUiWidgetTest(unittest.TestCase):
+    """實際建 offscreen 視窗，驗證按鈕列與分隔線在參數框內且狀態同步不變。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.skipReason = None
+        cls.app = _widgetAppF()
+        cls.window = None
+        cls.parent = None
+        if cls.app is None:
+            cls.skipReason = (
+                '這個環境沒有可建 QWidget 的 QApplication（mayapy 只有 '
+                'QGuiApplication）；版面測試要 Maya GUI 或 offscreen Qt '
+                '（QT_QPA_PLATFORM=offscreen 且 QApplication 先於 standalone 建立）')
+            return
+        cls.QtWidgets = _qtWidgetsF()
+        from thRigToolsFiles.rig.ui.widgets import (
+            ThUiConfig, ThUiSeparationLine)
+        cls.ThUiConfig = ThUiConfig
+        cls.ThUiSeparationLine = ThUiSeparationLine
+        cls.parent = cls.QtWidgets.QMainWindow()
+        cls.window = ui.thShowTentacleSpringWindowF(cls.parent)
+        cls.box = cls.window.toolBox
+        cls._settleF()
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls.window is None:
+            return
+        ui.thCloseTentacleSpringWindowF()
+        cls.app.processEvents()
+        if cls.parent is not None:
+            cls.parent.deleteLater()
+
+    @classmethod
+    def _settleF(cls):
+        for _ in range(3):
+            cls.app.processEvents()
+
+    def setUp(self):
+        if self.skipReason:
+            self.skipTest(self.skipReason)
+        import maya.cmds as cmds
+        cmds.file(new=True, force=True)
+        cmds.select(clear=True)
+        self.box.refreshF()
+        self._settleF()
+
+    def _assertInsideF(self, widget, group, label):
+        margin = 4 * self.ThUiConfig.pxSize
+        topLeft = widget.mapTo(group, widget.rect().topLeft())
+        bottomRight = widget.mapTo(group, widget.rect().bottomRight())
+        self.assertGreaterEqual(topLeft.x(), margin, '%s 超出框左緣' % label)
+        self.assertGreaterEqual(topLeft.y(), margin, '%s 超出框上緣' % label)
+        self.assertLessEqual(bottomRight.x(), group.width() - margin,
+                             '%s 超出框右緣' % label)
+        self.assertLessEqual(bottomRight.y(), group.height() - margin,
+                             '%s 超出框下緣' % label)
+        return topLeft, bottomRight
+
+    def test_action_buttons_live_in_param_group(self):
+        group = self.box._paramGroup
+        self.assertIsInstance(group, self.QtWidgets.QGroupBox)
+        self.assertEqual(group.title(), '參數（存在根控制器上）')
+        self.assertTrue(group.isVisible())
+        boxes = [section.title() for section in
+                 self.box.findChildren(self.QtWidgets.QGroupBox)]
+        self.assertEqual(boxes.count('參數（存在根控制器上）'), 1,
+                         '「參數（存在根控制器上）」框只能有一個')
+        for button, text in ((self.box.installButton, '安裝 / 更新'),
+                             (self.box.removeButton, '移除'),
+                             (self.box.resetButton, '重置')):
+            self.assertEqual(button.text(), text)
+            self.assertIs(button.parentWidget(), group,
+                          '按鈕 %r 的 parent 應是參數框' % text)
+            self.assertTrue(group.isAncestorOf(button))
+            self.assertTrue(button.isVisible())
+            self._assertInsideF(button, group, '按鈕 %r' % text)
+        # 原本框外不能殘留重複按鈕
+        texts = [button.text() for button in
+                 self.box.findChildren(self.QtWidgets.QAbstractButton)]
+        for text in ('安裝 / 更新', '移除', '重置'):
+            self.assertEqual(texts.count(text), 1,
+                             '「%s」在面板裡只能有一顆' % text)
+        # 三顆同一列、在參數內容下方
+        tops = [button.mapTo(group, button.rect().topLeft()).y()
+                for button in (self.box.installButton, self.box.removeButton,
+                               self.box.resetButton)]
+        self.assertEqual(len(set(tops)), 1, '三顆動作鈕應在同一列')
+        paramBottom = self.box._axisRowWidget.mapTo(
+            group, self.box._axisRowWidget.rect().bottomLeft()).y()
+        self.assertGreater(tops[0], paramBottom, '動作鈕列應在參數內容下方')
+        heights = {button.height() for button in
+                   (self.box.installButton, self.box.removeButton,
+                    self.box.resetButton)}
+        self.assertEqual(len(heights), 1)
+
+    def test_separator_inside_group_between_params_and_buttons(self):
+        group = self.box._paramGroup
+        separators = group.findChildren(self.ThUiSeparationLine)
+        self.assertEqual(len(separators), 1,
+                         '參數框內只能有一條 ThUiSeparationLine')
+        separator = separators[0]
+        self.assertIs(separator, self.box.optionsSeparator)
+        self.assertIs(separator.parentWidget(), group)
+        self.assertTrue(group.isAncestorOf(separator))
+        self.assertEqual(separator.objectName(), 'spLine')
+        self.assertEqual(separator.frameShape(), self.QtWidgets.QFrame.HLine)
+        self.assertTrue(separator.isVisible())
+        sepTopLeft, sepBottomRight = self._assertInsideF(
+            separator, group, '分隔線')
+        # 左右緣與按鈕列對齊
+        installLeft = self.box.installButton.mapTo(
+            group, self.box.installButton.rect().topLeft()).x()
+        resetRight = self.box.resetButton.mapTo(
+            group, self.box.resetButton.rect().topRight()).x()
+        self.assertEqual(sepTopLeft.x(), installLeft,
+                         '分隔線左緣要對齊按鈕列左緣')
+        self.assertEqual(sepBottomRight.x(), resetRight,
+                         '分隔線右緣要對齊按鈕列右緣')
+        axisBottom = self.box._axisRowWidget.mapTo(
+            group, self.box._axisRowWidget.rect().bottomLeft()).y()
+        buttonTop = self.box.installButton.mapTo(
+            group, self.box.installButton.rect().topLeft()).y()
+        self.assertGreater(sepTopLeft.y(), axisBottom,
+                           '分隔線要在參數內容下方')
+        self.assertLess(sepBottomRight.y(), buttonTop,
+                        '分隔線要在按鈕列上方')
+        self.assertLessEqual(buttonTop - sepBottomRight.y(),
+                             4 * self.ThUiConfig.pxSize,
+                             '分隔線與按鈕列間距不可過大')
+
+    def test_enabled_state_sync_kept_with_buttons_in_param_group(self):
+        box = self.box
+        group = box._paramGroup
+        # 未安裝：移除 disabled；安裝 / 更新、重置仍可按；參數與烘焙控件停用
+        self.assertFalse(box.removeButton.isEnabled())
+        self.assertTrue(box.installButton.isEnabled())
+        self.assertTrue(box.resetButton.isEnabled())
+        self.assertTrue(group.isEnabled(),
+                        '參數框本身不可整框停用（會連安裝／重置一起灰掉）')
+        for widget in (box.enabledCheck, box.axisCombo, box.presetCombo,
+                       box.presetButton, box._axisRowWidget,
+                       box.startSpin, box.endSpin, box.bakeButton,
+                       box.clearButton):
+            self.assertFalse(widget.isEnabled())
+        for row in box._rows.values():
+            self.assertFalse(row.isEnabled())
+        self.assertFalse(box._bakeGroup.isEnabled())
+        # 模擬已安裝：移除與參數控件一起恢復可用
+        box._setEnabledStateF(True)
+        self._settleF()
+        self.assertTrue(box.removeButton.isEnabled())
+        self.assertTrue(box.installButton.isEnabled())
+        self.assertTrue(box.resetButton.isEnabled())
+        for widget in (box.enabledCheck, box.axisCombo, box.presetCombo,
+                       box.presetButton, box.startSpin, box.endSpin,
+                       box.bakeButton, box.clearButton):
+            self.assertTrue(widget.isEnabled())
+        for row in box._rows.values():
+            self.assertTrue(row.isEnabled())
+        self.assertTrue(box._bakeGroup.isEnabled())
+        # 回到未安裝狀態，確認移除又變灰
+        box._setEnabledStateF(False)
+        self._settleF()
+        self.assertFalse(box.removeButton.isEnabled())
+        self.assertTrue(box.installButton.isEnabled())
+        self.assertTrue(box.resetButton.isEnabled())
+
+    def test_button_tooltips_and_recapture_stay_outside_group(self):
+        box = self.box
+        self.assertIn('跟隨模擬', box.installButton.toolTip())
+        self.assertIn('拆掉', box.removeButton.toolTip())
+        self.assertIn('不會被拆', box.resetButton.toolTip())
+        self.assertFalse(box._paramGroup.isAncestorOf(box.recaptureCheck),
+                         '重新擷取靜止姿態不是動作按鈕列，留在框外')
+        self.assertTrue(box.isAncestorOf(box.recaptureCheck))
+
+
 if __name__ == "__main__":
-    unittest.main()
+    import maya.standalone
+    try:
+        maya.standalone.initialize(name='python')
+    except Exception:
+        pass
+    unittest.main(verbosity=2)

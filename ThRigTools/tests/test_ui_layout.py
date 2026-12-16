@@ -136,6 +136,34 @@ class TestSingleSubtoolbarTitles(unittest.TestCase):
                       '轉換按鈕列應放進轉換選項框的 layout')
 
 
+class TestTentacleSpringParamActionRow(unittest.TestCase):
+    """觸手跟隨的動作按鈕列要住進「參數（存在根控制器上）」框，分隔線在按鈕列上方。"""
+
+    def test_action_row_and_separator_are_in_param_group(self):
+        source = _sourceF('thRigToolsFiles/thTentacleSpringUI.py')
+        self.assertEqual(source.count("ThLanguage.tr('參數（存在根控制器上）')"), 1,
+                         '參數框標題只能建立一次')
+        action = re.search(
+            r'\n    def _actionSectionF\(self\):(.*?)(?=\n    def |\n    # ---|\Z)',
+            source, re.S)
+        self.assertIsNotNone(action)
+        body = action.group(1)
+        self.assertIn("ThUiSeparationLine('H')", body,
+                      '參數框內應有框架水平分隔線')
+        self.assertIn('self._paramLayout.addWidget(self.optionsSeparator)', body,
+                      '分隔線要加進參數框的 layout')
+        self.assertIn('self._paramLayout.addLayout(layout)', body,
+                      '動作按鈕列要加進參數框的 layout')
+        self.assertNotIn('self.layout.addLayout(layout)', body,
+                         '框外不可殘留動作按鈕列 layout')
+        self.assertLess(body.index('self.optionsSeparator'),
+                        body.index('self.installButton'),
+                        '分隔線要在按鈕列之前建立（位於按鈕列正上方）')
+        self.assertIn('self.installButton', body)
+        self.assertIn('self.removeButton', body)
+        self.assertIn('self.resetButton', body)
+
+
 class TestOptionTitlesTranslated(unittest.TestCase):
     """新區段標題與既有翻譯都要在 en／zh_CN `.ts` 裡有非空譯文。"""
 

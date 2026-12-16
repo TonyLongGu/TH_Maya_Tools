@@ -383,3 +383,11 @@ combo.addItem(ThLanguage.tr(LAYER_COUNT_TEXT) % value, value)
   有多個子工具列或真正需要區分時才保留標題。新分區標題沿用既有
   `ThLanguage.tr()` 與 en／zh_CN 翻譯條目；測試：`test_curve_cv_smooth.py`、
   `test_haircard2curve.py`、`test_ui_layout.py`、`test_ui_panel_widths.py`。
+* 2026-12-16 觸手跟隨面板：把框外的「安裝 / 更新、移除、重置」動作按鈕列移入
+  「參數（存在根控制器上）」`QGroupBox` 底部，參數內容與按鈕列之間補一條
+  `ThUiSeparationLine('H')`（沿用框架控件與 `QFrame#spLine` 共用 QSS，左右對齊框內
+  控件）；不新增小標題、不改按鈕順序／tooltip／signal。「重新擷取靜止姿態」仍在
+  框外。參數框不再整框停用（否則會把未安裝時仍可按的「安裝 / 更新」「重置」一起
+  灰掉），改由逐項停用參數控件維持原本「未安裝時移除 disabled、參數與標籤變灰」
+  的行為。測試：`test_tentacle_spring_ui.py`、`test_ui_layout.py`、
+  `test_ui_panel_widths.py`。

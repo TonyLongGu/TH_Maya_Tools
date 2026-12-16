@@ -186,6 +186,36 @@ class UiPanelWidthTest(unittest.TestCase):
         self.assertIs(startLabel.parentWidget(), box.startSpin.parentWidget())
         self.assertIs(endLabel.parentWidget(), box.endSpin.parentWidget())
 
+    def test_spring_action_buttons_sit_inside_param_group_without_overflow(self):
+        spring = dict(self.panelClasses)['spring']
+        metrics = self._measureF(spring, 1)
+        box = metrics['box']
+        group = box._paramGroup
+        self.assertEqual(group.title(), '參數（存在根控制器上）')
+        margin = 4 * self.ThUiConfig.pxSize
+        self.assertTrue(group.isAncestorOf(box.optionsSeparator))
+        for button in (box.installButton, box.removeButton, box.resetButton):
+            self.assertTrue(group.isAncestorOf(button))
+            topLeft = button.mapTo(group, button.rect().topLeft())
+            bottomRight = button.mapTo(group, button.rect().bottomRight())
+            self.assertGreaterEqual(topLeft.x(), margin)
+            self.assertLessEqual(bottomRight.x(), group.width() - margin,
+                                 '%s 超出參數框右緣' % button.text())
+            self.assertGreaterEqual(topLeft.y(), margin)
+            self.assertLessEqual(bottomRight.y(), group.height() - margin,
+                                 '%s 超出參數框下緣' % button.text())
+        separator = box.optionsSeparator
+        sepTopLeft = separator.mapTo(group, separator.rect().topLeft())
+        sepBottomRight = separator.mapTo(group, separator.rect().bottomRight())
+        self.assertGreaterEqual(sepTopLeft.x(), margin)
+        self.assertLessEqual(sepBottomRight.x(), group.width() - margin)
+        self.assertGreaterEqual(sepTopLeft.y(), margin)
+        self.assertLessEqual(sepBottomRight.y(), group.height() - margin)
+        self.assertLess(
+            sepTopLeft.y(),
+            box.installButton.mapTo(group, box.installButton.rect().topLeft()).y(),
+            '分隔線應在按鈕列上方')
+
     def test_spring_bake_rows_disable_together(self):
         spring = dict(self.panelClasses)['spring']
         box = self._measureF(spring, 1)['box']

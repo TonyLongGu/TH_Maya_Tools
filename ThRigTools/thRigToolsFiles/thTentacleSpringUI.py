@@ -460,6 +460,8 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         group.setLayout(outer)
         self.layout.addWidget(group)
         self._paramGroup = group
+        #: 動作按鈕列與分隔線也接在這個框的 layout 裡（表單內容下方）
+        self._paramLayout = outer
 
         presetRowWidget = QtWidgets.QWidget()
         rowPreset = QtWidgets.QHBoxLayout()
@@ -561,6 +563,10 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
             self.refreshF()
 
     def _actionSectionF(self):
+        # 參數內容與動作按鈕列之間的水平分隔線（沿用鏡像工具的框架控件與共用 QSS）
+        self.optionsSeparator = ThUiSeparationLine('H')
+        self._paramLayout.addWidget(self.optionsSeparator)
+
         layout = QtWidgets.QHBoxLayout()
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(2 * ThUiConfig.pxSize)
@@ -575,7 +581,8 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
             '重置清單、參數回到預設值、狀態列；只重置這個面板，'
             '場景裡的安裝不會被拆（要拆按「移除」）'))
         layout.addWidget(self.resetButton)
-        self.layout.addLayout(layout)
+        # 動作按鈕列放在同一個「參數（存在根控制器上）」區塊的表單內容下方
+        self._paramLayout.addLayout(layout)
 
         self.recaptureCheck = QtWidgets.QCheckBox(ThLanguage.tr('重新擷取靜止姿態'))
         self.recaptureCheck.setToolTip(ThLanguage.tr('以目前姿態當新的靜止姿態（擺好 pose 再裝時勾）'))
@@ -701,10 +708,12 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
             widget.setEnabled(installed)
         for label in self._fieldRows:
             label.setEnabled(installed)
-        for group in (getattr(self, '_paramGroup', None),
-                      getattr(self, '_bakeGroup', None)):
-            if group is not None:
-                group.setEnabled(installed)
+        # 參數框現在也住了「安裝 / 更新」「重置」兩顆未安裝時仍要能按的鈕，
+        # 所以不能整個 _paramGroup 停用（會連子鈕一起灰掉）；上面的逐項停用
+        # 已涵蓋所有參數控件與標籤列。烘焙框沒有這個問題，整框停用。
+        bakeGroup = getattr(self, '_bakeGroup', None)
+        if bakeGroup is not None:
+            bakeGroup.setEnabled(installed)
 
     # ---------------------------------------------------------- 讀取
 
