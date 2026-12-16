@@ -18,15 +18,17 @@
 | 觸手波動 | `thRigToolsFiles.thTentacleWaveUI` | `thShowTentacleWaveWindowF()` | `ThUiToolBoxTentacleWave(layout, False)`（主工具「動畫」分頁，Dynamics outliner 之後、平滑動畫曲線之前） | [thTentacleWaveUI.md](thTentacleWaveUI.md) |
 | 觸手跟隨模擬 | `thRigToolsFiles.thTentacleSpringUI` | `thShowTentacleSpringWindowF()` | `ThUiToolBoxTentacleSpring(layout, False)`（主工具「動畫」分頁，與 Wave 相鄰） | [thTentacleSpring.md](thTentacleSpring.md) |
 | 髮片轉曲線 | `thRigToolsFiles.thHairCard2CurveUI` | `thShowHairCard2CurveWindowF()` | `ThUiToolBoxHairCard2Curve(layout, False)`（主工具「通用」分頁） | [thHairCard2Curve.py](../../ThRigTools/thRigToolsFiles/thHairCard2Curve.py) |
+| CV 點平滑 | `thRigToolsFiles.thCurveCVSmoothUI` | `thShowCurveCVSmoothWindowF()` | `ThUiToolBoxCurveCVSmooth(layout, False)`（主工具「通用」分頁，與髮片轉曲線相鄰） | [thCurveCVSmooth.md](thCurveCVSmooth.md) |
 
 UI 模組是唯一允許 import `rig` 的例外（它要用 `ThUiOther`／`ThUiToolBox`）；
-工具本體 `thTentacleWave.py`／`thTentacleSpring.py`／`thHairCard2Curve.py` 仍然只依賴 `maya.cmds`。
+工具本體 `thTentacleWave.py`／`thTentacleSpring.py`／`thHairCard2Curve.py`／`thCurveCVSmooth.py`
+仍然只依賴 `maya.cmds`。
 
-三支工具都由主工具 `install.py` 的 shelf 按鈕直接載入（包含在 `ThUiMain` 的
-「通用」／「動畫」分頁，右上角 `+` 仍可另開小視窗）；三支 UI 仍可用
+四支工具都由主工具 `install.py` 的 shelf 按鈕直接載入（包含在 `ThUiMain` 的
+「通用」／「動畫」分頁，右上角 `+` 仍可另開小視窗）；四支 UI 仍可用
 `thShowTentacleWaveWindowF()`／`thShowTentacleSpringWindowF()`／
-`thShowHairCard2CurveWindowF()` 開各自的獨立視窗。
-`install.py` 按主按鈕時會一併清掉 `thRigToolsFiles.rig*` 與這三支工具的 UI／核心模組快取
+`thShowHairCard2CurveWindowF()`／`thShowCurveCVSmoothWindowF()` 開各自的獨立視窗。
+`install.py` 按主按鈕時會一併清掉 `thRigToolsFiles.rig*` 與這四支工具的 UI／核心模組快取
 （含父套件屬性）並關閉舊獨立視窗，所以改過程式、UI Size 或語系後按主按鈕就是最新版。
 
 ## 載入方式（共通）
@@ -40,7 +42,7 @@ import thRigToolsFiles.fk_select as fk      # 換成上表的模組
 同一個 Maya session 內改過檔案要 `importlib.reload(模組)`。
 
 主工具安裝檔 `install.py` **可以重複執行**：會先刪掉主工具的舊 shelf 按鈕再加，不會疊；
-按鈕命令也會清掉主工具與三支內建工具的模組快取（含核心與父套件屬性），所以按一下就是磁碟上的最新版。
+按鈕命令也會清掉主工具與四支內建工具的模組快取（含核心與父套件屬性），所以按一下就是磁碟上的最新版。
 按下去會在 Script Editor 印出「已載入 <檔案>（mtime <時間>）」，可據此確認是不是最新。
 場景內已安裝的工具資料不會自動升級——介面狀態列會顯示版本不符，按「安裝 / 更新」即可（參數沿用）。
 

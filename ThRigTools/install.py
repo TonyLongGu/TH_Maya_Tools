@@ -82,7 +82,7 @@ if _qt is not None:
             try:
                 _title = _w.windowTitle() or ''
                 if (_title.startswith(('Tentacle Wave', 'Tentacle Spring',
-                                       'Hair Card 2 Curve'))):
+                                       'Hair Card 2 Curve', 'Curve CV Smooth'))):
                     # 觸手波動正在預覽時先停掉，避免關掉後計時器還在寫場景
                     try:
                         if hasattr(_w, 'toolBox') and hasattr(_w.toolBox, '_stopPreviewF'):
@@ -99,17 +99,21 @@ if 'thRigToolsFiles.rig' in sys.modules:
         sys.modules['thRigToolsFiles.rig'].ThLanguage.setLanguageF('zh_TW')
     except Exception as e:
         print(f"清理語言失敗: {{e}}")
-# 強制清除模組（主工具 + 三支內建工具的核心／UI）
+# 強制清除模組（主工具 + 四支內建工具的核心／UI）
 for mod in list(sys.modules.keys()):
     if (mod.startswith('thRigToolsFiles.rig')
             or mod in ('thRigToolsFiles.thHairCard2Curve',
                        'thRigToolsFiles.thHairCard2CurveUI',
+                       'thRigToolsFiles.thCurveCVSmooth',
+                       'thRigToolsFiles.thCurveCVSmoothUI',
                        'thRigToolsFiles.thTentacleSpring',
                        'thRigToolsFiles.thTentacleSpringUI',
                        'thRigToolsFiles.thTentacleWave',
                        'thRigToolsFiles.thTentacleWaveUI')
             or mod.startswith(('thRigToolsFiles.thHairCard2Curve.',
                                'thRigToolsFiles.thHairCard2CurveUI.',
+                               'thRigToolsFiles.thCurveCVSmooth.',
+                               'thRigToolsFiles.thCurveCVSmoothUI.',
                                'thRigToolsFiles.thTentacleSpringUI.',
                                'thRigToolsFiles.thTentacleWaveUI.'))):
         sys.modules.pop(mod, None)
@@ -117,6 +121,7 @@ for mod in list(sys.modules.keys()):
 try:
     _pkg = __import__('thRigToolsFiles')
     for _mod in ('thHairCard2Curve', 'thHairCard2CurveUI',
+                 'thCurveCVSmooth', 'thCurveCVSmoothUI',
                  'thTentacleSpring', 'thTentacleSpringUI',
                  'thTentacleWave', 'thTentacleWaveUI'):
         if getattr(_pkg, _mod, None) is not None:

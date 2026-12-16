@@ -21,6 +21,7 @@ Maya 綁定（rig）與臉部工具集。整包是純 Python，不需要編譯�
 | **Tentacle Spring** | 主工具「動畫」分頁 | 觸手跟隨模擬：拖根控制器，下游關節延遲跟隨；可 bake 成關鍵影格（獨立視窗：`thShowTentacleSpringWindowF()`）。 |
 | **Tentacle Wave** | 主工具「動畫」分頁 | 觸手波動：用表達式驅動整條鏈的擺動，可指定軸、振幅、相位，可 bake（獨立視窗：`thShowTentacleWaveWindowF()`）。 |
 | **髮片轉曲線 Hair Card 2 Curve** | 主工具「通用」分頁 | 把選取的髮片 mesh 一張卡片抽一條置中 NURBS 曲線（`<mesh>_NURBS_grp`／`<prefix>_guide_##`），可直接餵 XGen Interactive Groom 的 Guide（獨立視窗：`thShowHairCard2CurveWindowF()`）。 |
+| **CV 點平滑 Curve CV Smooth** | 主工具「通用」分頁 | 對選取的 NURBS 曲線 CV 做 Laplacian 平滑：λ 可調（預設 0.5）、預設固定根端／尾端 CV，每按一次一步、可重複累積，適合微調 XGen guide 曲線（獨立視窗：`thShowCurveCVSmoothWindowF()`）。 |
 | **_other 小工具** | 單檔執行 | `thCopyToDesktopF`（複製工具到桌面）、`removeScriptNodeF`（清 scene 內的 scriptNode）、`startMcp`、`ThQtTranslationManager`（UI 翻譯）。 |
 
 ## 環境需求
@@ -54,11 +55,11 @@ Maya 綁定（rig）與臉部工具集。整包是純 Python，不需要編譯�
 
 | 安裝檔 | shelf 按鈕 | 開的視窗 |
 | --- | --- | --- |
-| `ThRigTools/install.py` | 圖示 `icon.png`（annotation `TH RIG TOOLS`） | `ThUiMain`（含三支內建工具；另有啟動 logo 視窗） |
+| `ThRigTools/install.py` | 圖示 `icon.png`（annotation `TH RIG TOOLS`） | `ThUiMain`（含四支內建工具；另有啟動 logo 視窗） |
 
-> 三支工具都內建在主工具，shelf 安裝只有 `install.py` 這一個入口：
-> 「通用」分頁 → 髮片轉曲線；「動畫」分頁 → 觸手跟隨、觸手波動（位於 Dynamics outliner 之後、平滑動畫曲線之前，預設收起）。
-> 需要獨立視窗時可直接呼叫 `thShowHairCard2CurveWindowF()`／`thShowTentacleSpringWindowF()`／`thShowTentacleWaveWindowF()`。
+> 四支工具都內建在主工具，shelf 安裝只有 `install.py` 這一個入口：
+> 「通用」分頁 → 髮片轉曲線、CV 點平滑；「動畫」分頁 → 觸手跟隨、觸手波動（位於 Dynamics outliner 之後、平滑動畫曲線之前，預設收起）。
+> 需要獨立視窗時可直接呼叫 `thShowHairCard2CurveWindowF()`／`thShowCurveCVSmoothWindowF()`／`thShowTentacleSpringWindowF()`／`thShowTentacleWaveWindowF()`。
 
 移除 shelf 按鈕：在 Maya shelf 上對 `TH RIG TOOLS` 按鈕按右鍵選 Delete。
 
@@ -81,6 +82,8 @@ Th_Maya_Tools/
       thTentacleWaveUI.py       Tentacle Wave UI
       thHairCard2Curve.py       髮片轉曲線核心（幾何演算法）
       thHairCard2CurveUI.py     髮片轉曲線 UI
+      thCurveCVSmooth.py        CV 點平滑核心（Laplacian 平滑／undo／選取保留）
+      thCurveCVSmoothUI.py      CV 點平滑 UI
       files/                    圖示、json 設定、.ma 範例場景、翻譯檔、字型
   _other/                       獨立小工具
   docs/                         開發文件（導覽、規格、驗收紀錄）

@@ -323,6 +323,9 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         # 髮片轉曲線（外部工具 UI；函式內 import 避免 rig.ui.__init__ 注入循環）
         from thRigToolsFiles.thHairCard2CurveUI import ThUiToolBoxHairCard2Curve
         widgetList.append(ThUiToolBoxHairCard2Curve(layout, False))
+        # CV 點平滑（外部工具 UI；與髮片轉曲線同屬曲線／XGen guide 流程）
+        from thRigToolsFiles.thCurveCVSmoothUI import ThUiToolBoxCurveCVSmooth
+        widgetList.append(ThUiToolBoxCurveCVSmooth(layout, False))
         # 隨機工具集
         widgetList.append(ThUiToolBoxRand(layout, False))
         # 物件等距對齊

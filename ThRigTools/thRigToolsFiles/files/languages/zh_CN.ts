@@ -5782,5 +5782,77 @@
         <source>已選取 %d 條曲線的頭頂點。</source>
         <translation>已选取 %d 条曲线的头顶点。</translation>
     </message>
+    <message>
+        <source>CV 點平滑</source>
+        <translation>CV 点平滑</translation>
+    </message>
+    <message>
+        <source>平滑選項</source>
+        <translation>平滑选项</translation>
+    </message>
+    <message>
+        <source>強度 λ:</source>
+        <translation>强度 λ:</translation>
+    </message>
+    <message>
+        <source>每次平滑的強度 λ（建議 0.05–0.8）；越大一次移動越多</source>
+        <translation>每次平滑的强度 λ（建议 0.05–0.8）；越大一次移动越多</translation>
+    </message>
+    <message>
+        <source>目前強度 λ；預設 0.5，可直接輸入 0.01–1.00</source>
+        <translation>当前强度 λ；默认 0.5，可直接输入 0.01–1.00</translation>
+    </message>
+    <message>
+        <source>端點保護:</source>
+        <translation>端点保护:</translation>
+    </message>
+    <message>
+        <source>固定根端與尾端 CV</source>
+        <translation>固定根端与尾端 CV</translation>
+    </message>
+    <message>
+        <source>開啟時，曲線第一個（根端）與最後一個 CV 即使被選到也不移動，避免 XGen guide 根端移位</source>
+        <translation>开启时，曲线第一个（根端）与最后一个 CV 即使被选到也不移动，避免 XGen guide 根端移位</translation>
+    </message>
+    <message>
+        <source>平滑選取</source>
+        <translation>平滑选取</translation>
+    </message>
+    <message>
+        <source>對目前選取的 NURBS 曲線 CV 套用一次 Laplacian 平滑；可重複點擊累積，一次 undo 還原一次</source>
+        <translation>对当前选取的 NURBS 曲线 CV 套用一次 Laplacian 平滑；可重复点击累积，一次 undo 还原一次</translation>
+    </message>
+    <message>
+        <source>選項回到預設值（λ=0.5、端點保護開啟）；只重置這個面板，場景不會被改</source>
+        <translation>选项回到默认值（λ=0.5、端点保护开启）；只重置这个面板，场景不会被改</translation>
+    </message>
+    <message>
+        <source>每次按一下套用一次平滑，可重複點擊累積；一次 undo 還原一次。只移動選取的 CV，不改 degree／knots／CV 數／連線。</source>
+        <translation>每次按一下套用一次平滑，可重复点击累积；一次 undo 还原一次。只移动选取的 CV，不改 degree／knots／CV 数／连线。</translation>
+    </message>
+    <message>
+        <source>平滑失敗：%s</source>
+        <translation>平滑失败：%s</translation>
+    </message>
+    <message>
+        <source>沒有選取。請先選 NURBS 曲線的 CV（可多選）。</source>
+        <translation>没有选取。请先选 NURBS 曲线的 CV（可多选）。</translation>
+    </message>
+    <message>
+        <source>選取裡沒有 NURBS 曲線的 CV。請選取曲線的 CV 元件。</source>
+        <translation>选取里没有 NURBS 曲线的 CV。请选取曲线的 CV 元件。</translation>
+    </message>
+    <message>
+        <source>沒有可移動的 CV（可能只選到受保護的端點，或曲線 CV 太少）。</source>
+        <translation>没有可移动的 CV（可能只选到受保护的端点，或曲线 CV 太少）。</translation>
+    </message>
+    <message>
+        <source>沒有 CV 需要移動（可能已經平滑）。</source>
+        <translation>没有 CV 需要移动（可能已经平滑）。</translation>
+    </message>
+    <message>
+        <source>平滑完成：影響 %d 條曲線、移動 %d 個 CV、最大位移 %.4f、λ=%.2f、端點保護 %s</source>
+        <translation>平滑完成：影响 %d 条曲线、移动 %d 个 CV、最大位移 %.4f、λ=%.2f、端点保护 %s</translation>
+    </message>
 </context>
 </TS>

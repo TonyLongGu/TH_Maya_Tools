@@ -5779,5 +5779,77 @@ weight</translation>
         <source>已選取 %d 條曲線的頭頂點。</source>
         <translation>Selected the head CV of %d curve(s).</translation>
     </message>
+    <message>
+        <source>CV 點平滑</source>
+        <translation>Curve CV Smooth</translation>
+    </message>
+    <message>
+        <source>平滑選項</source>
+        <translation>Smoothing Options</translation>
+    </message>
+    <message>
+        <source>強度 λ:</source>
+        <translation>Strength λ:</translation>
+    </message>
+    <message>
+        <source>每次平滑的強度 λ（建議 0.05–0.8）；越大一次移動越多</source>
+        <translation>Smoothing strength λ per click (suggested 0.05–0.8); higher moves CVs more each time</translation>
+    </message>
+    <message>
+        <source>目前強度 λ；預設 0.5，可直接輸入 0.01–1.00</source>
+        <translation>Current strength λ; default 0.5, type 0.01–1.00 directly</translation>
+    </message>
+    <message>
+        <source>端點保護:</source>
+        <translation>Protect Endpoints:</translation>
+    </message>
+    <message>
+        <source>固定根端與尾端 CV</source>
+        <translation>Hold root and tail CVs</translation>
+    </message>
+    <message>
+        <source>開啟時，曲線第一個（根端）與最後一個 CV 即使被選到也不移動，避免 XGen guide 根端移位</source>
+        <translation>When on, the first (root) and last CV of each curve stay fixed even if selected, keeping XGen guide roots in place</translation>
+    </message>
+    <message>
+        <source>平滑選取</source>
+        <translation>Smooth Selection</translation>
+    </message>
+    <message>
+        <source>對目前選取的 NURBS 曲線 CV 套用一次 Laplacian 平滑；可重複點擊累積，一次 undo 還原一次</source>
+        <translation>Apply one Laplacian smoothing step to the selected NURBS curve CVs; click repeatedly to accumulate, one undo restores one step</translation>
+    </message>
+    <message>
+        <source>選項回到預設值（λ=0.5、端點保護開啟）；只重置這個面板，場景不會被改</source>
+        <translation>Restore default options (λ=0.5, endpoint protection on); resets this panel only, the scene is not changed</translation>
+    </message>
+    <message>
+        <source>每次按一下套用一次平滑，可重複點擊累積；一次 undo 還原一次。只移動選取的 CV，不改 degree／knots／CV 數／連線。</source>
+        <translation>Each click applies one smoothing step and can be repeated; one undo restores one step. Only selected CVs move; degree, knots, CV count and connections are unchanged.</translation>
+    </message>
+    <message>
+        <source>平滑失敗：%s</source>
+        <translation>Smoothing failed: %s</translation>
+    </message>
+    <message>
+        <source>沒有選取。請先選 NURBS 曲線的 CV（可多選）。</source>
+        <translation>Nothing selected. Select the CVs of one or more NURBS curves first.</translation>
+    </message>
+    <message>
+        <source>選取裡沒有 NURBS 曲線的 CV。請選取曲線的 CV 元件。</source>
+        <translation>No NURBS curve CVs in selection. Select curve CV components.</translation>
+    </message>
+    <message>
+        <source>沒有可移動的 CV（可能只選到受保護的端點，或曲線 CV 太少）。</source>
+        <translation>No movable CVs (only protected endpoints were selected, or the curve has too few CVs).</translation>
+    </message>
+    <message>
+        <source>沒有 CV 需要移動（可能已經平滑）。</source>
+        <translation>No CVs need to move (already smooth).</translation>
+    </message>
+    <message>
+        <source>平滑完成：影響 %d 條曲線、移動 %d 個 CV、最大位移 %.4f、λ=%.2f、端點保護 %s</source>
+        <translation>Smoothing done: %d curve(s) affected, %d CV(s) moved, max displacement %.4f, λ=%.2f, endpoint protection %s</translation>
+    </message>
 </context>
 </TS>

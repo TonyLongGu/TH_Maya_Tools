@@ -15,6 +15,8 @@ INSTALLER = "install.py"
 INTEGRATED_MODULES = (
     "thHairCard2Curve",
     "thHairCard2CurveUI",
+    "thCurveCVSmooth",
+    "thCurveCVSmoothUI",
     "thTentacleSpring",
     "thTentacleSpringUI",
     "thTentacleWave",
@@ -74,7 +76,8 @@ class TestInstallers(unittest.TestCase):
     def test_main_installer_closes_legacy_windows(self):
         """主工具按鈕要先關掉三支工具可能還開著的舊獨立視窗。"""
         source = _readF(INSTALLER)
-        for title in ("Tentacle Wave", "Tentacle Spring", "Hair Card 2 Curve"):
+        for title in ("Tentacle Wave", "Tentacle Spring", "Hair Card 2 Curve",
+                      "Curve CV Smooth"):
             self.assertIn(title, source)
         self.assertIn("windowTitle()", source)
         self.assertIn("topLevelWidgets()", source)

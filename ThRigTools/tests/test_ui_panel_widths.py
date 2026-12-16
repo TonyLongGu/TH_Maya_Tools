@@ -77,11 +77,13 @@ class UiPanelWidthTest(unittest.TestCase):
         from thRigToolsFiles.thTentacleSpringUI import ThUiToolBoxTentacleSpring
         from thRigToolsFiles.thTentacleWaveUI import ThUiToolBoxTentacleWave
         from thRigToolsFiles.thHairCard2CurveUI import ThUiToolBoxHairCard2Curve
+        from thRigToolsFiles.thCurveCVSmoothUI import ThUiToolBoxCurveCVSmooth
         cls.ThUiConfig = ThUiConfig
         cls.panelClasses = (
             ('spring', ThUiToolBoxTentacleSpring),
             ('wave', ThUiToolBoxTentacleWave),
             ('haircard', ThUiToolBoxHairCard2Curve),
+            ('cvsmooth', ThUiToolBoxCurveCVSmooth),
         )
         cls._originalPxSize = ThUiConfig.pxSize
 
@@ -151,8 +153,8 @@ class UiPanelWidthTest(unittest.TestCase):
                 '%s 內容 widget 最小寬 %dpx > %dpx'
                 % (key, metrics['widgetMinimumWidth'], limit))
 
-    def test_wave_and_haircard_leave_margin_at_px1(self):
-        for key in ('wave', 'haircard'):
+    def test_wave_haircard_and_cvsmooth_leave_margin_at_px1(self):
+        for key in ('wave', 'haircard', 'cvsmooth'):
             panelClass = dict(self.panelClasses)[key]
             metrics = self._measureF(panelClass, 1)
             self.assertLess(
