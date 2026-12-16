@@ -1223,11 +1223,20 @@ class HairCard2CurveMainInstallerTest(unittest.TestCase):
             command = next(
                 kwargs['command'] for kwargs in self.fake.buttons.values()
                 if kwargs.get('annotation') == 'TH RIG TOOLS')
-            self.assertIn("'thRigToolsFiles.thHairCard2Curve'", command)
-            self.assertIn("'thRigToolsFiles.thHairCard2CurveUI'", command)
-            self.assertIn("delattr(_pkg", command)
-            self.assertIn('Hair Card 2 Curve', command)
-            self.assertIn('deleteLater()', command)
+            # command 不再內嵌一大段重載程式，而是每次從磁碟新鮮執行 install.py 的
+            # thReloadToolsF；清理清單與關窗邏輯由 install.py 單一來源負責。
+            self.assertIn('TH_TOOLS_INSTALL_FILE', command)
+            self.assertIn("open(TH_TOOLS_INSTALL_FILE", command)
+            self.assertIn('exec(compile(_thInstallSource', command)
+            self.assertIn("thReloadToolsF", command)
+            with open(self.installer.__file__, encoding='utf-8') as handle:
+                installerSource = handle.read()
+            for name in ("'thRigToolsFiles.thHairCard2Curve'",
+                         "'thRigToolsFiles.thHairCard2CurveUI'"):
+                self.assertIn(name, installerSource)
+            self.assertIn("delattr(_pkg", installerSource)
+            self.assertIn('Hair Card 2 Curve', installerSource)
+            self.assertIn('deleteLater()', installerSource)
 
 
 if __name__ == '__main__':

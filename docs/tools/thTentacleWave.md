@@ -474,7 +474,7 @@ UI 的契約測試在 `test_tentacle_wave_ui.py`（不開視窗，只釘名字�
 * 核心模組有 `__version__`（目前 **1.4.2**），視窗標題是 `Tentacle Wave v<版本>`。
   按完主工具 shelf 按鈕後 Script Editor 會印 `[TentacleWave] 已載入 1.4.2（<路徑>）`。
 * 標題版本 ≠ 磁碟版本時，UI 會**關掉舊視窗重建**（不再重用舊視窗）。
-* 主工具 `install.py` 的 shelf 按鈕除了清 `sys.modules`，還會清 **`thRigToolsFiles` 套件上的舊模組屬性**：
+* 主工具 `install.py` 的 shelf 按鈕（以及現在拖一次／執行 `install.py` 就會立即跑的重新載入流程）除了清 `sys.modules`，還會清 **`thRigToolsFiles` 套件上的舊模組屬性**：
   只清 `sys.modules` 時，UI 的 `from . import thTentacleWave as tw` 會拿到父套件上
   **舊的那一份**——實測過「印出的版本是新的、UI 卻跑舊核心」。這是第四種「載到
   舊版」機制，2026-11-13 修掉並用 live Maya 驗證。

@@ -50,8 +50,13 @@ Maya 綁定（rig）與臉部工具集。整包是純 Python，不需要編譯�
 1. 把整個 repo 放到要用的電腦上，路徑不拘（不要放在會被同步工具鎖住的網路磁碟）。
 2. 打開 Maya，把主工具安裝檔 `ThRigTools\install.py` **拖進視窗**，或開 Script Editor 執行
    `exec(open(r"<repo>\ThRigTools\install.py", encoding="utf-8").read())`。
-3. 目前 shelf 分頁會多一顆按鈕，按下去就開工具。重複安裝不會疊按鈕，會換成最新版。
-4. 安裝檔只動 shelf，不動場景；場景端的安裝（屬性、節點）是工具視窗裡的按鈕負責。
+3. 拖入／執行 `install.py` 會立刻更新或重建 shelf 上的 `TH RIG TOOLS` 按鈕（重複執行不會疊按鈕），
+   並馬上關舊主工具視窗與獨立工具視窗、清除模組快取、從磁碟重新載入最新程式、開啟新的
+   `ThUiMain` 與 logo 視窗，不必再按第二次。Script Editor 的 `exec` 沒有 `__file__` 時會沿用目前
+   工作目錄；工作目錄不是 repo 的 `ThRigTools` 會直接報錯提示，不會靜默用錯路徑。
+4. 之後只改 repo 內的程式時，直接再拖一次 `install.py`，或按 shelf 上的 `TH RIG TOOLS` 按鈕即可重載
+   最新版；shelf 按鈕每次都會從磁碟讀最新的 `install.py` 重新載入流程，不依賴已快取的舊模組。
+5. 安裝檔只動 shelf 與工具視窗，不動場景；場景端的安裝（屬性、節點）是工具視窗裡的按鈕負責。
 
 | 安裝檔 | shelf 按鈕 | 開的視窗 |
 | --- | --- | --- |
@@ -105,6 +110,9 @@ $env:MAYA_SKIP_USERSETUP_PY="1"
   預設不寫；約定放 `.smoke-evidence/`（已 gitignore）。
 - `--mutate {behavior,contract}`：故意把某個函數改成錯的，
   確認測試會轉紅（驗證測試真的有效）。mutation 只改記憶體，不動檔案。
+- `install.py` 的 shelf 去重、立即重載、模組清除、例外防呆與 shelf command 新鮮讀檔由
+  `test_installers.py`／`test_install_reload.py` 以假 shelf API、假視窗與假模組驗證；
+  真的 Maya shelf 與拖曳安裝仍要人工開 Maya 確認，`docs/tools/` 有 smoke 腳本可以半自動截圖。
 - 需要真的點 UI 才能確認的項目（視窗排版、shelf 按鈕、拖曳安裝）不在這套測試裡，
   要人工開 Maya 看；`docs/tools/` 有 smoke 腳本可以半自動截圖。
 

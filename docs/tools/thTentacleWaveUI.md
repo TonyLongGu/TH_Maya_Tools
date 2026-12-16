@@ -15,7 +15,8 @@
 3. 按 shelf 上的 **TH RIG TOOLS** 按鈕，在主工具「動畫」分頁使用 **Tentacle Wave** 面板。
 
 不需要另開獨立視窗，也可以直接呼叫 `thShowTentacleWaveWindowF()` 開獨立小視窗。
-重複執行 `install.py` 只會換掉同一顆主工具按鈕，不會疊。
+重複執行 `install.py` 只會換掉同一顆主工具按鈕，不會疊，並立即重新載入最新程式、關閉舊視窗後
+開啟新的主工具視窗；之後只改 repo 內容時，再拖一次 `install.py` 或按 shelf 按鈕即可重載。
 移除 shelf 按鈕：在 Maya shelf 上對 **TH RIG TOOLS** 按鈕按右鍵選 Delete。
 
 ## 操作流程
