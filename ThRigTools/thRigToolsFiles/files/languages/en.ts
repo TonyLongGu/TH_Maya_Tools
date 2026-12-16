@@ -5192,10 +5192,6 @@ weight</translation>
         <translation>Not baked yet</translation>
     </message>
     <message>
-        <source>尚無結果</source>
-        <translation>No results yet</translation>
-    </message>
-    <message>
         <source>已%s烘焙動畫層：%s</source>
         <translation>%sbaked animation layer: %s</translation>
     </message>
@@ -5402,10 +5398,6 @@ weight</translation>
     <message>
         <source>檔名前綴:</source>
         <translation>Prefix:</translation>
-    </message>
-    <message>
-        <source>每個 mesh 的轉換摘要（完成後才有內容）</source>
-        <translation>Summary per mesh (filled after conversion)</translation>
     </message>
     <message>
         <source>每格轉幾度（度／frame）。預覽依場景 fps 換算成實際時間速度；「建立相位動畫」也用這個值算烘焙速度（總角度＝速度 × 格數）</source>
@@ -5676,12 +5668,8 @@ weight</translation>
         <translation>Select chain failed: %s</translation>
     </message>
     <message>
-        <source>選取髮片 mesh（可多選）後按「轉換選取」。</source>
-        <translation>Select hair card meshes (multi-select allowed), then press "Convert Selection".</translation>
-    </message>
-    <message>
-        <source>選項回到預設值、清空摘要；只重置這個面板，場景裡的曲線不會被刪</source>
-        <translation>Reset options and clear summary; resets this panel only, scene curves are kept</translation>
+        <source>選項回到預設值；只重置這個面板，場景裡的曲線不會被刪</source>
+        <translation>Reset options; resets this panel only, scene curves are kept</translation>
     </message>
     <message>
         <source>重新掃一次場景（用腳本裝完沒有自動更新時按）</source>

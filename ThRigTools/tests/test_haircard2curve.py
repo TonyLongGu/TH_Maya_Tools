@@ -24,10 +24,12 @@ run_tests.py 的 mayapy 環境只有 QGuiApplication，建不了 widget，這組
 """
 
 import ast
+import io
 import math
 import os
 import sys
 import unittest
+from contextlib import redirect_stdout
 from unittest import mock
 
 import maya.api.OpenMaya as om
@@ -708,7 +710,7 @@ class HairCard2CurveLayoutTest(unittest.TestCase):
                              '端點按鈕超出區段右緣')
 
     def test_endpoint_buttons_select_head_and_tail_cvs(self):
-        """按「選取頭頂點／尾頂點」把選取的曲線換成對應 CV，並更新狀態列。"""
+        """按「選取頭頂點／尾頂點」把選取的曲線換成對應 CV，並 print 反饋。"""
         cmds.file(new=True, force=True)
         points = CurveEndpointSelectionTest.POINTS12
         curve = cmds.curve(name='ui_curve', degree=3, point=points)
@@ -716,37 +718,138 @@ class HairCard2CurveLayoutTest(unittest.TestCase):
             curve, shapes=True, type='nurbsCurve', fullPath=True)[0]
 
         cmds.select(curve, replace=True)
-        self.box.selectTailButton.click()
-        self._settleF()
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.box.selectTailButton.click()
+            self._settleF()
         selected = cmds.ls(selection=True, flatten=True)
         self.assertEqual(selected, ['ui_curve.cv[11]'])
-        self.assertIn('尾頂點', self.box.statusLabel.text())
-        self.assertIn(self.ui.STATUS_COLOR_OK,
-                      self.box.statusLabel.styleSheet())
+        text = out.getvalue()
+        self.assertIn('[thHairCard2Curve]', text)
+        self.assertIn('尾頂點', text)
+        self.assertIn('1', text)
         assertPointsAlmostEqualF(
             self, cmds.pointPosition(shape + '.cv[11]', world=True),
             points[-1])
 
         cmds.select(curve, replace=True)
-        self.box.selectHeadButton.click()
-        self._settleF()
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.box.selectHeadButton.click()
+            self._settleF()
         selected = cmds.ls(selection=True, flatten=True)
         self.assertEqual(selected, ['ui_curve.cv[0]'])
-        self.assertIn('頭頂點', self.box.statusLabel.text())
+        text = out.getvalue()
+        self.assertIn('[thHairCard2Curve]', text)
+        self.assertIn('頭頂點', text)
+        self.assertIn('1', text)
 
     def test_endpoint_button_without_curve_keeps_selection_and_reports(self):
-        """沒有曲線時按按鈕：原本選取不變、狀態列顯示清楚訊息、不出例外。"""
+        """沒有曲線時按按鈕：原本選取不變、print 清楚訊息、不出例外。"""
         cmds.file(new=True, force=True)
         cube = cmds.polyCube(name='ui_cube')[0]
         cmds.select(cube, replace=True)
         before = cmds.ls(selection=True, long=True)
+        out = io.StringIO()
         with mock.patch.object(cmds, 'warning'):
-            self.box.selectHeadButton.click()
-            self._settleF()
+            with redirect_stdout(out):
+                self.box.selectHeadButton.click()
+                self._settleF()
         self.assertEqual(cmds.ls(selection=True, long=True), before)
-        self.assertIn('沒有 NURBS 曲線', self.box.statusLabel.text())
-        self.assertIn(self.ui.STATUS_COLOR_ERROR,
-                      self.box.statusLabel.styleSheet())
+        text = out.getvalue()
+        self.assertIn('[thHairCard2Curve]', text)
+        self.assertIn('沒有 NURBS 曲線', text)
+
+    def test_curve_endpoint_section_is_the_last_section(self):
+        """「曲線頂點選取」是最後一個區段（在表單、按鈕、說明等之後）。"""
+        layout = self.box.layout
+        widgets = []
+        for index in range(layout.count()):
+            item = layout.itemAt(index)
+            widget = item.widget() if item is not None else None
+            if widget is not None:
+                widgets.append(widget)
+        self.assertTrue(widgets, '面板 layout 沒有任何控件')
+        self.assertIs(widgets[-1], self.box.curveEndpointSection,
+                      '最後一個控件不是「曲線頂點選取」區段')
+        sections = [w for w in widgets
+                    if isinstance(w, self.QtWidgets.QGroupBox)]
+        self.assertIs(sections[-1], self.box.curveEndpointSection,
+                      '最後一個 QGroupBox 不是「曲線頂點選取」區段')
+        self.assertIn(self.box.helpLabel, widgets)
+        self.assertLess(widgets.index(self.box.helpLabel),
+                        widgets.index(self.box.curveEndpointSection),
+                        '說明文字應在曲線頂點選取之前')
+        formGroup = self.box.formLayout.parentWidget()
+        self.assertLess(widgets.index(formGroup),
+                        widgets.index(self.box.curveEndpointSection),
+                        '轉換選項應在曲線頂點選取之前')
+        self.assertGreater(
+            self.box.curveEndpointSection.y(),
+            self.box.helpLabel.y() + self.box.helpLabel.height(),
+            '曲線頂點選取區段應位於說明文字下方')
+
+    def test_status_and_result_widgets_are_removed(self):
+        """面板不再有狀態／錯誤文字標籤與結果摘要框。"""
+        self.assertFalse(hasattr(self.box, 'statusLabel'),
+                         'statusLabel 控件應已移除')
+        self.assertFalse(hasattr(self.box, 'resultEdit'),
+                         'resultEdit 摘要框應已移除')
+        self.assertEqual(
+            self.box.findChildren(self.QtWidgets.QPlainTextEdit), [],
+            '面板不應再有結果摘要框（QPlainTextEdit）')
+        self.assertEqual(
+            self.box.findChildren(self.QtWidgets.QTextEdit), [],
+            '面板不應再有結果摘要框（QTextEdit）')
+        labels = [label.text() for label in
+                  self.box.findChildren(self.QtWidgets.QLabel)]
+        self.assertFalse(any('尚無結果' in text for text in labels),
+                         '仍殘留結果摘要框的 placeholder 文字')
+        self.assertFalse(
+            any('選取髮片 mesh（可多選）後按' in text for text in labels),
+            '仍殘留舊狀態列的初始文字控件')
+        with open(self.ui.__file__, encoding='utf-8') as handle:
+            source = handle.read()
+        self.assertNotIn('STATUS_COLOR_', source)
+        self.assertNotIn('_statusF', source)
+        self.assertNotIn('_setSummaryF', source)
+
+    def test_conversion_prints_feedback_and_creates_curves(self):
+        """執行轉換：stdout 有進度／摘要／完成訊息，曲線與群組仍正常建立。"""
+        cmds.file(new=True, force=True)
+        buildQuadCardF('Bangs02_lod0_mesh')
+        cmds.select('Bangs02_lod0_mesh', replace=True)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.box.runButton.click()
+            self._settleF()
+        text = out.getvalue()
+        self.assertIn('[thHairCard2Curve]', text)
+        self.assertIn('轉換中', text)
+        self.assertIn('Bangs02_lod0_mesh', text)
+        self.assertIn('Bangs02_lod0_mesh_NURBS_grp', text)
+        self.assertIn('長度', text)
+        self.assertIn('離卡面', text)
+        self.assertIn('合計：1 個 mesh、1 條曲線', text)
+        self.assertIn('完成：1 個 mesh、共 1 條曲線', text)
+        self.assertTrue(cmds.objExists('Bangs02_lod0_mesh_NURBS_grp'))
+        curves = cmds.listRelatives(
+            'Bangs02_lod0_mesh_NURBS_grp', children=True) or []
+        self.assertEqual(len(curves), 1)
+
+    def test_reset_and_empty_selection_print_without_errors(self):
+        """重置與空選取只 print 訊息，不存取已移除的狀態／摘要控件。"""
+        cmds.file(new=True, force=True)
+        cmds.select(clear=True)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.box.resetButton.click()
+            self.box.runButton.click()
+            self._settleF()
+        text = out.getvalue()
+        self.assertIn('[thHairCard2Curve]', text)
+        self.assertIn('已重置選項', text)
+        self.assertIn('沒有選取', text)
 
     # ------------------------------------------------------------ scalp 列
     def test_scalp_row_is_one_compound_control(self):
@@ -850,56 +953,39 @@ class HairCard2CurveLayoutTest(unittest.TestCase):
         self.assertTrue(self.box.prefixEdit.placeholderText().strip(),
                         'placeholder 是空的')
 
-    # ------------------------------------------------------------ 日誌框
+    # ------------------------------------------------------------ 說明文字與底部區段
 
-    def test_log_has_placeholder_and_uses_framework_widget(self):
-        """日誌是框架的 ThUiPlainTextEdit（不是私有子類），有 placeholder 與上限。"""
-        log = self.box.resultEdit
-        self.assertIsInstance(log, self.ui.ThUiPlainTextEdit)
-        self.assertTrue(log.placeholderText().strip(), '日誌框沒有 placeholder')
-        self.assertGreaterEqual(log.minimumHeight(), 80, '日誌框最小高度太小')
-        self.assertGreaterEqual(log.maximumHeight(), log.minimumHeight(),
-                                '日誌框上限比下限還小')
-        self.assertLessEqual(log.height(), log.maximumHeight(), '日誌框超過上限')
-
-    def test_log_grows_with_the_window(self):
-        """空日誌框不再吃掉固定四成：視窗變高時由它吸收（到上限為止）。"""
-        self._restoreSizeF()
-        log = self.box.resultEdit
-        before = log.height()
-        self._resizeWindowF(self.window.width(), self.window.height() + 160)
-        expected = min(before + 120, log.maximumHeight())
-        self.assertGreaterEqual(
-            log.height(), expected,
-            '視窗加高 160px，日誌框只長了 %d px（沒有吸收空間）'
-            % (log.height() - before))
-
-    # ------------------------------------------------------------ 說明文字
-
-    def test_help_and_status_fit_inside_window(self):
-        """說明文字整段在視窗內：預設寬度與 -20% 寬度都要成立。"""
-        self._assertWrappedLabelsInsideF('預設寬度')
+    def test_help_and_endpoint_section_fit_inside_window(self):
+        """說明文字與最底部的曲線頂點選取區段都在視窗內（預設與 -20% 寬）。"""
+        self._assertBottomContentInsideWindowF('預設寬度')
         self._restoreSizeF()
         narrow = int(round(self.window.width() * 0.8))
         self._resizeWindowF(narrow, self.window.height())
         self.assertEqual(self.window.width(), narrow,
                          '視窗無法縮到 -20%%（最小寬 %d）' % self.window.minimumWidth())
-        self._assertWrappedLabelsInsideF('-20%% 寬度（%dpx）' % narrow)
+        self._assertBottomContentInsideWindowF('-20%% 寬度（%dpx）' % narrow)
 
-    def _assertWrappedLabelsInsideF(self, tag):
-        for name in ('helpLabel', 'statusLabel'):
-            label = getattr(self.box, name)
-            self.assertGreater(label.width(), 0, '%s 沒有寬度（%s）' % (name, tag))
-            need = label.heightForWidth(label.width())
-            self.assertLessEqual(
-                need, label.height() + 1,
-                '%s 需要 %dpx 高，實際只有 %dpx（%s）'
-                % (name, need, label.height(), tag))
-            bottom = self._bottomInWindowF(label)
-            self.assertLessEqual(
-                bottom, self.window.height(),
-                '%s 底邊 %dpx 超出視窗高度 %dpx（%s）'
-                % (name, bottom, self.window.height(), tag))
+    def _assertBottomContentInsideWindowF(self, tag):
+        label = self.box.helpLabel
+        self.assertGreater(label.width(), 0, 'helpLabel 沒有寬度（%s）' % tag)
+        need = label.heightForWidth(label.width())
+        self.assertLessEqual(
+            need, label.height() + 1,
+            'helpLabel 需要 %dpx 高，實際只有 %dpx（%s）'
+            % (need, label.height(), tag))
+        bottom = self._bottomInWindowF(label)
+        self.assertLessEqual(
+            bottom, self.window.height(),
+            'helpLabel 底邊 %dpx 超出視窗高度 %dpx（%s）'
+            % (bottom, self.window.height(), tag))
+        section = self.box.curveEndpointSection
+        self.assertGreater(section.width(), 0,
+                           '曲線頂點選取區段沒有寬度（%s）' % tag)
+        sectionBottom = self._bottomInWindowF(section)
+        self.assertLessEqual(
+            sectionBottom, self.window.height(),
+            '曲線頂點選取區段底邊 %dpx 超出視窗高度 %dpx（%s）'
+            % (sectionBottom, self.window.height(), tag))
 
     def test_window_can_shrink_twenty_percent(self):
         """視窗可以縮到 -20%，而且不需要水平捲軸（沒有捲軸區）。"""

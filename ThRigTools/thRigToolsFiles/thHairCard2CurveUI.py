@@ -34,8 +34,8 @@ B) 併進主工具列（模組化）::
 * scalp 列：欄位是一個組合控件（``QHBoxLayout``：唯讀 line edit ＋ ``用選取``
   小按鈕），做法同 ``ThUiToolBoxSelectType`` 的 ``customType`` 列。
 * 按鈕：``thUiButtonF``／``thUiButtonRowF``。
-* 日誌：框架的 ``ThUiPlainTextEdit``（不另外包子類），高度用
-  ``setMaximumHeight`` 封頂、``Expanding`` 撐開。
+* 操作反饋：面板不設狀態列或結果框，訊息一律用 ``print`` 輸出到
+  Maya Script Editor（stdout），加 ``[thHairCard2Curve]`` 前綴。
 * 間距與尺寸：一律 ``ThUiConfig.pxSize``／``ThUiConfig.pxF()``。
 """
 
@@ -59,7 +59,6 @@ try:
         ThUiFormLayout,
         ThUiLabelAnnotation,
         ThUiOther,
-        ThUiPlainTextEdit,
         ThUiSpinBox,
         ThUiToolBox,
         thUiButtonF,
@@ -78,9 +77,8 @@ __all__ = [
     'thCloseHairCard2CurveWindowF',
 ]
 
-#: 狀態列顏色（全專案一致）
-STATUS_COLOR_OK = 'rgb(150,200,170)'
-STATUS_COLOR_ERROR = 'rgb(220,150,140)'
+#: 操作反饋訊息前綴（print 到 Maya Script Editor）
+TOOL_LOG_PREFIX = '[thHairCard2Curve]'
 
 #: 髮根方向下拉：值就是核心的 orient 參數。
 #: 文字刻意短（窄到 304px 的欄位也放得下，不會被裁掉），完整說明在 tooltip；
@@ -93,11 +91,6 @@ ORIENT_ITEMS = (
 )
 
 WINDOW_TITLE = 'Hair Card 2 Curve'
-
-#: 日誌框高度（邏輯像素，套用時走 ThUiConfig.pxF）：
-#: 最小＝看得出一行結果；最大＝封頂，避免空的時候吃掉整個視窗。
-LOG_MIN_HEIGHT = 96
-LOG_MAX_HEIGHT = 400
 
 
 class ThUiToolBoxHairCard2Curve(ThUiToolBox):
@@ -127,10 +120,12 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
     def _buildUiF(self):
         self._formSectionF()
         self._actionSectionF()
-        self._curveEndpointSectionF()
-        self._statusSectionF()
-        self._resultSectionF()
         self._helpSectionF()
+        # 多出來的垂直空間留在說明與端點選取之間，讓最後的「曲線頂點選取」
+        # 區段貼齊面板底部，也避免拉伸上方的動作按鈕列
+        self.layout.addStretch(1)
+        # 曲線頂點選取固定放在面板最底部（所有其他區段／說明之後）
+        self._curveEndpointSectionF()
         self._alignRowHeightsF()
         self._syncScalpFromSelectionF()
 
@@ -225,7 +220,17 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
             '把選取的髮片 mesh 一次轉成曲線（一張卡片一條，'
             '輸出到 <mesh>_NURBS_grp；一次 undo 可全部還原）'))
         self.resetButton.setToolTip(ThLanguage.tr(
-            '選項回到預設值、清空摘要；只重置這個面板，場景裡的曲線不會被刪'))
+            '選項回到預設值；只重置這個面板，場景裡的曲線不會被刪'))
+
+    def _helpSectionF(self):
+        # 刻意簡短：預設寬 380 與 -20%（304）都只佔固定的幾行，底邊不會被切掉
+        self.helpLabel = ThUiLabelAnnotation(ThLanguage.tr(
+            '輸出 <mesh>_NURBS_grp／<prefix>_guide_##，重跑改 _NURBS_grp1…'))
+        self.helpLabel.setWordWrap(True)
+        self.helpLabel.setMinimumWidth(0)
+        self.helpLabel.setSizePolicy(
+            QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
+        self.layout.addWidget(self.helpLabel, 0)
 
     def _curveEndpointSectionF(self):
         """曲線端點選取：把目前選取的 NURBS 曲線換成頭／尾 CV。"""
@@ -246,41 +251,6 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
             '把已選取 NURBS 曲線的選取轉成每條曲線的最後一個 CV（尾頂點），'
             '可立刻移動或縮放'))
 
-    def _statusSectionF(self):
-        self.statusLabel = ThUiLabelAnnotation('')
-        self.statusLabel.setWordWrap(True)
-        # 狀態訊息帶完整節點名（沒有空白、wordWrap 斷不開）：不能讓它用
-        # 自己的最小寬決定版面寬度，否則面板會被那串字撐開。
-        self.statusLabel.setMinimumWidth(0)
-        self.statusLabel.setSizePolicy(
-            QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
-        self.layout.addWidget(self.statusLabel)
-        self._statusF(ThLanguage.tr('選取髮片 mesh（可多選）後按「轉換選取」。'))
-
-    def _resultSectionF(self):
-        self.resultEdit = ThUiPlainTextEdit()
-        self.resultEdit.setReadOnly(True)
-        # 空的時候看得出來「這裡是結果」，不是一個吃掉半個視窗的黑洞
-        self.resultEdit.setPlaceholderText(ThLanguage.tr('尚無結果'))
-        self.resultEdit.setMinimumHeight(ThUiConfig.pxF(LOG_MIN_HEIGHT))
-        # 框架的 QPlainTextEdit sizeHint 偏高（約 200px）：封頂，不讓它撐高視窗
-        self.resultEdit.setMaximumHeight(ThUiConfig.pxF(LOG_MAX_HEIGHT))
-        self.resultEdit.setSizePolicy(
-            QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
-        self.resultEdit.setToolTip(ThLanguage.tr('每個 mesh 的轉換摘要（完成後才有內容）'))
-        # stretch=1：視窗變高時由它吸收，而不是留下空白
-        self.layout.addWidget(self.resultEdit, 1)
-
-    def _helpSectionF(self):
-        # 刻意簡短：預設寬 380 與 -20%（304）都只佔固定的幾行，底邊不會被切掉
-        self.helpLabel = ThUiLabelAnnotation(ThLanguage.tr(
-            '輸出 <mesh>_NURBS_grp／<prefix>_guide_##，重跑改 _NURBS_grp1…'))
-        self.helpLabel.setWordWrap(True)
-        self.helpLabel.setMinimumWidth(0)
-        self.helpLabel.setSizePolicy(
-            QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
-        self.layout.addWidget(self.helpLabel, 0)
-
     # ---------------------------------------------------------- 版面收尾
 
     def _alignRowHeightsF(self):
@@ -297,7 +267,6 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
         # 按鈕跟著欄位同高，才不會把 scalp 那一列撐高
         self.pickButton.setFixedHeight(height)
         self._fitWrappedLabelF(self.helpLabel)
-        self._fitWrappedLabelF(self.statusLabel)
 
     def _fitWrappedLabelF(self, label):
         """wordWrap 的 QLabel 在版面定寬後，把最小高度補到實際換行需要的高度。"""
@@ -326,7 +295,6 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
             pass
         # 視窗變窄 → 說明文字多一行；先補高度，不然視窗底邊會切字
         self._fitWrappedLabelF(self.helpLabel)
-        self._fitWrappedLabelF(self.statusLabel)
 
     # ---------------------------------------------------------- 操作
 
@@ -384,11 +352,11 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
     def _pickScalpF(self):
         selected = cmds.ls(selection=True, long=True) or []
         if not selected:
-            self._statusF(ThLanguage.tr('先在場景選一個 scalp 物件。'), error=True)
+            self._printF(ThLanguage.tr('先在場景選一個 scalp 物件。'))
             return
         self._scalpUserTouched = True
         self.scalpEdit.setText(selected[0].split('|')[-1])
-        self._statusF(ThLanguage.tr('scalp 物件設為 %s') % selected[0])
+        self._printF(ThLanguage.tr('scalp 物件設為 %s') % selected[0])
 
     def _resetF(self):
         self._scalpUserTouched = False
@@ -397,64 +365,63 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
         self.orientCombo.setCurrentIndex(0)
         self.scalpEdit.setText(h2c.DEFAULT_SCALP)
         self.prefixEdit.setText('')
-        self.resultEdit.clear()
-        self._statusF(ThLanguage.tr('已重置選項（場景內容沒有動）'))
+        self._printF(ThLanguage.tr('已重置選項（場景內容沒有動）'))
 
     def _runF(self):
         if not (cmds.ls(selection=True) or []):
-            self._statusF(ThLanguage.tr(
-                '沒有選取。請先選要轉換的髮片 mesh（可多選）。'), error=True)
+            self._printF(ThLanguage.tr(
+                '沒有選取。請先選要轉換的髮片 mesh（可多選）。'))
             return
         samples = int(self.samplesSpin.value())
         minLen = float(self.minLenSpin.value())
         orient = self.orientCombo.currentData() or 'y'
         scalp = (self.scalpEdit.text() or '').strip()
         prefix = (self.prefixEdit.text() or '').strip() or None
-        self._statusF(ThLanguage.tr('轉換中…（%d 個選取物件）')
-                      % len(cmds.ls(selection=True) or []))
+        self._printF(ThLanguage.tr('轉換中…（%d 個選取物件）')
+                     % len(cmds.ls(selection=True) or []))
         try:
             results = h2c.thConvertSelectedHairCardsF(
                 samples=samples, min_len=minLen, orient=orient,
-                scalp=scalp, prefix=prefix)
+                scalp=scalp, prefix=prefix, verbose=False)
         except Exception as exc:  # pragma: no cover - 失敗要講清楚原因
-            self._statusF(ThLanguage.tr('轉換失敗：%s') % exc, error=True)
+            self._printF(ThLanguage.tr('轉換失敗：%s') % exc)
             return
         if not results:
-            self._statusF(ThLanguage.tr('選取裡沒有可轉換的 poly mesh。'), error=True)
+            self._printF(ThLanguage.tr('選取裡沒有可轉換的 poly mesh。'))
             return
-        self._setSummaryF(results)
+        self._printSummaryF(results)
         curves = sum(item.get('curves', 0) for item in results)
         skipped = sum(item.get('skipped', 0) for item in results)
         failed = [item for item in results if item.get('error')]
         if failed:
-            self._statusF(ThLanguage.tr(
+            self._printF(ThLanguage.tr(
                 '完成：%d 個 mesh（成功 %d、失敗 %d）、共 %d 條曲線（跳過 %d 張卡片）')
                 % (len(results), len(results) - len(failed), len(failed),
-                   curves, skipped), error=True)
+                   curves, skipped))
         else:
-            self._statusF(ThLanguage.tr('完成：%d 個 mesh、共 %d 條曲線（跳過 %d 張卡片）')
-                          % (len(results), curves, skipped))
+            self._printF(ThLanguage.tr('完成：%d 個 mesh、共 %d 條曲線（跳過 %d 張卡片）')
+                         % (len(results), curves, skipped))
 
     def _selectCurveEndpointF(self, end):
         """工具列「選取頭頂點／尾頂點」：呼叫核心把選取換成端點 CV。"""
         try:
-            targets = h2c.thSelectCurveEndpointCVsF(end=end)
+            targets = h2c.thSelectCurveEndpointCVsF(end=end, verbose=False)
         except Exception as exc:  # pragma: no cover - 失敗要講清楚原因
-            self._statusF(ThLanguage.tr('選取頂點失敗：%s') % exc, error=True)
+            self._printF(ThLanguage.tr('選取頂點失敗：%s') % exc)
             return
         if not targets:
-            self._statusF(ThLanguage.tr(
-                '選取裡沒有 NURBS 曲線（原本的選取沒有變更）。'), error=True)
+            self._printF(ThLanguage.tr(
+                '選取裡沒有 NURBS 曲線（原本的選取沒有變更）。'))
             return
         if end == h2c.CURVE_END_TAIL:
-            self._statusF(
+            self._printF(
                 ThLanguage.tr('已選取 %d 條曲線的尾頂點。') % len(targets))
         else:
-            self._statusF(
+            self._printF(
                 ThLanguage.tr('已選取 %d 條曲線的頭頂點。') % len(targets))
 
-    def _setSummaryF(self, results):
-        """把核心回傳的統計寫進摘要欄（一個 mesh 兩行：身分＋數字）。"""
+    def _printSummaryF(self, results):
+        """把核心回傳的統計印到 stdout（一個 mesh 兩行：身分＋數字）。"""
         lines = []
         for index, stats in enumerate(results, 1):
             if stats.get('error'):
@@ -479,15 +446,16 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
         else:
             lines.append(ThLanguage.tr('合計：%d 個 mesh、%d 條曲線') % (
                 len(results), sum(item.get('curves', 0) for item in results)))
-        self.resultEdit.setPlainText('\n'.join(lines))
+        self._printF('\n'.join(lines))
 
-    def _statusF(self, text, error=False):
-        text = text or ''
-        self.statusLabel.setText(text)
-        self.statusLabel.setToolTip(text)
-        self.statusLabel.setStyleSheet(
-            'color: %s;' % (STATUS_COLOR_ERROR if error else STATUS_COLOR_OK))
-        self._fitWrappedLabelF(self.statusLabel)
+    def _printF(self, text):
+        """操作反饋一律 print 到 Maya Script Editor（stdout），加工具前綴。"""
+        lines = str(text or '').splitlines() or ['']
+        for line in lines:
+            if line:
+                print('%s %s' % (TOOL_LOG_PREFIX, line))
+            else:
+                print(TOOL_LOG_PREFIX)
 
 
 # ------------------------------------------------------------------ 獨立視窗
@@ -533,8 +501,7 @@ def thShowHairCard2CurveWindowF(parent=None):
             except RuntimeError:
                 continue
 
-    # ifSpacerItem=False：這是短表單，不需要捲軸；最後的空白不佔位，
-    # 視窗變高時由日誌框吸收（見 _resultSectionF 的 stretch）。
+    # ifSpacerItem=False：這是短表單，不需要捲軸，內容高度由各區段實際 sizeHint 決定。
     window = ThUiOther(ThUiToolBoxHairCard2Curve, False, 380, None, parent=parent)
     window.setWindowTitle('%s v%s' % (WINDOW_TITLE, h2c.__version__))
     window.setProperty('h2cVersion', h2c.__version__)
@@ -544,7 +511,7 @@ def thShowHairCard2CurveWindowF(parent=None):
     # 視窗標題已經寫著工具名：獨立視窗不再重複一條同名的標題列
     # （ThUiMain 裡仍保留可收合的標題列）
     top.hide()
-    # 視窗變高時讓工具箱跟著長，日誌框才吸得到多出來的空間
+    # 視窗變高時讓工具箱跟著長，版面撐滿視窗
     window.toolBox.setSizePolicy(
         QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
     window.toolBox.widget.setSizePolicy(
@@ -557,15 +524,8 @@ def thShowHairCard2CurveWindowF(parent=None):
         box = window.toolBox
         box._alignRowHeightsF()
         window.setSizeF()
-        # 開窗時日誌框只留最小高度：框架 QPlainTextEdit 的 sizeHint 約 200px，
-        # 照 hint 開窗會讓空日誌框吃掉四成高度；視窗變高時它會再長（到上限）。
-        log = box.resultEdit
-        extra = log.sizeHint().height() - log.minimumHeight()
-        if extra > 0:
-            window.resize(window.width(), max(window.minimumHeight(),
-                                             window.height() - extra))
-        # 留一行換行的餘裕：狀態訊息變長（例如顯示錯誤）時還有空間，
-        # 不會把底下的說明文字擠出視窗
+        # 留一點底邊餘裕：說明文字換行時不會把最底部的「曲線頂點選取」
+        # 區段擠出視窗
         window.resize(window.width(), window.height() + ThUiConfig.pxF(14))
     except RuntimeError:
         pass
