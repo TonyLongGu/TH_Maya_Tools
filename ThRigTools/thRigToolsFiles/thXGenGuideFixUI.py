@@ -13,7 +13,8 @@ A) 獨立浮動視窗（開發期原型，也是升格後的獨立入口）::
     import thRigToolsFiles.thXGenGuideFixUI as ui
     ui.thShowXGenGuideFixWindowF()      # 關閉用 ui.thCloseXGenGuideFixWindowF()
 
-    開發時也可以在 Maya Script Editor「File > Open Script」開啟本檔後直接按
+    開發時也可以在 Maya Script Editor「File > Open Script」開啟本檔（會開新分頁並保留
+    檔名關聯，請在該分頁執行；不要把內容貼到未關聯檔名的舊分頁）後直接按
     Ctrl+Enter／Execute 執行整份檔案：尾端 dev 段會呼叫共用
     ``ThRigTools/dev/thDevInstall.py`` 的 ``thDevRunUiF`` 重載本工具核心／UI、
     必要時初始化 UI、關舊同標題 ThUiOther 再開最新原型窗（詳見
@@ -45,50 +46,232 @@ B) 併進主工具列::
 * 所有文字走語意 key ``xgen_guide_fix.ui.*``，三語 JSON catalog 同步加 key。
 """
 
-# 直接執行（Maya Script Editor File > Open Script／runpy）時沒有 package，必須在
-# 任何 thRigToolsFiles 匯入之前先把 repo 的 ThRigTools 加進 sys.path；正常被
-# main.py import 時這段不執行。所有驗證／重載／開窗仍在 dev/thDevInstall.py。
-if __name__ == '__main__' and not globals().get('__package__'):
+# 直接執行（Maya Script Editor File > Open Script／拖曳／貼上／runpy）時沒有 package，
+# 必須在任何 thRigToolsFiles 匯入之前先把 repo 的 ThRigTools 加進 sys.path；正常被
+# main.py import 時 _thDevPrepareDirectRunF() 回 False、完全不碰 sys.path。定位不依賴
+# 單一 __name__／__package__ 或單一 focused executer：依序嘗試 __file__、目前／最後
+# focused／所有已開啟 Script Editor 分頁檔名、已載入模組、sys.path／cwd 與鄰近目錄的
+# ThRigTools 特徵；所有驗證／重載／開窗仍在 dev/thDevInstall.py。
+def _thDevPrepareDirectRunF():
+    """判斷是否直接執行 UI 檔；是的話穩健定位 ThRigTools repo root 並插入 sys.path。"""
     import os as _thDevOs
     import sys as _thDevSys
 
-    def _thDevFindUiFileF():
-        path = globals().get('__file__')
-        if path:
-            return path
+    _name = globals().get('__name__')
+    _package = globals().get('__package__')
+    if (isinstance(_package, str) and _package
+            and isinstance(_name, str)
+            and _name.startswith(_package + '.')):
+        _parent = _thDevSys.modules.get(_package)
+        _spec = globals().get('__spec__')
+        if (_parent is not None
+                and getattr(_parent, '__path__', None) is not None
+                and _spec is not None
+                and getattr(_spec, 'name', None) == _name):
+            return False
+
+    def _isRootF(folder):
+        return (bool(folder)
+                and _thDevOs.path.isdir(
+                    _thDevOs.path.join(folder, 'thRigToolsFiles'))
+                and _thDevOs.path.isdir(
+                    _thDevOs.path.join(folder, 'dev')))
+
+    def _rootFromDirF(startDir):
+        if not startDir or not isinstance(startDir, str):
+            return ''
         try:
-            import maya.cmds as cmds
-            import maya.mel as mel
-            ctrl = mel.eval(
+            current = _thDevOs.path.abspath(startDir)
+        except Exception:
+            return ''
+        while current:
+            if _isRootF(current):
+                return current
+            nested = _thDevOs.path.join(current, 'ThRigTools')
+            if _isRootF(nested):
+                return nested
+            parent = _thDevOs.path.dirname(current)
+            if parent == current:
+                break
+            current = parent
+        return ''
+
+    def _rootFromFileF(path):
+        if not path or not isinstance(path, str):
+            return ''
+        try:
+            if not _thDevOs.path.isfile(path):
+                return ''
+            return _rootFromDirF(_thDevOs.path.dirname(
+                _thDevOs.path.abspath(path)))
+        except Exception:
+            return ''
+
+    def _rootFromPathF(path):
+        if not path or not isinstance(path, str):
+            return ''
+        try:
+            if _thDevOs.path.isfile(path):
+                return _rootFromFileF(path)
+            if _thDevOs.path.isdir(path):
+                return _rootFromDirF(path)
+        except Exception:
+            pass
+        return ''
+
+    def _insertF(root):
+        if not root:
+            return
+        norm = _thDevOs.path.normcase(_thDevOs.path.normpath(root))
+        for entry in _thDevSys.path:
+            if (entry and _thDevOs.path.normcase(
+                    _thDevOs.path.normpath(entry)) == norm):
+                return
+        _thDevSys.path.insert(0, root)
+
+    anchors = []
+
+    def _rememberF(path):
+        if path and isinstance(path, str) and path not in anchors:
+            anchors.append(path)
+
+    # 1) __file__（只採信真的位於合法 ThRigTools repo 的值，忽略 stale globals）
+    filePath = globals().get('__file__')
+    if filePath:
+        _rememberF(filePath)
+        root = _rootFromFileF(filePath)
+        if root:
+            _insertF(root)
+            return True
+
+    # 2) 目前分頁 -> 最後 focused 分頁 -> 所有已開啟 Script Editor 分頁
+    cmdsMod = None
+    melMod = None
+    try:
+        import maya.cmds as cmdsMod
+        import maya.mel as melMod
+    except Exception:
+        cmdsMod = None
+        melMod = None
+    names = []
+
+    def _addNameF(path):
+        if path and isinstance(path, str):
+            names.append(path)
+            _rememberF(path)
+
+    if cmdsMod is not None and melMod is not None:
+        try:
+            _addNameF(melMod.eval('getCurrentExecuterFilename()'))
+        except Exception:
+            pass
+        try:
+            ctrl = melMod.eval(
                 '$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter')
             if ctrl:
-                path = cmds.cmdScrollFieldExecuter(
-                    ctrl, q=True, filename=True)
-            if not path:
-                path = mel.eval('getCurrentExecuterFilename()')
+                _addNameF(cmdsMod.cmdScrollFieldExecuter(
+                    ctrl, q=True, filename=True))
         except Exception:
-            return None
-        return path
+            pass
+        try:
+            ctrls = cmdsMod.lsUI(type='cmdScrollFieldExecuter') or []
+        except Exception:
+            ctrls = []
+        for ctrl in ctrls:
+            try:
+                _addNameF(cmdsMod.cmdScrollFieldExecuter(
+                    ctrl, q=True, filename=True))
+            except Exception:
+                continue
+    for namePath in names:
+        root = _rootFromFileF(namePath)
+        if root:
+            _insertF(root)
+            return True
 
-    _thDevFile = _thDevFindUiFileF()
-    if _thDevFile:
-        _thDevDir = _thDevOs.path.dirname(_thDevOs.path.abspath(_thDevFile))
-        _thDevRoot = _thDevDir
-        while _thDevRoot:
-            if (_thDevOs.path.isdir(
-                    _thDevOs.path.join(_thDevRoot, 'thRigToolsFiles'))
-                    and _thDevOs.path.isdir(
-                        _thDevOs.path.join(_thDevRoot, 'dev'))):
+    # 3) 已載入的 thRigToolsFiles／dev 套件（主工具已開或先前執行過）
+    for modName in ('thRigToolsFiles', 'dev'):
+        mod = _thDevSys.modules.get(modName)
+        if mod is None:
+            continue
+        modFile = getattr(mod, '__file__', None)
+        if modFile:
+            _rememberF(modFile)
+            root = _rootFromFileF(modFile)
+            if root:
+                _insertF(root)
+                return True
+        for modPath in (getattr(mod, '__path__', None) or []):
+            _rememberF(modPath)
+            root = _rootFromPathF(modPath)
+            if root:
+                _insertF(root)
+                return True
+
+    # 4) sys.path 與 cwd fallback
+    for entry in list(_thDevSys.path):
+        if not entry:
+            continue
+        _rememberF(entry)
+        root = _rootFromPathF(entry)
+        if root:
+            _insertF(root)
+            return True
+    try:
+        cwd = _thDevOs.getcwd()
+    except Exception:
+        cwd = ''
+    if cwd:
+        _rememberF(cwd)
+        root = _rootFromPathF(cwd)
+        if root:
+            _insertF(root)
+            return True
+
+    # 5) 最後手段：從已開啟檔案／sys.path／cwd 的鄰近資料夾找 ThRigTools 特徵
+    seenBases = set()
+    for anchor in anchors:
+        try:
+            if _thDevOs.path.isfile(anchor):
+                start = _thDevOs.path.dirname(_thDevOs.path.abspath(anchor))
+            elif _thDevOs.path.isdir(anchor):
+                start = _thDevOs.path.abspath(anchor)
+            else:
+                continue
+        except Exception:
+            continue
+        base = start
+        for _depth in range(4):
+            if not base or base in seenBases:
                 break
-            _thDevParent = _thDevOs.path.dirname(_thDevRoot)
-            _thDevRoot = _thDevParent if _thDevParent != _thDevRoot else ''
-        _thDevNorm = _thDevOs.path.normcase(_thDevRoot)
-        if _thDevRoot and not any(
-                _thDevOs.path.normcase(_thDevOs.path.normpath(p)) == _thDevNorm
-                for p in _thDevSys.path if p):
-            _thDevSys.path.insert(0, _thDevRoot)
+            seenBases.add(base)
+            candidates = [base, _thDevOs.path.join(base, 'ThRigTools')]
+            try:
+                children = sorted(_thDevOs.listdir(base))[:400]
+            except Exception:
+                children = []
+            for child in children:
+                childPath = _thDevOs.path.join(base, child)
+                if not _thDevOs.path.isdir(childPath):
+                    continue
+                candidates.append(childPath)
+                candidates.append(
+                    _thDevOs.path.join(childPath, 'ThRigTools'))
+            for candidate in candidates:
+                if _isRootF(candidate):
+                    _insertF(candidate)
+                    return True
+            parent = _thDevOs.path.dirname(base)
+            if parent == base:
+                break
+            base = parent
 
-if globals().get('__package__'):
+    return True
+
+
+_thDevDirectRun = _thDevPrepareDirectRunF()
+
+if not _thDevDirectRun:
     from . import thXGenGuideFix as xg
 else:  # 直接執行：上方 bootstrap 已把 repo 的 ThRigTools 加進 sys.path
     try:
@@ -96,9 +279,14 @@ else:  # 直接執行：上方 bootstrap 已把 repo 的 ThRigTools 加進 sys.p
     except ImportError as _thDevImportErr:
         raise ImportError(
             '無法匯入 thRigToolsFiles.thXGenGuideFix。\n'
-            '直接執行時請在 Maya Script Editor 用 File > Open Script 開啟本檔'
-            '（讓分頁與檔案關聯），或先把 ThRigTools 資料夾加入 sys.path。\n'
+            '請在 Maya Script Editor 用 File > Open Script 開啟本檔（會開在新分頁並保留檔名），'
+            '在該分頁執行整份檔案；不要把內容貼到未關聯檔名的 Python 分頁。\n'
+            '若仍無法自動定位 repo，先在 Script Editor 執行這一行，再重跑本檔：\n'
+            '    import sys; sys.path.insert(0, r"<repo>\\ThRigTools")\n'
+            '（把 <repo> 換成 ThRigTools 的上一層資料夾），'
+            '或執行 thDevRunUiF("thXGenGuideFix", "thShowXGenGuideFixWindowF")。\n'
             '原始錯誤：%s' % (_thDevImportErr,)) from _thDevImportErr
+
 
 try:
     from thRigToolsFiles.rig.ui.widgets import (
@@ -122,8 +310,9 @@ try:
 except ImportError as _importErr:  # pragma: no cover - 只在安裝不完整時發生
     raise ImportError(
         '找不到 ThRigTools 的通用 UI 部件（rig.ui.widgets）。\n'
-        '請確認 ThRigTools 資料夾在 sys.path 裡，且 thRigToolsFiles\\rig\\ui\\ '
-        '完整存在。原始錯誤：%s' % _importErr)
+        '請確認以 File > Open Script 開啟 UI 檔，或先把 ThRigTools 資料夾加入 sys.path'
+        '（import sys; sys.path.insert(0, r"<repo>\\ThRigTools")），'
+        '且 thRigToolsFiles\\rig\\ui\\ 完整存在。原始錯誤：%s' % _importErr)
 
 __all__ = [
     'ThUiToolBoxXGenGuideFix',
@@ -481,9 +670,10 @@ def thCloseXGenGuideFixWindowF():
 
 
 # ------------------------------------------------------------------ dev 直接執行
-# 在 Maya Script Editor 以「開啟檔案後執行整份檔案」直接跑本檔時（__name__ 為
-# '__main__'），交給共用 dev runner 重載本工具核心／UI、必要時初始化 UI、關舊
-# 同標題視窗再開 ThUiOther；正常被 main.py 匯入時不會執行，也不會開窗。
-if __name__ == '__main__':
+# 在 Maya Script Editor 以 File > Open Script 開啟本檔後執行整份檔案（或 runpy／
+# exec 直接執行）時，_thDevDirectRun 為 True，交給共用 dev runner 重載本工具核心／
+# UI、必要時初始化 UI、關舊同標題視窗再開 ThUiOther；正常被 main.py 匯入時
+# _thDevDirectRun 為 False，不會執行也不會開窗。
+if _thDevDirectRun:
     from dev.thDevInstall import thDevRunUiF
     thDevRunUiF('thXGenGuideFix', 'thShowXGenGuideFixWindowF')

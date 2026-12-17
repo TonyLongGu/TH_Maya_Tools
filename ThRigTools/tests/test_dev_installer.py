@@ -798,13 +798,19 @@ def _subprocessPythonExeF():
 def _templateBootstrapF():
     source = _readF(TEMPLATE_UI)
     tree = ast.parse(source, TEMPLATE_UI)
+    funcSrc = None
+    assignSrc = None
     for node in tree.body:
-        if not isinstance(node, ast.If):
-            continue
-        testSrc = ast.get_source_segment(source, node.test) or ''
-        if ('__name__' in testSrc and '__main__' in testSrc
-                and '__package__' in testSrc):
-            return ast.get_source_segment(source, node)
+        if (isinstance(node, ast.FunctionDef)
+                and node.name == '_thDevPrepareDirectRunF'):
+            funcSrc = ast.get_source_segment(source, node)
+        elif isinstance(node, ast.Assign):
+            for target in node.targets:
+                if (isinstance(target, ast.Name)
+                        and target.id == '_thDevDirectRun'):
+                    assignSrc = ast.get_source_segment(source, node)
+    if funcSrc and assignSrc:
+        return funcSrc + '\n\n' + assignSrc
     raise AssertionError('模板 UI 找不到頂部 direct-run bootstrap')
 
 

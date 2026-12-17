@@ -11,8 +11,10 @@
 4. 尾端 direct-run 段只在 __main__ 執行：正常 import 不呼叫 dev helper；install_dev.py
    模板保留為可選例外並仍通過薄 wrapper 驗證。
 5. 流程入口文件互相連得到 GUIDE，且已修正舊 legacy install／ThLanguage／舊按鈕名稱的漂移。
-6. 乾淨直譯 UI 檔（無預先 sys.path、模擬 Maya __main__／__file__=None／__package__ 不存在）
-   時頂部核心 import 必須先由檔頭 bootstrap 生效；移除或延後 bootstrap 的 mutation 要轉紅。
+6. 乾淨直譯 UI 檔（無預先 sys.path，模擬 Maya __main__／persistent globals
+   __name__ 非 __main__／__package__ 有舊值／__file__ 缺失或 stale／多個 executer
+   且 focused 不是目前檔名／cwd 或 sys.path fallback）時頂部核心 import 必須先由檔頭
+   bootstrap 生效並正確定位 repo；無 bootstrap 或 checker 放鬆的 mutation 要轉紅。
 """
 
 import ast
@@ -102,44 +104,55 @@ def _pythonExeF():
 
 
 def _stripBootstrapF(source):
-    """移除頂部 bootstrap guard，供 direct-run negative／mutation 測試使用。"""
+    """移除頂部 bootstrap 實作，供 direct-run negative／mutation 測試使用。
+
+    保留 ``_thDevDirectRun = True``（走直接執行分支），但不做任何 sys.path 定位，
+    重現「沒有 bootstrap 就會 ModuleNotFoundError」的原 bug。
+    """
     tree = ast.parse(source)
     lines = source.splitlines(keepends=True)
     drop = set()
+    replaced = False
     for node in tree.body:
-        if not isinstance(node, ast.If):
-            continue
-        testSrc = ast.get_source_segment(source, node.test) or ''
-        if ('__name__' in testSrc and '__main__' in testSrc
-                and '__package__' in testSrc):
+        if (isinstance(node, ast.FunctionDef)
+                and node.name == '_thDevPrepareDirectRunF'):
             for lineno in range(node.lineno, node.end_lineno + 1):
                 drop.add(lineno)
-    if not drop:
-        raise AssertionError('找不到頂部 bootstrap guard 可移除')
+        elif isinstance(node, ast.Assign):
+            for target in node.targets:
+                if (isinstance(target, ast.Name)
+                        and target.id == '_thDevDirectRun'):
+                    lines[node.lineno - 1] = '_thDevDirectRun = True\n'
+                    replaced = True
+    if not drop or not replaced:
+        raise AssertionError('找不到頂部 bootstrap 可移除')
     return ''.join(line for idx, line in enumerate(lines, 1)
                    if idx not in drop)
 
 
 def _runDirectUiFileF(uiSource, coreSource, coreStem, uiStem, toolboxClass,
                       mode='no_package_key'):
-    """在乾淨的隔離 Python 子程序直譯 UI 檔（模擬 Maya Script Editor __main__）。
+    """在乾淨的隔離 Python 子程序直譯 UI 檔（模擬 Maya Script Editor 直接執行）。
 
-    - 子程序用 -I 啟動，sys.path 不含 repo／ThRigTools；cwd 為空白暫存目錄。
-    - 預設 __name__='__main__'、沒有 __package__ 鍵、沒有 __file__ 鍵；
-      fake maya.cmds/maya.mel 回傳 UI 檔路徑（比照 File > Open Script 的分頁檔名）。
+    - 子程序用 -I 啟動，sys.path 不含 repo／ThRigTools（測試 sys.path fallback 除外）；
+      cwd 為系統暫存區以外的空白暫存目錄。
+    - 模式可模擬：__name__／__package__ 缺失或 persistent globals 有舊值、__file__
+      缺失或 stale、單一／多個 executer 且 focused 不是目前檔名、cwd／sys.path／已載入
+      套件 fallback，以及完全無線索時的明確 ImportError 訊息。
     - 頂部核心／widgets import 會真的執行，fake dev.thDevInstall 只記錄呼叫。
     """
     pythonExe = _pythonExeF()
     if not pythonExe:
         raise unittest.SkipTest('找不到可用 Python 子程序直譯器')
     tmp = tempfile.mkdtemp(prefix='new_tool_direct_exec_')
+    otherTmp = tempfile.mkdtemp(prefix='new_tool_other_')
+    neutralCwd = tempfile.mkdtemp(prefix='new_tool_neutral_cwd_')
     try:
         toolsRoot = os.path.join(tmp, 'ThRigTools')
         pkgDir = os.path.join(toolsRoot, 'thRigToolsFiles')
         rigUiDir = os.path.join(pkgDir, 'rig', 'ui')
         devDir = os.path.join(toolsRoot, 'dev')
-        neutralCwd = os.path.join(tmp, 'neutral_cwd')
-        for folder in (pkgDir, rigUiDir, devDir, neutralCwd):
+        for folder in (pkgDir, rigUiDir, devDir):
             os.makedirs(folder, exist_ok=True)
         _writeF(os.path.join(pkgDir, '__init__.py'), '# fake package\n')
         _writeF(os.path.join(pkgDir, 'rig', '__init__.py'), '# fake rig\n')
@@ -170,37 +183,74 @@ def _runDirectUiFileF(uiSource, coreSource, coreStem, uiStem, toolboxClass,
         ) % logPath)
         corePath = os.path.join(pkgDir, coreStem + '.py')
         uiPath = os.path.join(pkgDir, uiStem + '.py')
+        otherPath = os.path.join(otherTmp, 'other_script.py')
         _writeF(corePath, coreSource)
         _writeF(uiPath, uiSource)
+        _writeF(otherPath, '# unrelated script outside any ThRigTools repo\n')
         driverPath = os.path.join(tmp, 'driver.py')
         resultPath = os.path.join(tmp, 'result.json')
         _writeF(driverPath, (
             'import json, os, sys, traceback, types\n'
-            'mode, tools_root, ui_path, core_mod, toolbox_class, log_path, result_path = sys.argv[1:8]\n'
+            'mode, tools_root, ui_path, core_mod, toolbox_class, log_path, result_path, other_path = sys.argv[1:9]\n'
             'def write_result(data):\n'
             '    with open(result_path, "w", encoding="utf-8") as handle:\n'
             '        json.dump(data, handle, ensure_ascii=False, indent=2)\n'
-            'result = {\n'
-            '    "before_thrig_path": [p for p in sys.path if "ThRigTools" in p],\n'
-            '    "before_thrig_modules": [n for n in sys.modules if n == "thRigToolsFiles" or n.startswith("thRigToolsFiles.") or n == "dev" or n.startswith("dev.")],\n'
-            '}\n'
+            'result = {}\n'
+            '# Keep the child isolated from the temp parent containing ThRigTools.\n'
+            'tmp_root = os.path.normcase(os.path.abspath(os.path.dirname(tools_root)))\n'
+            'sys.path[:] = [p for p in sys.path if not (p and os.path.normcase(os.path.abspath(p)).startswith(tmp_root))]\n'
+            'if mode == "sys_path_root":\n'
+            '    sys.path.insert(0, tools_root)\n'
+            'if mode == "cwd_repo_parent":\n'
+            '    os.chdir(os.path.dirname(tools_root))\n'
+            'result["before_thrig_path"] = [p for p in sys.path if "ThRigTools" in p]\n'
+            'if mode == "loaded_module_no_executers":\n'
+            '    pkg_dir = os.path.join(tools_root, "thRigToolsFiles")\n'
+            '    fake_pkg = types.ModuleType("thRigToolsFiles")\n'
+            '    fake_pkg.__path__ = [pkg_dir]\n'
+            '    fake_pkg.__file__ = os.path.join(pkg_dir, "__init__.py")\n'
+            '    fake_pkg.__package__ = "thRigToolsFiles"\n'
+            '    sys.modules["thRigToolsFiles"] = fake_pkg\n'
+            'result["before_thrig_modules"] = [n for n in sys.modules if n == "thRigToolsFiles" or n.startswith("thRigToolsFiles.") or n == "dev" or n.startswith("dev.")]\n'
             'if mode != "file_present":\n'
             '    maya = types.ModuleType("maya")\n'
             '    cmds = types.ModuleType("maya.cmds")\n'
             '    mel = types.ModuleType("maya.mel")\n'
+            '    last_focused = "cmdScrollFieldExecuter1"\n'
+            '    current_filename = ui_path\n'
+            '    executer_files = {"cmdScrollFieldExecuter1": ui_path}\n'
+            '    if mode == "last_focused_empty":\n'
+            '        last_focused = "cmdScrollFieldExecuter2"\n'
+            '        executer_files = {"cmdScrollFieldExecuter1": ui_path,\n'
+            '                          "cmdScrollFieldExecuter2": ""}\n'
+            '    elif mode in ("multi_executer_wrong_focus", "stale_file_wrong_focus"):\n'
+            '        last_focused = "cmdScrollFieldExecuter2"\n'
+            '        current_filename = ""\n'
+            '        executer_files = {"cmdScrollFieldExecuter1": ui_path,\n'
+            '                          "cmdScrollFieldExecuter2": other_path,\n'
+            '                          "cmdScrollFieldExecuter3": ""}\n'
+            '    elif mode in ("cwd_repo_parent", "sys_path_root", "no_location",\n'
+            '                  "loaded_module_no_executers"):\n'
+            '        last_focused = ""\n'
+            '        current_filename = ""\n'
+            '        executer_files = {"cmdScrollFieldExecuter1": "",\n'
+            '                          "cmdScrollFieldExecuter2": ""}\n'
             '    def cmdScrollFieldExecuter(ctrl, **kwargs):\n'
             '        if (kwargs.get("q") or kwargs.get("query")) and kwargs.get("filename"):\n'
-            '            if mode == "last_focused_empty":\n'
-            '                return ""\n'
-            '            return ui_path\n'
+            '            return executer_files.get(ctrl, "")\n'
             '        return ""\n'
+            '    def lsUI(**kwargs):\n'
+            '        if kwargs.get("type") == "cmdScrollFieldExecuter":\n'
+            '            return list(executer_files)\n'
+            '        return []\n'
             '    def mel_eval(expr):\n'
             '        if expr == "$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter":\n'
-            '            return "" if mode == "last_focused_empty" else "cmdScrollFieldExecuter1"\n'
+            '            return last_focused\n'
             '        if expr == "getCurrentExecuterFilename()":\n'
-            '            return ui_path\n'
+            '            return current_filename\n'
             '        raise RuntimeError("unexpected mel.eval: %r" % (expr,))\n'
             '    cmds.cmdScrollFieldExecuter = cmdScrollFieldExecuter\n'
+            '    cmds.lsUI = lsUI\n'
             '    mel.eval = mel_eval\n'
             '    maya.cmds = cmds\n'
             '    maya.mel = mel\n'
@@ -208,12 +258,20 @@ def _runDirectUiFileF(uiSource, coreSource, coreStem, uiStem, toolboxClass,
             '    sys.modules["maya.cmds"] = cmds\n'
             '    sys.modules["maya.mel"] = mel\n'
             'namespace = {"__name__": "__main__"}\n'
-            'if mode != "no_package_key":\n'
+            'if mode == "persistent_globals":\n'
+            '    namespace["__name__"] = "persistent_session_name"\n'
+            '    namespace["__package__"] = "stale_package_value"\n'
+            'elif mode == "persistent_package_like":\n'
+            '    namespace["__name__"] = "thRigToolsFiles." + os.path.basename(ui_path)[:-3]\n'
+            '    namespace["__package__"] = "thRigToolsFiles"\n'
+            'elif mode != "no_package_key":\n'
             '    namespace["__package__"] = None\n'
             'if mode == "file_present":\n'
             '    namespace["__file__"] = ui_path\n'
             'elif mode == "file_none":\n'
             '    namespace["__file__"] = None\n'
+            'elif mode in ("stale_file", "stale_file_wrong_focus"):\n'
+            '    namespace["__file__"] = other_path\n'
             'try:\n'
             '    with open(ui_path, encoding="utf-8") as handle:\n'
             '        source = handle.read()\n'
@@ -225,6 +283,7 @@ def _runDirectUiFileF(uiSource, coreSource, coreStem, uiStem, toolboxClass,
             'result["core_file"] = getattr(sys.modules.get(core_mod), "__file__", None)\n'
             'result["widgets_file"] = getattr(sys.modules.get("thRigToolsFiles.rig.ui.widgets"), "__file__", None)\n'
             'result["has_toolbox"] = toolbox_class in namespace\n'
+            'result["direct_flag"] = namespace.get("_thDevDirectRun")\n'
             'if os.path.isfile(log_path):\n'
             '    with open(log_path, encoding="utf-8") as handle:\n'
             '        result["dev_call"] = json.load(handle)\n'
@@ -235,10 +294,10 @@ def _runDirectUiFileF(uiSource, coreSource, coreStem, uiStem, toolboxClass,
         env = dict(os.environ)
         env.pop('PYTHONPATH', None)
         env['PYTHONIOENCODING'] = 'utf-8'
-        env['TH_ISO_NEUTRAL'] = neutralCwd
         proc = subprocess.run(
             [pythonExe, '-I', driverPath, mode, toolsRoot, uiPath,
-             'thRigToolsFiles.' + coreStem, toolboxClass, logPath, resultPath],
+             'thRigToolsFiles.' + coreStem, toolboxClass, logPath,
+             resultPath, otherPath],
             cwd=neutralCwd, env=env, stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT, text=True, encoding='utf-8',
             errors='replace', timeout=45)
@@ -254,6 +313,8 @@ def _runDirectUiFileF(uiSource, coreSource, coreStem, uiStem, toolboxClass,
         return result
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+        shutil.rmtree(otherTmp, ignore_errors=True)
+        shutil.rmtree(neutralCwd, ignore_errors=True)
 
 
 _TEMPLATE_CORE_STUB = (
@@ -482,7 +543,7 @@ class TestNewToolTemplate(unittest.TestCase):
 
     def test_direct_run_checker_catches_mutations(self):
         footer = (
-            "if __name__ == '__main__':\n"
+            "if _thDevDirectRun:\n"
             "    from dev.thDevInstall import thDevRunUiF\n"
             "    thDevRunUiF('thNewTool', 'thShowNewToolWindowF')\n")
 
@@ -498,6 +559,11 @@ class TestNewToolTemplate(unittest.TestCase):
                  "from dev.thDevInstall import thDevRunUiF\n"
                  "thDevRunUiF('thNewTool', 'thShowNewToolWindowF')\n"),
              '不可執行'),
+            ('direct-run 尾端退回只用 __main__ 判斷',
+             lambda s: s.replace(
+                 "if _thDevDirectRun:\n    from dev.thDevInstall",
+                 "if __name__ == '__main__':\n    from dev.thDevInstall"),
+             'direct-run'),
             ('direct-run 工具 id 不一致',
              lambda s: s.replace(
                  "thDevRunUiF('thNewTool'", "thDevRunUiF('thOtherTool'"),
@@ -512,25 +578,59 @@ class TestNewToolTemplate(unittest.TestCase):
              'from dev.thDevInstall import thDevRunUiF'),
             ('缺少 Script Editor bootstrap',
              lambda s: s.replace(
-                 "if __name__ == '__main__' and not globals().get('__package__'):",
-                 "if '__never__' == '__never__':"),
+                 "def _thDevPrepareDirectRunF():",
+                 "def _notBootstrapF():").replace(
+                 "_thDevDirectRun = _thDevPrepareDirectRunF()",
+                 "_thDevDirectRun = True"),
              'bootstrap'),
             ('bootstrap 排在套件 import 之後',
-             lambda s: s.replace(
-                 "if __name__ == '__main__' and not globals().get('__package__'):",
-                 "from thRigToolsFiles import thNewTool as _badOrder\n"
-                 "if __name__ == '__main__' and not globals().get('__package__'):"),
+             lambda s: "from thRigToolsFiles import thNewTool as _badOrder\n" + s,
              '必須排在所有'),
             ('bootstrap 未把 repo root 插入 sys.path',
              lambda s: s.replace(
-                 '_thDevSys.path.insert(0, _thDevRoot)',
+                 '_thDevSys.path.insert(0, root)',
                  'pass'),
              '插入 sys.path'),
             ('bootstrap 未用 globals 安全判斷 __package__',
              lambda s: s.replace(
-                 "if __name__ == '__main__' and not globals().get('__package__'):",
-                 "if __name__ == '__main__' and not __package__:"),
+                 "_package = globals().get('__package__')",
+                 '_package = __package__'),
              'globals()'),
+            ('bootstrap 未用 globals 安全判斷 __name__',
+             lambda s: s.replace(
+                 "_name = globals().get('__name__')",
+                 '_name = __name__'),
+             'globals()'),
+            ('bootstrap 未用 globals 安全取得 __file__',
+             lambda s: s.replace(
+                 "filePath = globals().get('__file__')",
+                 "filePath = __file__"),
+             '__file__'),
+            ('bootstrap 只看單一 focused executer（缺 lsUI）',
+             lambda s: s.replace(
+                 "ctrls = cmdsMod.lsUI(type='cmdScrollFieldExecuter') or []",
+                 'ctrls = []'),
+             'lsUI'),
+            ('bootstrap 缺少 getCurrentExecuterFilename',
+             lambda s: s.replace(
+                 "            _addNameF(melMod.eval('getCurrentExecuterFilename()'))\n",
+                 '            pass\n'),
+             'getCurrentExecuterFilename'),
+            ('bootstrap 未檢查 __spec__',
+             lambda s: s.replace(
+                 "_spec = globals().get('__spec__')",
+                 '_spec = None'),
+             '__spec__'),
+            ('_thDevDirectRun 寫死 True',
+             lambda s: s.replace(
+                 '_thDevDirectRun = _thDevPrepareDirectRunF()',
+                 '_thDevDirectRun = True'),
+             '必須由 _thDevPrepareDirectRunF'),
+            ('核心 import 分支只看 __package__ 真值',
+             lambda s: s.replace(
+                 'if not _thDevDirectRun:\n    from . import thNewTool as nt',
+                 "if globals().get('__package__'):\n    from . import thNewTool as nt"),
+             '匯入分支'),
         ]
         for label, mutate, expected in cases:
             with self.subTest(case=label):
@@ -549,13 +649,13 @@ class TestNewToolTemplate(unittest.TestCase):
             source = _readF(path)
             tree = ast.parse(source, path)
             self.assertIn(
-                "if __name__ == '__main__':", source,
+                "if _thDevDirectRun:", source,
                 '%s 缺少尾端 dev run 區段' % path)
             self.assertIn(
                 "thDevRunUiF(%r, %r)" % (toolId, showName), source,
                 '%s 未用共用 thDevRunUiF 一行呼叫' % path)
             self.assertIn('from dev.thDevInstall import thDevRunUiF', source)
-            # dev run helper 呼叫只能在 module-level 的 __name__ == '__main__' 區塊內
+            # dev run helper 呼叫只能在模組層 _thDevDirectRun 守衛內
             guardedCalls = []
             topLevelCalls = []
             for node in tree.body:
@@ -569,34 +669,46 @@ class TestNewToolTemplate(unittest.TestCase):
                 for sub in ast.walk(node):
                     if (isinstance(sub, ast.Call)
                             and self.checker._funcNameF(sub.func) == 'thDevRunUiF'):
-                        if '__name__' in testSrc and '__main__' in testSrc:
+                        if '_thDevDirectRun' in testSrc:
                             guardedCalls.append(sub)
                         else:
                             topLevelCalls.append(sub)
             self.assertEqual(topLevelCalls, [],
                              '%s dev runner 不可在正常 import 時觸發' % path)
             self.assertTrue(guardedCalls,
-                            '%s dev runner 呼叫未包在 __name__ == __main__ 守衛內' % path)
-            # 檔頭必須有 Script Editor 無 __file__ 的 bootstrap，且也只在 __main__ 跑
-            bootstrap = re.search(
-                r"if __name__ == '__main__' and not globals\(\)\.get\('__package__'\):",
-                source)
-            self.assertIsNotNone(bootstrap, '%s 缺少 Script Editor bootstrap' % path)
-            self.assertIn('cmdScrollFieldExecuter', source)
-            self.assertIn('$gLastFocusedCommandExecuter', source)
-            self.assertIn('getCurrentExecuterFilename', source)
-            self.assertIn("globals().get('__file__')", source)
-            # bootstrap 行號必須早於所有 thRigToolsFiles／相對匯入
+                            '%s dev runner 呼叫未包在 _thDevDirectRun 守衛內' % path)
+            # 檔頭必須有強健 bootstrap（正常 package import 不碰 sys.path）
+            self.assertIn('def _thDevPrepareDirectRunF():', source)
+            self.assertIn(
+                '_thDevDirectRun = _thDevPrepareDirectRunF()', source)
+            for token in (
+                    'cmdScrollFieldExecuter', 'lsUI',
+                    '$gLastFocusedCommandExecuter',
+                    'getCurrentExecuterFilename',
+                    "globals().get('__file__')",
+                    "globals().get('__name__')",
+                    "globals().get('__package__')",
+                    '__spec__',
+                    'getcwd', 'sys.path'):
+                self.assertIn(token, source, '%s bootstrap 缺少 %s' % (path, token))
+            self.assertTrue(
+                'sys.modules' in source or '_thDevSys.modules' in source,
+                '%s bootstrap 缺少 sys.modules 判斷' % path)
+            # bootstrap 函式與 _thDevDirectRun 行號必須早於所有 thRigToolsFiles／相對匯入
             tree = ast.parse(source, path)
             bootstrapLine = None
+            flagLine = None
             for node in tree.body:
-                if isinstance(node, ast.If):
-                    testSrc = ast.get_source_segment(source, node.test) or ''
-                    if ('__name__' in testSrc and '__main__' in testSrc
-                            and '__package__' in testSrc):
-                        bootstrapLine = node.lineno
-                        break
+                if (isinstance(node, ast.FunctionDef)
+                        and node.name == '_thDevPrepareDirectRunF'):
+                    bootstrapLine = node.lineno
+                if isinstance(node, ast.Assign):
+                    for target in node.targets:
+                        if (isinstance(target, ast.Name)
+                                and target.id == '_thDevDirectRun'):
+                            flagLine = node.lineno
             self.assertIsNotNone(bootstrapLine)
+            self.assertIsNotNone(flagLine)
             firstImportLine = None
             for node in ast.walk(tree):
                 if isinstance(node, ast.ImportFrom):
@@ -614,6 +726,8 @@ class TestNewToolTemplate(unittest.TestCase):
             self.assertIsNotNone(firstImportLine)
             self.assertLess(bootstrapLine, firstImportLine,
                             '%s bootstrap 必須在頂部套件 import 之前' % path)
+            self.assertLess(flagLine, firstImportLine,
+                            '%s _thDevDirectRun 必須在頂部套件 import 之前' % path)
 
     def test_template_ui_normal_import_does_not_run_dev_footer(self):
         """正常 import（__name__ 非 __main__）不執行尾端 dev run，也不呼叫共用 helper。"""
@@ -676,6 +790,9 @@ class TestNewToolTemplate(unittest.TestCase):
             namespace = {
                 '__name__': 'thRigToolsFiles.thNewToolUI',
                 '__package__': 'thRigToolsFiles',
+                '__spec__': types.SimpleNamespace(
+                    name='thRigToolsFiles.thNewToolUI',
+                    parent='thRigToolsFiles'),
             }
             exec(compile(uiSource, TEMPLATE_UI, 'exec'), namespace)
             self.assertIn('ThUiToolBoxNewTool', namespace)
@@ -733,7 +850,10 @@ class TestNewToolTemplate(unittest.TestCase):
             'CURVE_CLEARANCE = 0.08\n'
             'MASK_ROOT_RADIUS = 0.2\n'
         )
-        for mode in ('no_package_key', 'file_none'):
+        for mode in ('no_package_key', 'file_none', 'persistent_globals',
+                     'persistent_package_like', 'stale_file',
+                     'multi_executer_wrong_focus', 'stale_file_wrong_focus',
+                     'cwd_repo_parent'):
             with self.subTest(mode=mode):
                 result = _runDirectUiFileF(
                     _readF(REAL_XGEN_UI_PATH), xgenCore, 'thXGenGuideFix',
@@ -749,6 +869,54 @@ class TestNewToolTemplate(unittest.TestCase):
                 self.assertEqual(
                     result['dev_call']['show_func'],
                     'thShowXGenGuideFixWindowF')
+
+    def test_direct_exec_persistent_globals_stale_file_and_fallbacks(self):
+        """persistent globals／stale __file__／多 executer／cwd／sys.path／已載入模組仍定位。"""
+        templateUi = _readF(TEMPLATE_UI)
+        modes = (
+            'persistent_globals',
+            'persistent_package_like',
+            'stale_file',
+            'last_focused_empty',
+            'multi_executer_wrong_focus',
+            'stale_file_wrong_focus',
+            'cwd_repo_parent',
+            'sys_path_root',
+            'loaded_module_no_executers',
+        )
+        for mode in modes:
+            with self.subTest(mode=mode):
+                result = _runDirectUiFileF(
+                    templateUi, _TEMPLATE_CORE_STUB, 'thNewTool',
+                    'thNewToolUI', 'ThUiToolBoxNewTool', mode=mode)
+                self.assertIsNone(result['error'], result['_output'])
+                self.assertTrue(result['has_toolbox'], result)
+                self.assertIs(result['direct_flag'], True, result)
+                rootNorm = os.path.normcase(os.path.normpath(result['_root']))
+                self.assertTrue(any(
+                    os.path.normcase(os.path.normpath(p)) == rootNorm
+                    for p in result['after_thrig_path']), result)
+                self.assertTrue(result['core_file'], result)
+                self.assertIn(
+                    'thRigToolsFiles', result['core_file'].replace('\\', '/'))
+                self.assertIsNotNone(result['dev_call'], result)
+                self.assertEqual(result['dev_call']['tool_id'], 'thNewTool')
+                self.assertEqual(
+                    result['dev_call']['show_func'], 'thShowNewToolWindowF')
+
+    def test_direct_exec_unlocatable_reports_clear_actionable_error(self):
+        """完全沒有可定位線索時，ImportError 要給明確可執行的下一步。"""
+        result = _runDirectUiFileF(
+            _readF(TEMPLATE_UI), _TEMPLATE_CORE_STUB, 'thNewTool',
+            'thNewToolUI', 'ThUiToolBoxNewTool', mode='no_location')
+        self.assertIsNotNone(result['error'], result)
+        self.assertIn('ImportError', result['error'])
+        self.assertIn('File > Open Script', result['error'])
+        self.assertIn('sys.path.insert', result['error'])
+        self.assertIn('thDevRunUiF', result['error'])
+        self.assertIn('No module named', result['error'])
+        self.assertFalse(result['has_toolbox'], result)
+        self.assertIsNone(result['dev_call'], result)
 
     def test_direct_exec_negative_without_top_bootstrap_reproduces_error(self):
         """mutation：拿掉頂部 bootstrap 後，乾淨直譯必須真的炸（原 bug 會被抓到）。"""
