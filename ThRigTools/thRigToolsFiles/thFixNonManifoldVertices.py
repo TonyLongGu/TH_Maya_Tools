@@ -18,6 +18,11 @@ nonManifoldEdges 都歸零，面數不變、UV set／color set 保留。
 
 用法（Script Editor，Python 分頁）::
 
+    # 直接執行：File > Open Script 開啟本檔後 Ctrl+Enter（Execute）。
+    # 不需先載入 TH_Maya_Tools 主工具或手動設定 sys.path；少數情況可先
+    # 把工作目錄切到 repo 以讓 fallback 搜尋到 ThRigTools。
+    #
+    # 或由 Python 匯入（主工具、測試）：
     import sys
     sys.path.insert(0, r"<repo>\ThRigTools")
     import thRigToolsFiles.thFixNonManifoldVertices as fixnm
@@ -25,8 +30,10 @@ nonManifoldEdges 都歸零，面數不變、UV set／color set 保留。
     fixnm.thFixSelectedNonManifoldVerticesF()          # 用目前選取＋預設容差
     fixnm.thFixSelectedNonManifoldVerticesF(tolerance=1e-5)
 
-也可以直接拖進 Maya，或把本檔內容貼進 Script Editor 執行
-（檔案最後有 ``__main__`` 入口，會處理目前選取的 mesh）。
+檔案最後有 ``__main__`` 入口，會處理目前選取的 mesh。直接執行時會自動
+把 repo 的 ``ThRigTools`` 加入 ``sys.path``；若 i18n 套件仍無法載入，則
+退回讀取同套件 ``files/languages`` 的 catalog JSON，訊息維持繁體中文。
+正常由主工具以套件匯入時維持原本 i18n 行為，不會觸發 direct-run bootstrap。
 
 行為
 ----
@@ -51,16 +58,246 @@ nonManifoldEdges 都歸零，面數不變、UV set／color set 保留。
 
 from __future__ import annotations
 
+import json
 import math
+import os
 import re
+import sys
 
 import maya.api.OpenMaya as om
 import maya.cmds as cmds
 
+
+# ---------------------------------------------------------------- direct-run bootstrap
+
+# Maya Script Editor 直接執行檔案時會以 __name__ == "__main__"、
+# __package__ 為 None、co_filename == "<maya console>" 執行，且通常沒有
+# __file__；此時要先自行定位 repo 的 ThRigTools 並加進 sys.path，否則
+# 下面 from thRigToolsFiles.i18n import tr 會 ModuleNotFoundError。
+_TH_DIRECT_RUN = (globals().get("__name__") == "__main__"
+                  and not globals().get("__package__"))
+_TH_TOOLS_ROOT = None
+_TH_SCRIPT_FILE = None
+_TH_I18N_FALLBACK = False
+
+
+def _findSelfScriptFileF():
+    """回傳本腳本檔案絕對路徑；Script Editor 直接執行時可能沒有 __file__。"""
+    file_name = globals().get("__file__")
+    if file_name:
+        try:
+            if os.path.isfile(file_name):
+                return os.path.abspath(file_name)
+        except (OSError, TypeError, ValueError):
+            pass
+    # Maya Script Editor：從最後聚焦的 command executer 取得開啟的檔名。
+    try:
+        import maya.mel as _mel
+        ctrl = _mel.eval(
+            "$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter")
+        if ctrl:
+            file_name = cmds.cmdScrollFieldExecuter(
+                ctrl, query=True, filename=True)
+            if file_name and os.path.isfile(file_name):
+                return os.path.abspath(file_name)
+    except Exception:
+        pass
+    return None
+
+
+def _toolsRootFromScriptFileF(file_name):
+    if not file_name:
+        return None
+    try:
+        script_path = os.path.abspath(file_name)
+    except (OSError, TypeError, ValueError):
+        return None
+    package_dir = os.path.dirname(script_path)
+    if os.path.basename(package_dir).lower() != "thrigtoolsfiles":
+        return None
+    if not os.path.isdir(os.path.join(package_dir, "i18n")):
+        return None
+    return os.path.dirname(package_dir)
+
+
+def _toolsRootFromLoadedModulesF():
+    for name, module in list(sys.modules.items()):
+        if name != "thRigToolsFiles" and not name.startswith("thRigToolsFiles."):
+            continue
+        module_file = getattr(module, "__file__", None)
+        if not module_file:
+            continue
+        try:
+            folder = os.path.dirname(os.path.abspath(module_file))
+        except (OSError, TypeError, ValueError):
+            continue
+        while folder and folder != os.path.dirname(folder):
+            if os.path.basename(folder).lower() == "thrigtoolsfiles":
+                if os.path.isdir(os.path.join(folder, "i18n")):
+                    return os.path.dirname(folder)
+                break
+            folder = os.path.dirname(folder)
+    return None
+
+
+def _toolsRootFromSearchPathF():
+    """從目前工作目錄與 sys.path 找含 thRigToolsFiles/i18n 的 ThRigTools。"""
+    bases = []
+    try:
+        bases.append(os.getcwd())
+    except OSError:
+        pass
+    bases.extend([p for p in sys.path if p])
+    seen = set()
+    for base in bases:
+        try:
+            base_abs = os.path.abspath(base)
+        except (OSError, TypeError, ValueError):
+            continue
+        key = os.path.normcase(base_abs)
+        if key in seen:
+            continue
+        seen.add(key)
+        for candidate in (os.path.join(base_abs, "ThRigTools"), base_abs):
+            marker = os.path.join(
+                candidate, "thRigToolsFiles", "i18n", "__init__.py")
+            script = os.path.join(
+                candidate, "thRigToolsFiles", "thFixNonManifoldVertices.py")
+            if os.path.isfile(marker) and os.path.isfile(script):
+                return candidate
+    return None
+
+
+def _pathListedF(path):
+    try:
+        target = os.path.normcase(os.path.abspath(path))
+    except (OSError, TypeError, ValueError):
+        return False
+    for entry in sys.path:
+        if not entry:
+            continue
+        try:
+            if os.path.normcase(os.path.abspath(entry)) == target:
+                return True
+        except (OSError, TypeError, ValueError):
+            continue
+    return False
+
+
+def _loadStandaloneCatalogF(script_file):
+    folders = []
+    if script_file:
+        try:
+            script_dir = os.path.dirname(os.path.abspath(script_file))
+        except (OSError, TypeError, ValueError):
+            script_dir = None
+        if script_dir:
+            folders.append(os.path.join(script_dir, "files", "languages"))
+            parent = os.path.dirname(script_dir)
+            folders.append(os.path.join(
+                parent, "thRigToolsFiles", "files", "languages"))
+    root = _TH_TOOLS_ROOT or _toolsRootFromSearchPathF()
+    if root:
+        folders.append(os.path.join(
+            root, "thRigToolsFiles", "files", "languages"))
+    seen = set()
+    for folder in folders:
+        key = os.path.normcase(os.path.abspath(folder))
+        if key in seen:
+            continue
+        seen.add(key)
+        for lang in ("zh_TW", "zh_CN"):
+            path = os.path.join(folder, "%s.json" % lang)
+            try:
+                with open(path, "r", encoding="utf-8") as handle:
+                    data = json.load(handle)
+            except (OSError, ValueError):
+                continue
+            if isinstance(data, dict):
+                catalog = {
+                    str(k): str(v) for k, v in data.items()
+                    if isinstance(v, str)
+                }
+                if catalog:
+                    return catalog
+    return {}
+
+
+_STANDALONE_PARAM_RE = re.compile(
+    r"\{([A-Za-z_][A-Za-z0-9_]*)(?:!([rsa]))?(?::([^{}]*))?\}")
+
+
+def _makeStandaloneTrF(script_file):
+    """i18n 套件載不到時的後備翻譯：直接讀 catalog JSON（預設 zh_TW）。"""
+    catalog = _loadStandaloneCatalogF(script_file)
+
+    def trStandaloneF(key, **params):
+        if not isinstance(key, str):
+            key = str(key)
+        template = catalog.get(key, key)
+        if not params:
+            return template
+
+        def repl(match):
+            name, conv, spec = match.group(1), match.group(2), match.group(3)
+            if name not in params:
+                return match.group(0)
+            value = params[name]
+            if callable(value):
+                value = value()
+            if conv == "r":
+                value = repr(value)
+            elif conv == "s":
+                value = str(value)
+            elif conv == "a":
+                value = ascii(value)
+            try:
+                return format(value, spec or "")
+            except (TypeError, ValueError):
+                return str(value)
+
+        return _STANDALONE_PARAM_RE.sub(repl, template)
+
+    return trStandaloneF
+
+
+if _TH_DIRECT_RUN:
+    _found_script = _findSelfScriptFileF()
+    _candidate_roots = (
+        _toolsRootFromScriptFileF(_found_script),
+        _toolsRootFromLoadedModulesF(),
+        _toolsRootFromSearchPathF(),
+    )
+    for _candidate_root in _candidate_roots:
+        if _candidate_root:
+            _TH_TOOLS_ROOT = _candidate_root
+            break
+    if _TH_TOOLS_ROOT and not _pathListedF(_TH_TOOLS_ROOT):
+        sys.path.insert(0, _TH_TOOLS_ROOT)
+    if _found_script is None and _TH_TOOLS_ROOT:
+        _candidate_script = os.path.join(
+            _TH_TOOLS_ROOT, "thRigToolsFiles", "thFixNonManifoldVertices.py")
+        if os.path.isfile(_candidate_script):
+            _found_script = _candidate_script
+    _TH_SCRIPT_FILE = _found_script
+else:
+    _script = globals().get("__file__")
+    if _script:
+        try:
+            _TH_SCRIPT_FILE = os.path.abspath(_script)
+        except (OSError, TypeError, ValueError):
+            _TH_SCRIPT_FILE = None
+
 try:
     from .i18n import tr
-except ImportError:  # pragma: no cover - 以頂層模組載入時
-    from thRigToolsFiles.i18n import tr
+except ImportError:
+    try:
+        from thRigToolsFiles.i18n import tr
+    except Exception:
+        if not _TH_DIRECT_RUN:
+            raise
+        tr = _makeStandaloneTrF(_TH_SCRIPT_FILE)
+        _TH_I18N_FALLBACK = True
 
 __version__ = "1.0"
 
