@@ -418,21 +418,39 @@ class ThUiToolBoxSelectSet(ThUiToolBox):
     HIDDEN_ROLE = QtCore.Qt.UserRole + 1
 
     class _HiddenDimItemDelegate(QtWidgets.QStyledItemDelegate):
-        """隱藏物件的列表文字轉暗；選取時維持明亮可讀。
+        """隱藏物件的列表文字轉暗；滑鼠旋停稍微調亮；選取時維持明亮可讀。
 
-        顏色每次繪製都取自 ThUiConfig 目前主題 palette 的 disabled 文字色／
+        顏色每次繪製都取自 ThUiConfig 目前主題 palette 的 disabled／一般／
         selected 文字色，所以主題或 palette 換掉後不用重建 delegate 也會跟著更新。
         """
 
+        HOVER_BLEND = 0.5  # hover 介於 dim 與正常文字色之間（不超過正常亮度）
+
         @staticmethod
-        def textColorF(palette=None, selected=False):
+        def textColorF(palette=None, selected=False, hovered=False):
             # QSS 會把清單 widget 的 palette 文字色蓋成一般文字色，主題色要從
             # ThUiConfig 取得；每次呼叫都重讀，主題切換後不用重建 delegate。
             if palette is None:
                 palette = ThUiConfig.getPalette()
             if selected:
                 return palette.color(QtGui.QPalette.HighlightedText)
-            return palette.color(QtGui.QPalette.Disabled, QtGui.QPalette.Text)
+            dim = palette.color(QtGui.QPalette.Disabled, QtGui.QPalette.Text)
+            if not hovered:
+                return dim
+            normal = palette.color(QtGui.QPalette.Text)
+            ratio = ThUiToolBoxSelectSet._HiddenDimItemDelegate.HOVER_BLEND
+            channels = []
+            for dimValue, normalValue in (
+                    (dim.red(), normal.red()),
+                    (dim.green(), normal.green()),
+                    (dim.blue(), normal.blue())):
+                value = int(round(dimValue + (normalValue - dimValue) * ratio))
+                if normalValue >= dimValue:
+                    value = min(value, normalValue)
+                else:
+                    value = max(value, normalValue)
+                channels.append(value)
+            return QtGui.QColor(*channels)
 
         def paint(self, painter, option, index):
             if not index.data(ThUiToolBoxSelectSet.HIDDEN_ROLE):
@@ -451,7 +469,8 @@ class ThUiToolBoxSelectSet(ThUiToolBox):
             style.drawControl(
                 QtWidgets.QStyle.CE_ItemViewItem, opt, painter, widget)
             selected = bool(opt.state & QtWidgets.QStyle.State_Selected)
-            color = self.textColorF(None, selected)
+            hovered = bool(opt.state & QtWidgets.QStyle.State_MouseOver)
+            color = self.textColorF(None, selected, hovered)
             painter.save()
             painter.setPen(color)
             elided = opt.fontMetrics.elidedText(

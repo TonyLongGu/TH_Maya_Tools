@@ -99,11 +99,21 @@ class TestHiddenItemDimGui(unittest.TestCase):
             delegate, self.panel._HiddenDimItemDelegate)
         palette = self.rig.ThUiConfig.getPalette()
         dim = delegate.textColorF(palette, False)
+        hover = delegate.textColorF(palette, False, True)
         selected = delegate.textColorF(palette, True)
+        selectedHover = delegate.textColorF(palette, True, True)
         normal = palette.color(self.QtGui.QPalette.Text)
         self.assertEqual((dim.red(), dim.green(), dim.blue()), (120, 120, 120))
         self.assertEqual(
+            (hover.red(), hover.green(), hover.blue()), (171, 171, 171))
+        self.assertGreater(hover.red(), dim.red())
+        self.assertLessEqual(hover.red(), normal.red())
+        self.assertEqual(
             (selected.red(), selected.green(), selected.blue()),
+            (normal.red(), normal.green(), normal.blue()))
+        self.assertEqual(
+            (selectedHover.red(), selectedHover.green(),
+             selectedHover.blue()),
             (normal.red(), normal.green(), normal.blue()))
         self.assertLess(dim.red(), normal.red())
         # UI Size／主題重新套用後，顏色仍取自當前主題 palette
@@ -114,9 +124,12 @@ class TestHiddenItemDimGui(unittest.TestCase):
             ThUiConfig.applyThemeF(self.host)
             self.QtWidgets.QApplication.processEvents()
             dim2 = delegate.textColorF(None, False)
+            hover2 = delegate.textColorF(None, False, True)
             selected2 = delegate.textColorF(None, True)
             self.assertEqual((dim2.red(), dim2.green(), dim2.blue()),
                              (120, 120, 120))
+            self.assertEqual((hover2.red(), hover2.green(), hover2.blue()),
+                             (171, 171, 171))
             self.assertEqual((selected2.red(), selected2.green(),
                               selected2.blue()), (222, 222, 222))
         finally:
@@ -160,6 +173,34 @@ class TestHiddenItemDimGui(unittest.TestCase):
                 best = max(best, color.red(), color.green(), color.blue())
         return best
 
+    def _mouseMoveF(self, pos):
+        QtCore = self.rig.QtCore
+        QtGui = self.rig.QtGui
+        viewport = self.panel.listWidget.viewport()
+        event = QtGui.QMouseEvent(
+            QtCore.QEvent.MouseMove,
+            QtCore.QPointF(pos),
+            QtCore.QPointF(viewport.mapToGlobal(pos)),
+            QtCore.Qt.NoButton, QtCore.Qt.NoButton,
+            QtCore.Qt.NoModifier)
+        self.QtWidgets.QApplication.sendEvent(viewport, event)
+
+    def _mouseClickF(self, pos):
+        QtCore = self.rig.QtCore
+        QtGui = self.rig.QtGui
+        viewport = self.panel.listWidget.viewport()
+        globalPos = QtCore.QPointF(viewport.mapToGlobal(pos))
+        press = QtGui.QMouseEvent(
+            QtCore.QEvent.MouseButtonPress, QtCore.QPointF(pos), globalPos,
+            QtCore.Qt.LeftButton, QtCore.Qt.LeftButton,
+            QtCore.Qt.NoModifier)
+        self.QtWidgets.QApplication.sendEvent(viewport, press)
+        release = QtGui.QMouseEvent(
+            QtCore.QEvent.MouseButtonRelease, QtCore.QPointF(pos), globalPos,
+            QtCore.Qt.LeftButton, QtCore.Qt.NoButton,
+            QtCore.Qt.NoModifier)
+        self.QtWidgets.QApplication.sendEvent(viewport, release)
+
     def test_rendered_pixels_dim_and_selected_readable(self):
         cmds = self.cmds
         visible = self.h.polyCubeF('visCube')
@@ -183,6 +224,66 @@ class TestHiddenItemDimGui(unittest.TestCase):
         self.assertEqual(self.panel.listWidget.selectedItems()[0].text(),
                          hidden)
         self.assertIn(hidden, cmds.ls(sl=True))
+
+    def test_hover_lightens_hidden_then_restores_and_click_selects(self):
+        cmds = self.cmds
+        QtCore = self.rig.QtCore
+        visible = self.h.polyCubeF('visCube')
+        hidden = self.h.polyCubeF('hidCube')
+        cmds.hide(hidden)
+        panel = self.panel
+        panel.addToListWidgetF([visible, hidden])
+        panel.listWidget.setCurrentRow(-1)
+        panel.listWidget.clearSelection()
+        cmds.select(clear=True)
+        self.host.activateWindow()
+        self.QtWidgets.QApplication.processEvents()
+        widget = panel.listWidget
+        viewport = widget.viewport()
+        normalMax = self._rowMaxF(0)
+        dimMax = self._rowMaxF(1)
+        self.assertGreaterEqual(normalMax, 180)
+        self.assertLess(dimMax, normalMax)
+        hiddenRect = widget.visualItemRect(widget.item(1))
+        visibleRect = widget.visualItemRect(widget.item(0))
+        self._mouseMoveF(hiddenRect.center())
+        for _ in range(3):
+            self.QtWidgets.QApplication.processEvents()
+        hoverMax = self._rowMaxF(1)
+        self.assertGreater(hoverMax, dimMax)
+        self.assertLessEqual(hoverMax, normalMax)
+        # 光是 hover 不會選取
+        self.assertEqual(cmds.ls(sl=True), [])
+        # 非隱藏物件 hover 維持正常亮度，不影響其他列
+        self._mouseMoveF(visibleRect.center())
+        for _ in range(3):
+            self.QtWidgets.QApplication.processEvents()
+        self.assertEqual(self._rowMaxF(0), normalMax)
+        self.assertEqual(self._rowMaxF(1), dimMax)
+        # hover 離開後回到暗色
+        self._mouseMoveF(hiddenRect.center())
+        for _ in range(3):
+            self.QtWidgets.QApplication.processEvents()
+        self.assertGreater(self._rowMaxF(1), dimMax)
+        leavePos = QtCore.QPoint(
+            4, max(hiddenRect.bottom() + 8, viewport.height() - 4))
+        self._mouseMoveF(leavePos)
+        for _ in range(3):
+            self.QtWidgets.QApplication.processEvents()
+        self.assertEqual(self._rowMaxF(1), dimMax)
+        # 點擊隱藏列仍正常選取，選取後維持明亮，移開滑鼠也不變暗
+        self._mouseClickF(hiddenRect.center())
+        for _ in range(3):
+            self.QtWidgets.QApplication.processEvents()
+        self.assertEqual(cmds.ls(sl=True), [hidden])
+        self.assertEqual(
+            [item.text() for item in widget.selectedItems()], [hidden])
+        selectedMax = self._rowMaxF(1)
+        self.assertGreaterEqual(selectedMax, normalMax)
+        self._mouseMoveF(leavePos)
+        for _ in range(3):
+            self.QtWidgets.QApplication.processEvents()
+        self.assertGreaterEqual(self._rowMaxF(1), normalMax)
 
 
 if __name__ == '__main__':
