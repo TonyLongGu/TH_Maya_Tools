@@ -29,9 +29,9 @@
 | 檔案 | 角色 | 必要內容 |
 |---|---|---|
 | `ThRigTools/thRigToolsFiles/th<Name>.py` | 核心腳本 | 只 import `maya.cmds`／`maya.api.OpenMaya`、標準庫、`i18n.tr` 與非 UI 共用套件 `thRigToolsFiles.shared`（共用 helper 只能從這裡取，不可複製進工具）；不 import Qt／PySide，也不 import `rig`。模組開頭 docstring 寫「用途／用法／不做的事」，有 `__version__`、`__all__`、公開 `th...F` API；會改場景的入口用 `cmds.undoInfo(openChunk=True, chunkName=...)`／`finally: closeChunk=True`；回傳可測試的結果 dict。 |
-| `ThRigTools/thRigToolsFiles/th<Name>UI.py` | UI 檔 | 只從 `thRigToolsFiles.rig.ui.widgets` 取框架元件，呼叫同一套 `thUiSectionF`／`ThUiFormLayout`／`ThUiFieldLabel`／`ThUiSeparationLine`／`thUiButtonRowF`；提供 `ThUiToolBox<Name>(ThUiToolBox)`、`thShow<Name>WindowF(parent=None)`、`thClose<Name>WindowF()`，`__all__` 列出這三個名字，並有 `WINDOW_TITLE`／`TITLE_BASE` 常數供獨立視窗標題與 dev/正式 installer 關舊窗。 |
+| `ThRigTools/thRigToolsFiles/th<Name>UI.py` | UI 檔 | 只從 `thRigToolsFiles.rig.ui.widgets` 取框架元件，呼叫同一套 `thUiSectionF`／`ThUiFormLayout`／`ThUiFieldLabel`／`ThUiSeparationLine`／`thUiButtonRowF`；提供 `ThUiToolBox<Name>(ThUiToolBox)`、`thShow<Name>WindowF(parent=None)`、`thClose<Name>WindowF()`，`__all__` 列出這三個名字，並有 `WINDOW_TITLE`／`TITLE_BASE` 常數供獨立視窗標題與 dev/正式 installer 關舊窗。尾端有 `if __name__ == '__main__':` 的 dev run 段呼叫共用 `thDevRunUiF('<tool_id>', 'thShow<Name>WindowF')`（正常 import 不觸發）；檔頭另有只在直接執行時用的極薄 bootstrap，從 Script Editor 分頁檔名把 repo 的 `ThRigTools` 加進 `sys.path`。 |
 | `ThRigTools/dev/install_<Name>.py` | **開發期**薄 wrapper | 從 `docs/templates/new_tool/install_dev.py` 複製，只做路徑設定與 `thDevInstallF('<tool_id>')`；不複製 shelf／重載邏輯、不 import Maya／Qt、不改共用 `install.py`／`main.py`。升格後刪除。 |
-| `ThRigTools/dev/thDevInstall.py` | **共用** dev shelf helper | 已存在，不需修改。建立／替換自己工具 marker 的 dev shelf 按鈕（annotation 預設 `DEV <WINDOW_TITLE>`、共用 `icon.png`）、按鈕 fresh exec 重載本工具核心／UI、關舊同標題 `ThUiOther` 視窗、提供 `thDevUninstallF`／`thDevUninstallAllF`；不清 `rig` 快取、不動正式 shelf。 |
+| `ThRigTools/dev/thDevInstall.py` | **共用** dev runner／shelf helper | 建立／替換自己工具 marker 的 dev shelf 按鈕（annotation 預設 `DEV <WINDOW_TITLE>`、共用 `icon.png`）、重載本工具核心／UI、重載 i18n catalog、首次直接執行時呼叫 `ThInitUi.initDataF()`（主工具已開著則沿用、不開第二個主視窗）、關舊同標題 `ThUiOther` 視窗；提供 `thDevRunF`／`thDevRunUiF`／`thDevRunUiFileF`／`thDevUninstallF`／`thDevUninstallAllF`；不清 `rig` 快取、不動正式 shelf。 |
 | `ThRigTools/install.py` | **共用**正式安裝／重載入口（升格時才動） | 升格時在 `_TH_INTERNAL_TOOLS` 加 `<tool>` 的核心與 UI 模組名稱；在 `_closeOldWindowsF()` 的標題前綴清單加獨立視窗標題（`WINDOW_TITLE`／`TITLE_BASE`）。不改 shelf 建立邏輯；開發期不要動它。 |
 | `ThRigTools/thRigToolsFiles/rig/ui/main.py` | 主視窗分頁（升格時才動） | 升格時才動：在對應的 `commonModeF`／`skinModeF`／`ctrlModeF`／`dynamicModeF` 內加函式內 `from thRigToolsFiles.th<Name>UI import ThUiToolBox<Name>` 與 `widgetList.append(ThUiToolBox<Name>(layout, False))`。 |
 | `ThRigTools/thRigToolsFiles/files/languages/{zh_TW,zh_CN,en}.json` | 三語語意 key catalog | 三檔同名 key 同步加；`<tool>.core.*` 與 `<tool>.ui.*`；規則見 §4。 |
@@ -97,6 +97,40 @@ ui.thShowNewToolWindowF()      # 關閉用 ui.thCloseNewToolWindowF()
    dev 按鈕）；可加 `close_window=False` 只刪按鈕。它只刪自己 marker 的按鈕並關同標題
    舊獨立視窗，正式 `TH RIG TOOLS` 不受影響。`thDevRunF('<tool_id>')` 是 shelf 按鈕實際
    呼叫的重新載入＋開窗入口。
+
+### Script Editor 直接執行 UI 檔（dev run 尾端）
+
+不想建 shelf 按鈕時，也可以直接改 UI 檔、在 Maya Script Editor 執行整份 UI 檔就重載並
+開最新原型窗；與 dev shelf 按鈕**共用同一套 helper**（`thDevRunUiF` → `thDevRunF`）：
+
+1. 在 Maya Script Editor 選 `File > Open Script`，開啟
+   `ThRigTools/thRigToolsFiles/th<Name>UI.py`（需讓分頁與檔案關聯，Maya 才知道檔名），
+   在 Python 分頁按 `Ctrl+Enter`／按 Execute 執行**整份檔案**。不要只選尾端 dev 段
+   單獨執行（空白 Maya 還沒把 `ThRigTools` 放進 `sys.path`，檔頭套件匯入會先失敗）。
+2. 實測 Maya 2027 Script Editor 執行已開啟檔案時：`__name__ == '__main__'`，但
+   `__file__` **不存在**（`None`），`__package__` 也是 `None`，frame 的
+   `co_filename` 是 `<maya console>`。因此 UI 檔：
+   - 檔頭有極薄 bootstrap（只在 `__name__ == '__main__' and not __package__` 時跑）：
+     用 MEL `$gLastFocusedCommandExecuter` ＋
+     `cmds.cmdScrollFieldExecuter(ctrl, q=True, filename=True)` 取得目前分頁檔名，
+     相對推回 `ThRigTools` 並加入 `sys.path`；若 `__file__` 存在（例如以 `exec(...,
+     {'__file__': path})` 執行）則優先使用。所有 repo 驗證／重載／開窗仍在
+     `ThRigTools/dev/thDevInstall.py`，UI 檔不複製重載邏輯。
+   - 尾端 `if __name__ == '__main__':` 呼叫共用 helper：
+     `from dev.thDevInstall import thDevRunUiF; thDevRunUiF('<tool_id>',
+     'thShow<Name>WindowF')`。正常被 `main.py` import 時 `__name__` 不是
+     `'__main__'`，檔頭 bootstrap 與尾端都不會執行、也不會開窗。
+3. `thDevRunUiF` 與 shelf 按鈕一樣：只 evict `thRigToolsFiles.<tool_id>` 與
+   `...<tool_id>UI`（含父套件屬性），不重載 `rig` 套件、不重啟 `ThUiMain`；會在原
+   `ThI18n` 單例上 `reloadCatalogsF()`（不 evict i18n 模組，避免既有 UI 綁定失聯），
+   首次在空白 Maya 直接執行時呼叫既有 `ThInitUi.initDataF()` 初始化字型／偏好／
+   `ThUiConfig.pxSize`／語系（`ThUiOther` 建構時再套 theme）；主工具 `ThUiMain`
+   已開著時沿用現有 instance、不開第二個主視窗。最後先關掉同標題舊 `ThUiOther`
+   再呼叫 `thShow<Name>WindowF()`，不會疊窗。
+4. 也可在 Script Editor 用 `thDevRunUiFileF(r"<repo>\ThRigTools\thRigToolsFiles\
+   th<Name>UI.py")`（由 UI 檔路徑推導 tool_id／repo root）或 `thDevRunUiF(
+   '<tool_id>', 'thShow<Name>WindowF')` 手動重載；改完核心／UI／catalog JSON
+   後重跑即可，不用重開 Maya 或重新安裝 rig 工具。
 
 原型期間**不改 `main.py`、共用 `install.py`**；確認操作、版面與測試都過關後，再依 §3
 步驟升格。獨立視窗要有版本標題與重用邏輯：標題帶 `__version__`、用 Qt property 記版本；
@@ -230,6 +264,7 @@ ui.thShowNewToolWindowF()      # 關閉用 ui.thCloseNewToolWindowF()
 | 名稱掃描 | `mayapy docs/tools/scan_names.py ThRigTools --csv .smoke-evidence/<主題>_<日期>/names.csv`，改到的 `.py` `broken=0` |
 | GUI 版面／快照 | 開 Maya：`test_ui_snapshot_gui.py`、`test_ui_panel_widths.py`（或 offscreen Qt）、`hidden_dim` 若有改列表；畫面截圖放 `.smoke-evidence/<主題>_<日期>/` |
 | 開發期 dev shelf（原型） | 執行 `ThRigTools/dev/install_<Name>.py` → shelf 多一顆 `DEV <WINDOW_TITLE>`（正式 `TH RIG TOOLS` 不變）→ 開 `ThUiOther` 原型窗 → 改 UI／核心檔按按鈕，舊同標題 dev 視窗關掉、新程式生效（不碰正式 `install.py`／`main.py`）→ 重跑 wrapper 只有一顆 dev 按鈕 → `thDevUninstallF('<tool_id>')` 只移除這顆按鈕與舊視窗 |
+| 開發期 Script Editor 直接執行 UI | 在 Script Editor 開啟 `thRigToolsFiles/th<Name>UI.py` 後執行整份檔案 → 空白 Maya 首次也能初始化 UI 並開 `ThUiOther` 原型窗 → 重跑不疊窗 → 改核心／UI／catalog 後重跑載到新模組 → 不重載 `rig`／不重啟 `ThUiMain` → 正常 import 不自動開窗 |
 | 實機安裝流程（升格後） | 刪 dev wrapper、`thDevUninstallF('<tool_id>')` 移除 dev shelf → 拖 `ThRigTools/install.py` 或 Script Editor 執行 → shelf 只有一顆 `TH RIG TOOLS` → 主視窗分頁出現新工具 → 右上 `+` 開 `ThUiOther` 副本 → 呼叫 `thShow<Name>WindowF()` 開獨立視窗 → 改檔再拖入，舊主視窗與舊獨立視窗都關掉、新程式生效 → `UI Size = 2` 與三語即時切換 |
 | commit | 訊息 `type(範圍): 說明`（functional UI 可帶版本號）；不把 `.smoke-evidence/` 或本機 `.maya-version` 進版控 |
 

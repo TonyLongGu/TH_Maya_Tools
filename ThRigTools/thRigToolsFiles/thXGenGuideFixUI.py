@@ -13,6 +13,12 @@ A) 獨立浮動視窗（開發期原型，也是升格後的獨立入口）::
     import thRigToolsFiles.thXGenGuideFixUI as ui
     ui.thShowXGenGuideFixWindowF()      # 關閉用 ui.thCloseXGenGuideFixWindowF()
 
+    開發時也可以在 Maya Script Editor「File > Open Script」開啟本檔後直接按
+    Ctrl+Enter／Execute 執行整份檔案：尾端 dev 段會呼叫共用
+    ``ThRigTools/dev/thDevInstall.py`` 的 ``thDevRunUiF`` 重載本工具核心／UI、
+    必要時初始化 UI、關舊同標題 ThUiOther 再開最新原型窗（詳見
+    docs/NEW_TOOL_GUIDE.md §2）。
+
 B) 併進主工具列::
 
     在 ``rig/ui/main.py`` 的 ``commonModeF`` 內加::
@@ -39,10 +45,33 @@ B) 併進主工具列::
 * 所有文字走語意 key ``xgen_guide_fix.ui.*``，三語 JSON catalog 同步加 key。
 """
 
+# Maya Script Editor 直接執行本檔時沒有 __package__／__file__；先用目前 Script
+# Editor 分頁的檔名把 repo 的 ThRigTools 加入 sys.path，讓套件匯入與尾端共用
+# dev runner 可用。所有路徑驗證／重載／開窗仍由 ThRigTools/dev/thDevInstall.py 負責。
+if __name__ == '__main__' and not __package__:  # pragma: no cover - 只在 Maya Script Editor 直接執行
+    import maya.cmds as _thDevCmds
+    import maya.mel as _thDevMel
+    import os as _thDevOs
+    import sys as _thDevSys
+    _thDevCtrl = _thDevMel.eval(
+        '$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter')
+    _thDevFile = globals().get('__file__')
+    if not _thDevFile and _thDevCtrl:
+        _thDevFile = _thDevCmds.cmdScrollFieldExecuter(
+            _thDevCtrl, q=True, filename=True)
+    if _thDevFile and _thDevOs.path.isfile(_thDevFile):
+        _thDevRoot = _thDevOs.path.dirname(_thDevOs.path.dirname(
+            _thDevOs.path.abspath(_thDevFile)))
+        if _thDevRoot not in _thDevSys.path:
+            _thDevSys.path.insert(0, _thDevRoot)
+
 try:  # 以套件成員載入（建議）
     from . import thXGenGuideFix as xg
-except ImportError:  # 以頂層模組載入（sys.path 指到 thRigToolsFiles）
-    import thXGenGuideFix as xg
+except ImportError:  # 直接執行或 sys.path 指到 ThRigTools 時
+    try:
+        from thRigToolsFiles import thXGenGuideFix as xg
+    except ImportError:  # 以頂層模組載入（sys.path 指到 thRigToolsFiles）
+        import thXGenGuideFix as xg
 
 try:
     from thRigToolsFiles.rig.ui.widgets import (
@@ -421,3 +450,12 @@ def thCloseXGenGuideFixWindowF():
             except RuntimeError:
                 continue
     _WINDOW = None
+
+
+# ------------------------------------------------------------------ dev 直接執行
+# 在 Maya Script Editor 以「開啟檔案後執行整份檔案」直接跑本檔時（__name__ 為
+# '__main__'），交給共用 dev runner 重載本工具核心／UI、必要時初始化 UI、關舊
+# 同標題視窗再開 ThUiOther；正常被 main.py 匯入時不會執行，也不會開窗。
+if __name__ == '__main__':
+    from dev.thDevInstall import thDevRunUiF
+    thDevRunUiF('thXGenGuideFix', 'thShowXGenGuideFixWindowF')

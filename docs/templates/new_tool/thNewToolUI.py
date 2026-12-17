@@ -18,6 +18,12 @@ A) 開發期原型（不改 main.py／共用 install.py，直接把同一個 too
     ui.thShowNewToolWindowF()
     # 關閉：ui.thCloseNewToolWindowF()
 
+    也可以把本檔複製到 ThRigTools/thRigToolsFiles/thNewToolUI.py 後，在 Maya
+    Script Editor「File > Open Script」開啟本檔、按 Ctrl+Enter／Execute 直接執行
+    整份檔案：尾端 dev 段會呼叫共用 ThRigTools/dev/thDevInstall.py 的
+    thDevRunUiF，重載本工具核心／UI、必要時初始化 UI、關舊同標題視窗再開
+    ThUiOther 原型窗（詳見 docs/NEW_TOOL_GUIDE.md §2）。
+
     要 dev shelf 按鈕時，另複製 docs/templates/new_tool/install_dev.py 到
     ThRigTools/dev/install_NewTool.py 並在 Maya 執行；它只呼叫共用
     ThRigTools/dev/thDevInstall.py，建立自己的 DEV <WINDOW_TITLE> 按鈕、每次重載最新
@@ -47,10 +53,33 @@ B) 確認後升格主工具列（先刪 dev wrapper／用 thDevUninstallF 移 de
 * 所有文字走語意 key ``newtool.ui.*``，三語 JSON catalog 同步加 key；不硬寫中文。
 """
 
+# Maya Script Editor 直接執行本檔時沒有 __package__／__file__；先用目前 Script
+# Editor 分頁的檔名把 repo 的 ThRigTools 加入 sys.path，讓套件匯入與尾端共用
+# dev runner 可用。所有路徑驗證／重載／開窗仍由 ThRigTools/dev/thDevInstall.py 負責。
+if __name__ == '__main__' and not __package__:  # pragma: no cover - 只在 Maya Script Editor 直接執行
+    import maya.cmds as _thDevCmds
+    import maya.mel as _thDevMel
+    import os as _thDevOs
+    import sys as _thDevSys
+    _thDevCtrl = _thDevMel.eval(
+        '$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter')
+    _thDevFile = globals().get('__file__')
+    if not _thDevFile and _thDevCtrl:
+        _thDevFile = _thDevCmds.cmdScrollFieldExecuter(
+            _thDevCtrl, q=True, filename=True)
+    if _thDevFile and _thDevOs.path.isfile(_thDevFile):
+        _thDevRoot = _thDevOs.path.dirname(_thDevOs.path.dirname(
+            _thDevOs.path.abspath(_thDevFile)))
+        if _thDevRoot not in _thDevSys.path:
+            _thDevSys.path.insert(0, _thDevRoot)
+
 try:  # 以套件成員載入（建議）
     from . import thNewTool as nt
-except ImportError:  # 以頂層模組載入（sys.path 指到 thRigToolsFiles）
-    import thNewTool as nt
+except ImportError:  # 直接執行或 sys.path 指到 ThRigTools 時
+    try:
+        from thRigToolsFiles import thNewTool as nt
+    except ImportError:  # 以頂層模組載入（sys.path 指到 thRigToolsFiles）
+        import thNewTool as nt
 
 try:
     from thRigToolsFiles.rig.ui.widgets import (
@@ -369,3 +398,12 @@ def thCloseNewToolWindowF():
             except RuntimeError:
                 continue
     _WINDOW = None
+
+
+# ------------------------------------------------------------------ dev 直接執行
+# 在 Maya Script Editor 以「開啟檔案後執行整份檔案」直接跑本檔時（__name__ 為
+# '__main__'），交給共用 dev runner 重載本工具核心／UI、必要時初始化 UI、關舊
+# 同標題視窗再開 ThUiOther；正常被 main.py 匯入時不會執行，也不會開窗。
+if __name__ == '__main__':
+    from dev.thDevInstall import thDevRunUiF
+    thDevRunUiF('thNewTool', 'thShowNewToolWindowF')

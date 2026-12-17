@@ -31,6 +31,9 @@ r"""開發期薄 wrapper 模板（thNewTool）：建立／更新 dev shelf 按�
        thDevUninstallF("thNewTool")
 
 升格後刪掉這個 wrapper、跑上面的 uninstall，再執行正式 ``ThRigTools/install.py``。
+開發時不想用 shelf 按鈕，也可在 Maya Script Editor 開啟 UI 檔後直接執行整份檔案；
+UI 檔尾端的 dev run 段呼叫同一個共用 helper（``thDevRunUiF``），不重載整個 rig、
+不重啟 ``ThUiMain``（詳見 docs/NEW_TOOL_GUIDE.md §2）。
 """
 
 import os

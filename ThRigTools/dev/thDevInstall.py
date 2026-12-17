@@ -1,22 +1,31 @@
 # -*- coding:utf-8 -*-
-r"""開發中工具（原型）的共用 dev shelf 安裝 helper（ThRigTools/dev/thDevInstall.py）。
+r"""開發中工具（原型）的共用 dev runner／shelf 安裝 helper（ThRigTools/dev/thDevInstall.py）。
 
 用途
 ----
-供 ``ThRigTools/dev/install_<Name>.py`` 這類薄 wrapper 呼叫，負責：
+供 ``ThRigTools/dev/install_<Name>.py`` 薄 wrapper 與 UI 檔尾端的 dev 直接執行段呼叫：
 
 * 在目前 Maya shelf 分頁建立／替換**只有這個 dev 工具自己的** shelf 按鈕
   （annotation 依 repo 慣例、圖示共用 ``thRigToolsFiles/files/icons/icon.png``）。
-* 每次按按鈕都從磁碟 fresh exec 本檔並重載該工具核心／UI 模組，關掉舊的同標題
-  獨立視窗，再呼叫 UI 模組的 ``thShow<Name>WindowF()`` 開 ``ThUiOther`` 原型窗。
+* 每次按按鈕或直接執行 UI 檔時，從磁碟 fresh exec／import 該工具核心／UI 模組，
+  只清這支工具相關模組快取並重載 i18n catalog，關掉舊的同標題獨立視窗，
+  再呼叫 UI 模組的 ``thShow<Name>WindowF()`` 開 ``ThUiOther`` 原型窗。
+* 首次在空白 Maya session 直接執行時，若 ``ThUiConfig``／i18n 尚未初始化，
+  呼叫既有 ``ThInitUi.initDataF()``；主工具 ``ThUiMain`` 已開著時沿用現有 instance，
+  不建立第二個主視窗，也不重載整個 rig 套件。
 * 重複執行 wrapper 安全替換自己的舊 dev shelf 按鈕，不會疊按鈕；不動正式
   ``TH RIG TOOLS`` 按鈕，也不修改 ``ThRigTools/install.py``／``rig/ui/main.py``。
 * 提供 ``thDevUninstallF``／``thDevUninstallAllF`` 移除 dev shelf 按鈕與對應舊視窗。
 
-用法（由薄 wrapper 呼叫，不直接寫在工具程式內）::
+用法（由薄 wrapper 或 UI 檔尾端呼叫）::
 
     from dev.thDevInstall import thDevInstallF
     thDevInstallF('thNewTool')
+
+    # UI 檔尾端（Maya Script Editor 直接執行整份 UI 檔時）：
+    if __name__ == '__main__':
+        from dev.thDevInstall import thDevRunUiF
+        thDevRunUiF('thNewTool', 'thShowNewToolWindowF')
 
     # 或由 Script Editor 移除 dev shelf 按鈕與舊視窗：
     from dev.thDevInstall import thDevUninstallF
@@ -28,6 +37,8 @@ r"""開發中工具（原型）的共用 dev shelf 安裝 helper（ThRigTools/de
   ``_closeOldWindowsF``，也不改 ``rig/ui/main.py`` 分頁。
 * 不清理整個 ``rig`` 套件或別支工具的快取；只清 ``thRigToolsFiles.<tool_id>`` 與
   ``thRigToolsFiles.<tool_id>UI``（含父套件屬性），避免污染正式工具。
+* 不 evict ``thRigToolsFiles.i18n`` 模組（會讓既有 rig UI 的單例／綁定失聯）；
+  改為在原單例上 ``reloadCatalogsF()``，讓 catalog JSON 改動立即生效。
 * 不把 ``thRigToolsFiles`` 資料夾本身放進 ``sys.path``，一律以套件名稱匯入，不讓
   ``th<Name>`` 以頂層模組名稱污染 sys.modules。
 * 不在 import 時碰 Maya／Qt；``maya``／PySide 都在函式內延遲載入，方便純 Python
@@ -46,6 +57,8 @@ import sys
 __all__ = [
     'thDevInstallF',
     'thDevRunF',
+    'thDevRunUiF',
+    'thDevRunUiFileF',
     'thDevUninstallF',
     'thDevUninstallAllF',
     'thDevFindShelfButtonsF',
@@ -353,6 +366,71 @@ def _buildShelfCommandF(tool_id, show_func_name, root):
     )
 
 
+def _ensureUiReadyF():
+    """首次直接執行時補做 UI 初始化；已開著主工具或已初始化就沿用現況。
+
+    空白 Maya session 直接執行 UI 檔時，``ThInitUi.preferences`` 還是空的、
+    ``ThUiConfig.pxSize`` 仍是預設值、語系也還沒讀偏好；這時呼叫既有
+    ``ThInitUi.initDataF()``（字型、偏好、pxSize、語系），避免一定要先開
+    ``ThUiMain``。主工具已開著（``ThUiMain.instanceCls`` 非 None）或偏好已載入時
+    不重跑初始化，也不建立第二個主視窗。catalog JSON 改動則在原 ``ThI18n`` 單例上
+    reload（不 evict i18n 模組），內容有變才發 ``languageChanged``。
+    """
+    widgets = sys.modules.get('thRigToolsFiles.rig.ui.widgets')
+    rig = sys.modules.get('thRigToolsFiles.rig')
+    source = rig or widgets
+    if source is None:
+        return {'initialized': False, 'main_open': False, 'skipped': True}
+    initCls = getattr(source, 'ThInitUi', None)
+    if initCls is None and widgets is not None:
+        initCls = getattr(widgets, 'ThInitUi', None)
+    mainCls = getattr(source, 'ThUiMain', None)
+    if mainCls is None and widgets is not None:
+        mainCls = getattr(widgets, 'ThUiMain', None)
+    mainOpen = bool(getattr(mainCls, 'instanceCls', None) is not None) \
+        if mainCls is not None else False
+    prefs = getattr(initCls, 'preferences', None) if initCls is not None else None
+    already = (isinstance(prefs, dict)
+               and 'Lang' in prefs and 'UI Size' in prefs)
+    initialized = False
+    if not already and not mainOpen and initCls is not None:
+        initCls.initDataF()
+        initialized = True
+    reloaded = False
+    i18nModule = sys.modules.get('thRigToolsFiles.i18n')
+    if i18nModule is not None and not initialized:
+        try:
+            service = i18nModule.ThI18n.instance()
+            before = dict(service.catalog())
+            service.reloadCatalogsF()
+            reloaded = True
+            if service.catalog() != before:
+                service.languageChanged.emit(service.language())
+        except Exception:
+            reloaded = False
+    return {
+        'initialized': initialized,
+        'main_open': mainOpen,
+        'catalog_reloaded': reloaded,
+    }
+
+
+def _prepareToolF(tool_id, show_func_name, cleanup_title_prefix, tools_root):
+    """共用流程：驗證 root → 重載本工具核心／UI → 解析入口 → 初始化 → 關舊窗。"""
+    tool_id = _validateToolIdF(tool_id)
+    root = _toolsRootF(tools_root)
+    oldTitlePrefix = _loadedTitlePrefixF(tool_id)
+    ui_module = _importFreshUiF(tool_id, root)
+    show_name, show_func, title_prefix = _resolveMetaF(
+        ui_module, tool_id, show_func_name, cleanup_title_prefix)
+    initInfo = _ensureUiReadyF()
+    closed = []
+    if oldTitlePrefix and oldTitlePrefix != title_prefix:
+        closed.extend(_closeDevWindowsF(oldTitlePrefix))
+    return (tool_id, root, ui_module, show_name, show_func,
+            title_prefix, closed, initInfo)
+
+
 def _defaultIconPathF(root):
     return '/'.join((root.rstrip('/'),) + _SHELF_ICON_PARTS)
 
@@ -377,14 +455,13 @@ def _createShelfButtonF(cmds, mel, tool_id, show_func_name, shelf_label,
 
 def thDevRunF(tool_id, show_func_name=None, cleanup_title_prefix=None,
               tools_root=None):
-    """shelf 按鈕入口：重載本工具核心／UI → 關舊同標題 dev 視窗 → 開原型窗。"""
-    tool_id = _validateToolIdF(tool_id)
-    root = _toolsRootF(tools_root)
-    ui_module = _importFreshUiF(tool_id, root)
-    show_name, show_func, title_prefix = _resolveMetaF(
-        ui_module, tool_id, show_func_name, cleanup_title_prefix)
+    """dev 入口：重載本工具核心／UI → 必要時初始化 UI → 關舊同標題視窗 → 開原型窗。"""
+    (tool_id, root, ui_module, show_name, show_func,
+     title_prefix, closedOld, initInfo) = _prepareToolF(
+        tool_id, show_func_name, cleanup_title_prefix, tools_root)
     closed, window = _openPrototypeF(
         ui_module, show_name, show_func, title_prefix)
+    closed = closedOld + closed
     print('[thDevInstall] %s -> %s() from %s' % (
         tool_id, show_name, getattr(ui_module, '__file__', '<unknown>')))
     return {
@@ -394,7 +471,51 @@ def thDevRunF(tool_id, show_func_name=None, cleanup_title_prefix=None,
         'title_prefix': title_prefix,
         'closed': closed,
         'window': window,
+        'init': initInfo,
     }
+
+
+def thDevRunUiF(tool_id, show_func_name=None, cleanup_title_prefix=None,
+                tools_root=None):
+    """Script Editor 直接執行 UI 檔時的共用入口（與 dev shelf 按鈕共用 thDevRunF）。
+
+    tool_id: 核心模組檔名（例 ``thXGenGuideFix``）；show_func_name 預設自動推成
+        ``thShow<Name>WindowF``，也可明確傳入（例 ``thShowXGenGuideFixWindowF``）。
+    """
+    return thDevRunF(
+        tool_id, show_func_name=show_func_name,
+        cleanup_title_prefix=cleanup_title_prefix, tools_root=tools_root)
+
+
+def thDevRunUiFileF(ui_file, show_func_name=None, cleanup_title_prefix=None,
+                    tools_root=None):
+    """由 UI 檔路徑（``thRigToolsFiles/th<Name>UI.py``）推導 tool_id／root 後執行。"""
+    if not isinstance(ui_file, str) or not ui_file.strip():
+        raise ValueError('ui_file must be a non-empty path')
+    path = _normalizePathF(ui_file)
+    if not os.path.isfile(path):
+        raise IOError('Cannot find UI file: %s' % path)
+    base = os.path.basename(path)
+    if (not base.startswith('th') or not base.endswith('UI.py')
+            or len(base) <= 7):
+        raise ValueError('UI file must be named th<Name>UI.py: %s' % base)
+    tool_id = _validateToolIdF(base[:-5])
+    parentDir = os.path.dirname(path)
+    if os.path.basename(parentDir) != 'thRigToolsFiles':
+        raise ValueError(
+            'UI file must live under thRigToolsFiles: %s' % path)
+    if tools_root:
+        root = _toolsRootF(tools_root)
+        expected = _normalizePathF(
+            os.path.join(root, 'thRigToolsFiles', base))
+        if path.lower() != expected.lower():
+            raise ValueError(
+                'UI file does not match tools_root: %s' % path)
+    else:
+        root = _toolsRootF(os.path.dirname(parentDir))
+    return thDevRunF(
+        tool_id, show_func_name=show_func_name,
+        cleanup_title_prefix=cleanup_title_prefix, tools_root=root)
 
 
 def thDevInstallF(tool_id, show_func_name=None, shelf_label=None,
@@ -410,12 +531,10 @@ def thDevInstallF(tool_id, show_func_name=None, shelf_label=None,
     icon: 圖示路徑；預設共用 ``thRigToolsFiles/files/icons/icon.png``。
     tools_root: ThRigTools 路徑（測試可指定暫存 repo；預設由本檔位置推算）。
     """
-    tool_id = _validateToolIdF(tool_id)
-    root = _toolsRootF(tools_root)
+    (tool_id, root, ui_module, show_name, show_func,
+     title_prefix, closedOld, initInfo) = _prepareToolF(
+        tool_id, show_func_name, cleanup_title_prefix, tools_root)
     cmds, mel = _mayaF()
-    ui_module = _importFreshUiF(tool_id, root)
-    show_name, show_func, title_prefix = _resolveMetaF(
-        ui_module, tool_id, show_func_name, cleanup_title_prefix)
     if shelf_label is None:
         shelf_label = 'DEV %s' % title_prefix
     if not isinstance(shelf_label, str) or not shelf_label.strip():
@@ -427,6 +546,7 @@ def thDevInstallF(tool_id, show_func_name=None, shelf_label=None,
         cmds, mel, tool_id, show_name, shelf_label, icon_path, root)
     closed, window = _openPrototypeF(
         ui_module, show_name, show_func, title_prefix)
+    closed = closedOld + closed
     print('[thDevInstall] installed shelf button %r -> %s()' % (
         shelf_label, show_name))
     return {
@@ -439,6 +559,7 @@ def thDevInstallF(tool_id, show_func_name=None, shelf_label=None,
         'title_prefix': title_prefix,
         'closed': closed,
         'window': window,
+        'init': initInfo,
     }
 
 

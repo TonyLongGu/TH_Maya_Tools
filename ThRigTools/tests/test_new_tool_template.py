@@ -32,6 +32,8 @@ DEV_HELPER_PATH = os.path.join(TH_TOOLS_DIR, 'dev', 'thDevInstall.py')
 WIDGETS_PATH = os.path.join(
     TH_TOOLS_DIR, 'thRigToolsFiles', 'rig', 'ui', 'widgets.py')
 GUIDE_PATH = os.path.join(REPO_DIR, 'docs', 'NEW_TOOL_GUIDE.md')
+REAL_XGEN_UI_PATH = os.path.join(
+    TH_TOOLS_DIR, 'thRigToolsFiles', 'thXGenGuideFixUI.py')
 UI_STYLE_PATH = os.path.join(REPO_DIR, 'docs', 'UI_STYLE.md')
 WORKFLOW_PATH = os.path.join(REPO_DIR, 'docs', 'WORKFLOW.md')
 IMPORTABLE_PATH = os.path.join(
@@ -260,6 +262,51 @@ class TestNewToolTemplate(unittest.TestCase):
                 joined = '\n'.join(errors)
                 self.assertTrue(errors, '%s 應該被 checker 抓到' % label)
                 self.assertIn(expected, joined, errors)
+
+    def test_ui_dev_run_section_is_main_guarded_and_uses_shared_helper(self):
+        import re
+        targets = (
+            (TEMPLATE_UI, 'thNewTool', 'thShowNewToolWindowF'),
+            (REAL_XGEN_UI_PATH, 'thXGenGuideFix', 'thShowXGenGuideFixWindowF'),
+        )
+        for path, toolId, showName in targets:
+            source = _readF(path)
+            tree = ast.parse(source, path)
+            self.assertIn(
+                "if __name__ == '__main__':", source,
+                '%s 缺少尾端 dev run 區段' % path)
+            self.assertIn(
+                "thDevRunUiF(%r, %r)" % (toolId, showName), source,
+                '%s 未用共用 thDevRunUiF 一行呼叫' % path)
+            self.assertIn('from dev.thDevInstall import thDevRunUiF', source)
+            # dev run helper 呼叫只能在 module-level 的 __name__ == '__main__' 區塊內
+            guardedCalls = []
+            topLevelCalls = []
+            for node in tree.body:
+                if not isinstance(node, ast.If):
+                    for sub in ast.walk(node):
+                        if (isinstance(sub, ast.Call)
+                                and self.checker._funcNameF(sub.func) == 'thDevRunUiF'):
+                            topLevelCalls.append(sub)
+                    continue
+                testSrc = ast.get_source_segment(source, node.test) or ''
+                for sub in ast.walk(node):
+                    if (isinstance(sub, ast.Call)
+                            and self.checker._funcNameF(sub.func) == 'thDevRunUiF'):
+                        if '__name__' in testSrc and '__main__' in testSrc:
+                            guardedCalls.append(sub)
+                        else:
+                            topLevelCalls.append(sub)
+            self.assertEqual(topLevelCalls, [],
+                             '%s dev runner 不可在正常 import 時觸發' % path)
+            self.assertTrue(guardedCalls,
+                            '%s dev runner 呼叫未包在 __name__ == __main__ 守衛內' % path)
+            # 檔頭必須有 Script Editor 無 __file__ 的 bootstrap，且也只在 __main__ 跑
+            bootstrap = re.search(
+                r"if __name__ == '__main__' and not __package__:", source)
+            self.assertIsNotNone(bootstrap, '%s 缺少 Script Editor bootstrap' % path)
+            self.assertIn('cmdScrollFieldExecuter', source)
+            self.assertIn('$gLastFocusedCommandExecuter', source)
 
     def test_catalog_key_check_is_not_vacuous(self):
         # 不給 catalog（template=False）：模板的 key 不在正式 catalog，應報缺 key
@@ -542,6 +589,13 @@ class TestWorkflowDocsLinks(unittest.TestCase):
         self.assertIn('dev', importable.lower())
         self.assertIn('install_dev.py', importable)
         self.assertIn('install_dev.py', _readF(README_PATH))
+        # Script Editor 直接執行 UI 檔的 dev run 流程與共用 helper 要有文件
+        self.assertIn('thDevRunUiF', guide)
+        self.assertIn('thDevRunUiFileF', guide)
+        self.assertIn('File > Open Script', guide)
+        self.assertIn('__file__', guide)
+        self.assertIn('__name__', guide)
+        self.assertIn('cmdScrollFieldExecuter', guide)
 
 
 if __name__ == '__main__':

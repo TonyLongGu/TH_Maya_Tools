@@ -497,6 +497,186 @@ class TestDevInstallerHelper(_DevHelperTestBase):
         self.assertEqual(self.repo.sharedSnapshot(), before)
 
 
+class TestDevRunnerHelper(_DevHelperTestBase):
+
+    def _installSentinelRigF(self, preferences=None, mainOpen=False,
+                             initRaises=False):
+        rig = types.ModuleType('thRigToolsFiles.rig')
+
+        class _InitUi(object):
+            pass
+
+        _InitUi.preferences = {} if preferences is None else preferences
+        _InitUi.calls = []
+
+        @classmethod
+        def initDataF(cls):
+            _InitUi.calls.append(1)
+            if initRaises:
+                raise AssertionError('initDataF must not be called')
+            cls.preferences = {'Lang': 'zh_TW', 'UI Size': 1}
+
+        _InitUi.initDataF = initDataF
+
+        class _MainUi(object):
+            instanceCls = object() if mainOpen else None
+
+            def __init__(self):
+                raise AssertionError('dev runner must not create ThUiMain')
+
+        rig.ThInitUi = _InitUi
+        rig.ThUiMain = _MainUi
+        sys.modules['thRigToolsFiles.rig'] = rig
+        self.addCleanup(sys.modules.pop, 'thRigToolsFiles.rig', None)
+        return rig, _InitUi, _MainUi
+
+    def _installSentinelI18nF(self):
+        mod = types.ModuleType('thRigToolsFiles.i18n')
+
+        class _Signal(object):
+            def __init__(self):
+                self.emitted = []
+
+            def emit(self, *args):
+                self.emitted.append(args)
+
+        class _ThI18n(object):
+            _inst = None
+
+            def __init__(self):
+                self._catalog = {'k': 'v1'}
+                self.reloadCalls = 0
+                self.languageChanged = _Signal()
+
+            @classmethod
+            def instance(cls):
+                if cls._inst is None:
+                    cls._inst = cls()
+                return cls._inst
+
+            def catalog(self):
+                return self._catalog
+
+            def reloadCatalogsF(self):
+                self.reloadCalls += 1
+                self._catalog = {'k': 'v2'}
+
+            def language(self):
+                return 'zh_TW'
+
+        mod.ThI18n = _ThI18n
+        sys.modules['thRigToolsFiles.i18n'] = mod
+        self.addCleanup(sys.modules.pop, 'thRigToolsFiles.i18n', None)
+        return mod, _ThI18n.instance()
+
+    def test_run_ui_reloads_only_tool_and_catalog_without_evicting_rig(self):
+        rig, _init, _main = self._installSentinelRigF(
+            preferences={'Lang': 'zh_TW', 'UI Size': 1})
+        i18nMod, i18n = self._installSentinelI18nF()
+        other = types.ModuleType('thRigToolsFiles.thOtherTool')
+        otherUi = types.ModuleType('thRigToolsFiles.thOtherToolUI')
+        sys.modules['thRigToolsFiles.thOtherTool'] = other
+        sys.modules['thRigToolsFiles.thOtherToolUI'] = otherUi
+        self.addCleanup(sys.modules.pop, 'thRigToolsFiles.thOtherTool', None)
+        self.addCleanup(sys.modules.pop, 'thRigToolsFiles.thOtherToolUI', None)
+        parent = sys.modules['thRigToolsFiles']
+        parent.rig = rig
+        parent.i18n = i18nMod
+        parent.thOtherTool = other
+        parent.thOtherToolUI = otherUi
+
+        result = self.helper.thDevRunUiF(
+            self.repo.tool_id, 'thShowDevDummyToolWindowF',
+            tools_root=self.repo.root)
+
+        self.assertEqual(result['status'], 'ok')
+        self.assertEqual(result['tool_id'], self.repo.tool_id)
+        self.assertEqual(result['show_func'], 'thShowDevDummyToolWindowF')
+        self.assertEqual(result['title_prefix'], 'Dev Dummy')
+        self.assertEqual(result['closed'], [])
+        self.assertEqual(self.repo.readLogLines(), ['ui-v1|core-v1'])
+        self.assertEqual(
+            sys.modules['thRigToolsFiles.rig'], rig)
+        self.assertEqual(
+            sys.modules['thRigToolsFiles.i18n'], i18nMod)
+        self.assertIs(sys.modules['thRigToolsFiles.thOtherTool'], other)
+        self.assertIs(sys.modules['thRigToolsFiles.thOtherToolUI'], otherUi)
+        self.assertIs(parent.rig, rig)
+        self.assertIs(parent.i18n, i18nMod)
+        self.assertIs(parent.thOtherTool, other)
+        self.assertIs(parent.thOtherToolUI, otherUi)
+        self.assertEqual(i18n.reloadCalls, 1)
+        self.assertEqual(i18n.languageChanged.emitted, [('zh_TW',)])
+        self.assertEqual(
+            sys.path[0], self.repo.root.replace('\\', '/'))
+        self.assertEqual(
+            sys.modules['thRigToolsFiles.' + self.repo.tool_id].VALUE,
+            'core-v1')
+        self.assertEqual(
+            sys.modules['thRigToolsFiles.' + self.repo.tool_id + 'UI'].LOAD_MARK,
+            'ui-v1')
+
+    def test_run_ui_first_use_initializes_ui_once_without_main_window(self):
+        _rig, initCls, mainCls = self._installSentinelRigF(preferences={})
+        result = self.helper.thDevRunUiF(
+            self.repo.tool_id, tools_root=self.repo.root)
+        self.assertEqual(initCls.calls, [1])
+        self.assertTrue(result['init']['initialized'])
+        self.assertFalse(result['init']['main_open'])
+        self.assertIsNone(mainCls.instanceCls)
+        # 第二次已初始化：不重跑 initDataF
+        result2 = self.helper.thDevRunUiF(
+            self.repo.tool_id, tools_root=self.repo.root)
+        self.assertEqual(initCls.calls, [1])
+        self.assertFalse(result2['init']['initialized'])
+
+    def test_run_ui_keeps_open_main_and_does_not_init_twice(self):
+        _rig, initCls, mainCls = self._installSentinelRigF(
+            preferences={}, mainOpen=True, initRaises=True)
+        originalMain = mainCls.instanceCls
+        result = self.helper.thDevRunUiF(
+            self.repo.tool_id, tools_root=self.repo.root)
+        self.assertEqual(initCls.calls, [])
+        self.assertTrue(result['init']['main_open'])
+        self.assertFalse(result['init']['initialized'])
+        self.assertIs(mainCls.instanceCls, originalMain)
+
+    def test_run_ui_file_derives_tool_and_rejects_bad_paths(self):
+        result = self.helper.thDevRunUiFileF(
+            self.repo.ui_path, tools_root=self.repo.root)
+        self.assertEqual(result['tool_id'], self.repo.tool_id)
+        self.assertEqual(self.repo.readLogLines(), ['ui-v1|core-v1'])
+
+        badName = os.path.join(self.repo.pkg, 'badUI.py')
+        _writeF(badName, '# bad name\n')
+        with self.assertRaises(ValueError):
+            self.helper.thDevRunUiFileF(badName)
+        outside = os.path.join(self.repo.root, 'thDevDummyToolUI.py')
+        _writeF(outside, '# outside package\n')
+        with self.assertRaises(ValueError):
+            self.helper.thDevRunUiFileF(outside)
+        with self.assertRaises(IOError):
+            self.helper.thDevRunUiFileF(
+                os.path.join(self.repo.pkg, 'thMissingUI.py'))
+        otherRoot = os.path.join(self.repo.tmp, 'OtherThRigTools')
+        os.makedirs(os.path.join(otherRoot, 'thRigToolsFiles'))
+        with self.assertRaises(ValueError):
+            self.helper.thDevRunUiFileF(
+                self.repo.ui_path, tools_root=otherRoot)
+
+    def test_run_ui_closes_same_title_window_without_touching_main(self):
+        oldDev = _FakeWindow('Dev Dummy v0.1.0')
+        official = _FakeWindow('TH RIG TOOLS')
+        other = _FakeWindow('Other Tool v1')
+        self.windows.extend([oldDev, official, other])
+        result = self.helper.thDevRunUiF(
+            self.repo.tool_id, tools_root=self.repo.root)
+        self.assertEqual(result['closed'], ['Dev Dummy v0.1.0'])
+        self.assertEqual((oldDev.closed, oldDev.deleted), (1, 1))
+        self.assertEqual((official.closed, official.deleted), (0, 0))
+        self.assertEqual((other.closed, other.deleted), (0, 0))
+
+
 class TestDevWrapperTemplate(unittest.TestCase):
 
     def test_dev_helper_and_wrapper_template_files_exist(self):
