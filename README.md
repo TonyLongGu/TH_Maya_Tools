@@ -92,8 +92,15 @@ Th_Maya_Tools/
       files/                    圖示、json 設定、.ma 範例場景、翻譯檔、字型
   _other/                       獨立小工具
   docs/                         開發文件（導覽、規格、驗收紀錄）
-  docs/tools/                   開發輔助腳本（索引產生器、smoke 腳本）
+    NEW_TOOL_GUIDE.md           新工具開發流程／規則入口
+    UI_STYLE.md                 工具 UI 版型規範
+    templates/new_tool/         新工具可複製骨架（thNewTool.py／thNewToolUI.py）
+  docs/tools/                   開發輔助腳本（索引產生器、new_tool_check、smoke 腳本）
 ```
+
+新增工具請先讀 [`docs/NEW_TOOL_GUIDE.md`](docs/NEW_TOOL_GUIDE.md)（流程、三檔實況、
+模板與交付關卡）與 [`docs/UI_STYLE.md`](docs/UI_STYLE.md)（版型與 i18n 規範）；
+骨架在 `docs/templates/new_tool/`，靜態檢查 `python docs/tools/new_tool_check.py th<Name>`。
 
 ## 測試
 

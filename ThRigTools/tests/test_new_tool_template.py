@@ -1,0 +1,426 @@
+# -*- coding:utf-8 -*-
+"""新工具指南／模板／靜態檢查器的契約測試（純 Python，不需要 Maya／Qt）。
+
+釘住四件事：
+1. docs/templates/new_tool/thNewTool.py 與 thNewToolUI.py 是可 compile 的正式 .py，
+   結構、框架符號、i18n named placeholder、無硬寫中文都符合 NEW_TOOL_GUIDE。
+2. docs/tools/new_tool_check.py 不是空殼：對模板 PASS，對刻意破壞的模板副本
+   （mutation）要轉紅；catalog key 檢查與升格 main/install 一致性也要真的會抓。
+3. 模板留在 docs/templates，不可放進 thRigToolsFiles（會被安裝包帶走／被 i18n 掃描）。
+4. 流程入口文件互相連得到 GUIDE，且已修正舊 legacy install／ThLanguage／舊按鈕名稱的漂移。
+"""
+
+import ast
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
+TH_TOOLS_DIR = os.path.dirname(TESTS_DIR)
+REPO_DIR = os.path.dirname(TH_TOOLS_DIR)
+CHECKER_PATH = os.path.join(REPO_DIR, 'docs', 'tools', 'new_tool_check.py')
+TEMPLATE_DIR = os.path.join(REPO_DIR, 'docs', 'templates', 'new_tool')
+TEMPLATE_CORE = os.path.join(TEMPLATE_DIR, 'thNewTool.py')
+TEMPLATE_UI = os.path.join(TEMPLATE_DIR, 'thNewToolUI.py')
+WIDGETS_PATH = os.path.join(
+    TH_TOOLS_DIR, 'thRigToolsFiles', 'rig', 'ui', 'widgets.py')
+GUIDE_PATH = os.path.join(REPO_DIR, 'docs', 'NEW_TOOL_GUIDE.md')
+UI_STYLE_PATH = os.path.join(REPO_DIR, 'docs', 'UI_STYLE.md')
+WORKFLOW_PATH = os.path.join(REPO_DIR, 'docs', 'WORKFLOW.md')
+IMPORTABLE_PATH = os.path.join(
+    REPO_DIR, 'docs', 'tools', 'IMPORTABLE_TOOLBOX.md')
+README_PATH = os.path.join(REPO_DIR, 'README.md')
+
+# rig.ui.widgets 會從 _boot／core 星號匯入這些公開名字，不在 widgets.py 本體定義。
+_WIDGET_REEXPORTS = {
+    'QtCore', 'QtGui', 'QtWidgets', 'tr', 'ThI18n', 'ThUiConfig',
+    'bindText', 'setKeyText', 'bindCallback', 'addTrItem', 'addLabelItem',
+    'setItemKeyText', 'registerTrWidget', 'unbindWidget', 'clearBindingsF',
+    'thTrLabelF', 'thTrGroupBoxF', 'thTrCheckBoxF', 'thTrRadioButtonF',
+    'thTrListItemF', 'isTrKeyF',
+}
+
+
+def _loadCheckerF():
+    spec = importlib.util.spec_from_file_location('new_tool_check', CHECKER_PATH)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _readF(path):
+    with open(path, 'r', encoding='utf-8') as handle:
+        return handle.read()
+
+
+def _topLevelNamesF(path):
+    tree = ast.parse(_readF(path), path)
+    return {n.name for n in tree.body
+            if isinstance(n, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))}
+
+
+def _widgetNamesF(tree):
+    names = set()
+    for node in tree.body:
+        if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            names.add(node.name)
+    return names
+
+
+def _writeF(path, content):
+    with open(path, 'w', encoding='utf-8', newline='\n') as handle:
+        handle.write(content)
+
+
+class TestNewToolTemplate(unittest.TestCase):
+
+    def setUp(self):
+        self.checker = _loadCheckerF()
+
+    # ------------------------------------------------------------ 模板本身
+
+    def test_template_files_exist_and_compile(self):
+        for path in (TEMPLATE_CORE, TEMPLATE_UI, CHECKER_PATH):
+            self.assertTrue(os.path.isfile(path), path)
+        for path in (TEMPLATE_CORE, TEMPLATE_UI):
+            source = _readF(path)
+            compile(source, path, 'exec')
+            tree = ast.parse(source, path)
+            self.assertTrue(ast.get_docstring(tree), '%s 沒有 docstring' % path)
+
+    def test_template_is_not_shipped_inside_package(self):
+        for name in ('thNewTool.py', 'thNewToolUI.py'):
+            self.assertFalse(
+                os.path.exists(os.path.join(TH_TOOLS_DIR, 'thRigToolsFiles', name)),
+                '模板 %s 不可放進 thRigToolsFiles（會進安裝包、被 i18n 掃描）' % name)
+
+    def test_template_passes_checker_and_cli(self):
+        errors = self.checker.checkFilesF(
+            TEMPLATE_CORE, TEMPLATE_UI, repoRoot=REPO_DIR, template=True,
+            prefix='newtool', stage='prototype')
+        self.assertEqual(errors, [], errors)
+        result = subprocess.run(
+            [sys.executable, CHECKER_PATH, TEMPLATE_CORE,
+             '--ui', TEMPLATE_UI, '--template', '--prefix', 'newtool'],
+            cwd=REPO_DIR, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, encoding='utf-8', errors='replace')
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn('SUMMARY errors=0 status=PASS', result.stdout)
+
+    def test_template_structure_and_framework_symbols(self):
+        coreSrc = _readF(TEMPLATE_CORE)
+        uiSrc = _readF(TEMPLATE_UI)
+        coreTree = ast.parse(coreSrc, TEMPLATE_CORE)
+        uiTree = ast.parse(uiSrc, TEMPLATE_UI)
+
+        coreDoc = ast.get_docstring(coreTree) or ''
+        for token in ('用途', '用法', '不做的事'):
+            self.assertIn(token, coreDoc)
+        coreAssigns = {
+            target.id for node in coreTree.body if isinstance(node, ast.Assign)
+            for target in node.targets if isinstance(target, ast.Name)
+        }
+        self.assertIn('__version__', coreAssigns)
+        self.assertIn('__all__', coreAssigns)
+        self.assertIn('thNewToolApplyF', _topLevelNamesF(TEMPLATE_CORE))
+        self.assertIn('undoInfo(openChunk=True', coreSrc)
+        self.assertIn('closeChunk=True', coreSrc)
+
+        self.assertIn('ThUiToolBoxNewTool', _topLevelNamesF(TEMPLATE_UI))
+        for func in ('thShowNewToolWindowF', 'thCloseNewToolWindowF'):
+            self.assertIn(func, _topLevelNamesF(TEMPLATE_UI))
+        for token in (
+                'class ThUiToolBoxNewTool(ThUiToolBox)',
+                "label_key='newtool.ui.new_tool.title'",
+                'self.topBotton.connShowOtherWinF(self.__class__)',
+                '_runF', '_resetF',
+                'thUiSectionF(',
+                'ThUiFormLayout(',
+                'thTrLabelF(',
+                'ThUiFieldLabel(',
+                'ThUiSeparationLine(',
+                'thUiButtonRowF(',
+                'ThUiLabelAnnotation(',
+                'ThUiOther(',
+                'ThUiConfig.pxF(',
+                'setKeyText(',
+                'addTrItem(',
+                'bindCallback(',
+                'bindCallback(self, self._onLanguageChangedF)',
+                'TOOL_LOG_PREFIX = \'[thNewTool]\'',
+                'topLevelWidgets',
+                'deleteLater'):
+            self.assertIn(token, uiSrc, '模板 UI 缺少：%s' % token)
+        # 模板從 widgets 匯入的名字必須真的存在（widgets.py 定義或 _boot/core 轉出）
+        widgetsTree = ast.parse(_readF(WIDGETS_PATH), WIDGETS_PATH)
+        available = _widgetNamesF(widgetsTree) | _WIDGET_REEXPORTS
+        imported = []
+        for node in ast.walk(uiTree):
+            if (isinstance(node, ast.ImportFrom)
+                    and node.module == 'thRigToolsFiles.rig.ui.widgets'):
+                imported.extend(alias.name for alias in node.names)
+        self.assertTrue(imported)
+        missing = sorted(set(imported) - available)
+        self.assertEqual(missing, [], '模板匯入不存在的框架符號：%s' % missing)
+
+    def test_template_keys_use_named_placeholders_and_prefix(self):
+        coreSrc = _readF(TEMPLATE_CORE)
+        uiSrc = _readF(TEMPLATE_UI)
+        keys = [key for _lineno, key in self.checker.extractKeysF(coreSrc)]
+        keys += [key for _lineno, key in self.checker.extractKeysF(uiSrc)]
+        self.assertTrue(keys)
+        self.assertTrue(all(key.startswith('newtool.') for key in keys), keys)
+        self.assertTrue(any('.core.' in key for key in keys))
+        self.assertTrue(any('.ui.' in key for key in keys))
+        # tr 呼叫只能用 named placeholder kwargs（p0=...），不可帶位置格式化參數
+        for source in (coreSrc, uiSrc):
+            for node in ast.walk(ast.parse(source)):
+                if (isinstance(node, ast.Call)
+                        and self.checker._funcNameF(node.func) == 'tr'
+                        and node.args and isinstance(node.args[0], ast.Constant)):
+                    self.assertEqual(len(node.args), 1,
+                                     'tr() 只可帶 key 位置參數：%r' % node.args[0].value)
+                    for kw in node.keywords:
+                        self.assertNotEqual(kw.arg, None)
+
+    # ------------------------------------------------------------ 檢查器會抓錯
+
+    def test_raw_cjk_scanner_is_not_vacuous(self):
+        sample = "x = '硬寫中文'\ny = tr('some.key')\n"
+        bad = self.checker.findRawCjkStringsF(sample)
+        self.assertEqual([text for _line, text in bad], ['硬寫中文'])
+        allowed = (
+            '"""docstring 中文"""\n'
+            'def fF():\n'
+            '    raise ValueError("例外中文")\n')
+        self.assertEqual(self.checker.findRawCjkStringsF(allowed), [])
+
+    def _mutateAndCheckF(self, coreMutate=None, uiMutate=None):
+        tmp = tempfile.mkdtemp(prefix='new_tool_tpl_')
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        coreSrc = _readF(TEMPLATE_CORE)
+        uiSrc = _readF(TEMPLATE_UI)
+        if coreMutate is not None:
+            coreSrc = coreMutate(coreSrc)
+        if uiMutate is not None:
+            uiSrc = uiMutate(uiSrc)
+        corePath = os.path.join(tmp, 'thNewTool.py')
+        uiPath = os.path.join(tmp, 'thNewToolUI.py')
+        _writeF(corePath, coreSrc)
+        _writeF(uiPath, uiSrc)
+        return self.checker.checkFilesF(
+            corePath, uiPath, repoRoot=REPO_DIR, template=True,
+            prefix='newtool', stage='prototype')
+
+    def test_mutation_rejected_cases(self):
+        cases = [
+            ('硬寫中文', None,
+             lambda s: s.replace(
+                 "self._printF(tr('newtool.ui.new_tool.options_reset_scene_unchanged'))",
+                 "self._printF('硬寫中文')"),
+             '硬寫中文'),
+            ('舊 i18n API', None,
+             lambda s: s + "\nLEGACY_NAME = 'ThLanguage'\n", '舊 i18n'),
+            ('非狀態色 setStyleSheet', None,
+             lambda s: s.replace(
+                 '        self._buildUiF()\n',
+                 "        self._buildUiF()\n        self.setStyleSheet('color: red;')\n"),
+             'setStyleSheet'),
+            ('缺少 connShowOtherWinF', None,
+             lambda s: s.replace(
+                 '        self.topBotton.connShowOtherWinF(self.__class__)\n', ''),
+             'connShowOtherWinF'),
+            ('key 前綴／格式', None,
+             lambda s: s.replace('newtool.ui.new_tool.title', 'BadKey'),
+             'key 不符'),
+            ('缺少 __version__', lambda s: s.replace(
+                '__version__ = "0.1.0"\n', ''), None, '__version__'),
+            ('直接 QGroupBox', None,
+             lambda s: s.replace(
+                 '        self._helpSectionF()\n',
+                 '        self._helpSectionF()\n        QtWidgets.QGroupBox()\n'),
+             '禁止直接建立 QGroupBox'),
+            ('本機絕對路徑', None,
+             lambda s: s + "\nBAD_PATH = r'" + 'C' + ':' + '\\Users' + '\\' + "demo'\n",
+             '絕對路徑'),
+        ]
+        for label, coreMutate, uiMutate, expected in cases:
+            with self.subTest(case=label):
+                errors = self._mutateAndCheckF(coreMutate, uiMutate)
+                joined = '\n'.join(errors)
+                self.assertTrue(errors, '%s 應該被 checker 抓到' % label)
+                self.assertIn(expected, joined, errors)
+
+    def test_catalog_key_check_is_not_vacuous(self):
+        # 不給 catalog（template=False）：模板的 key 不在正式 catalog，應報缺 key
+        errors = self.checker.checkFilesF(
+            TEMPLATE_CORE, TEMPLATE_UI, repoRoot=REPO_DIR, template=False,
+            prefix='newtool', stage='prototype')
+        self.assertTrue(any('未同步到三語 catalog' in err for err in errors), errors)
+        # 建一份含齊 key 與對應 named placeholder 的暫存 catalog：key 檢查應通過
+        keys = [k for _line, k in self.checker.extractKeysF(_readF(TEMPLATE_CORE))]
+        keys += [k for _line, k in self.checker.extractKeysF(_readF(TEMPLATE_UI))]
+        tmp = tempfile.mkdtemp(prefix='new_tool_cat_')
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        values = {key: 'placeholder' for key in keys}
+        values.update({
+            'newtool.core.message.moved_d_objects_fmt': '{p0} {p1}',
+            'newtool.ui.new_tool.running_fmt': '{p0} {p1}',
+            'newtool.ui.new_tool.failed_fmt': '{p0}',
+            'newtool.ui.new_tool.done_fmt': '{p0} {p1}',
+        })
+        for lang in ('zh_TW', 'zh_CN', 'en'):
+            _writeF(os.path.join(tmp, lang + '.json'),
+                    json.dumps(values, ensure_ascii=False))
+        errors = self.checker.checkFilesF(
+            TEMPLATE_CORE, TEMPLATE_UI, repoRoot=REPO_DIR, template=False,
+            prefix='newtool', stage='prototype', catalogDir=tmp)
+        self.assertEqual(errors, [], errors)
+
+    def test_template_compatible_with_latest_i18n_validation(self):
+        """與最新 main（b5d3055）的 catalog／呼叫端 named placeholder 驗證相容。"""
+        if TH_TOOLS_DIR not in sys.path:
+            sys.path.insert(0, TH_TOOLS_DIR)
+        from thRigToolsFiles.i18n import catalog as catalogMod
+        keys = [k for _line, k in self.checker.extractKeysF(_readF(TEMPLATE_CORE))]
+        keys += [k for _line, k in self.checker.extractKeysF(_readF(TEMPLATE_UI))]
+        values = {key: 'placeholder' for key in keys}
+        values.update({
+            'newtool.core.message.moved_d_objects_fmt': '{p0} {p1}',
+            'newtool.ui.new_tool.running_fmt': '{p0} {p1}',
+            'newtool.ui.new_tool.failed_fmt': '{p0}',
+            'newtool.ui.new_tool.done_fmt': '{p0} {p1}',
+        })
+        tmp = tempfile.mkdtemp(prefix='new_tool_i18n_')
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        catDir = os.path.join(tmp, 'catalogs')
+        srcDir = os.path.join(tmp, 'src')
+        os.makedirs(catDir)
+        os.makedirs(srcDir)
+        for lang in ('zh_TW', 'zh_CN', 'en'):
+            _writeF(os.path.join(catDir, lang + '.json'),
+                    json.dumps(values, ensure_ascii=False))
+        _writeF(os.path.join(srcDir, 'thNewTool.py'), _readF(TEMPLATE_CORE))
+        _writeF(os.path.join(srcDir, 'thNewToolUI.py'), _readF(TEMPLATE_UI))
+        self.assertEqual(catalogMod.validateCatalogsF(catDir), [])
+        self.assertEqual(
+            catalogMod.validateSourcePlaceholdersF(sourceDir=srcDir, directory=catDir), [])
+        # mutation：呼叫端少傳 p1 → 最新驗證器要抓到（證明不是空殼）
+        broken = _readF(TEMPLATE_UI).replace(
+            "p0=result.get('moved', 0),\n            p1=offset,\n",
+            "p0=result.get('moved', 0),\n")
+        self.assertNotEqual(broken, _readF(TEMPLATE_UI))
+        _writeF(os.path.join(srcDir, 'thNewToolUI.py'), broken)
+        errors = catalogMod.validateSourcePlaceholdersF(
+            sourceDir=srcDir, directory=catDir)
+        self.assertTrue(any('缺 placeholder 參數' in err for err in errors), errors)
+
+    def test_integration_consistency_detects_partial_and_complete(self):
+        tmp = tempfile.mkdtemp(prefix='new_tool_repo_')
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        mainDir = os.path.join(tmp, 'ThRigTools', 'thRigToolsFiles', 'rig', 'ui')
+        os.makedirs(mainDir)
+        installPath = os.path.join(tmp, 'ThRigTools', 'install.py')
+        mainPath = os.path.join(mainDir, 'main.py')
+        uiTree = ast.parse(_readF(TEMPLATE_UI))
+        kwargs = dict(coreStem='thNewTool', uiStem='thNewToolUI',
+                      toolboxClass='ThUiToolBoxNewTool', uiTree=uiTree,
+                      repoRoot=tmp, stage='promoted')
+        _writeF(installPath, '')
+        _writeF(mainPath, '')
+        errors = self.checker.checkIntegrationF(**kwargs)
+        self.assertTrue(any('main.py' in err for err in errors), errors)
+        self.assertTrue(any('install.py' in err for err in errors), errors)
+
+        goodMain = (
+            "def commonModeF(self, layout):\n"
+            "    from thRigToolsFiles.thNewToolUI import ThUiToolBoxNewTool\n"
+            "    widgetList.append(ThUiToolBoxNewTool(layout, False))\n")
+        _writeF(mainPath, goodMain)
+        errors = self.checker.checkIntegrationF(**kwargs)
+        self.assertTrue(any('install.py' in err for err in errors), errors)
+        self.assertFalse(any('main.py' in err for err in errors), errors)
+
+        goodInstall = (
+            "_TH_INTERNAL_TOOLS = (\n"
+            "    'thRigToolsFiles.thNewTool',\n"
+            "    'thRigToolsFiles.thNewToolUI',\n"
+            ")\n"
+            "def _closeOldWindowsF():\n"
+            "    titles = ('New Tool',)\n"
+            "    return titles\n")
+        _writeF(installPath, goodInstall)
+        errors = self.checker.checkIntegrationF(**kwargs)
+        self.assertEqual(errors, [], errors)
+
+        # 只有 install.py 有項目但 _closeOldWindowsF 沒加標題 → 仍要轉紅
+        _writeF(installPath, goodInstall.replace("('New Tool',)", "('Other',)"))
+        errors = self.checker.checkIntegrationF(**kwargs)
+        self.assertTrue(any('_closeOldWindowsF' in err for err in errors), errors)
+
+        # 禁止 per-tool installer
+        _writeF(installPath, goodInstall)
+        _writeF(os.path.join(tmp, 'ThRigTools', 'install_newTool.py'), '# bad\n')
+        errors = self.checker.checkIntegrationF(**kwargs)
+        self.assertTrue(any('禁止新增 per-tool 安裝檔' in err for err in errors), errors)
+
+
+class TestWorkflowDocsLinks(unittest.TestCase):
+
+    def test_new_tool_guide_is_linked_from_entry_docs(self):
+        workflow = _readF(WORKFLOW_PATH)
+        self.assertIn('NEW_TOOL_GUIDE.md', workflow)
+        self.assertIn('UI_STYLE.md', workflow)
+        readme = _readF(README_PATH)
+        self.assertIn('NEW_TOOL_GUIDE.md', readme)
+        self.assertIn('docs/templates/new_tool/', readme)
+        importable = _readF(IMPORTABLE_PATH)
+        self.assertIn('NEW_TOOL_GUIDE.md', importable)
+        uiStyle = _readF(UI_STYLE_PATH)
+        self.assertIn('NEW_TOOL_GUIDE.md', uiStyle)
+
+    def test_guide_referenced_files_exist(self):
+        guide = _readF(GUIDE_PATH)
+        for required in (
+                'docs/UI_STYLE.md',
+                'docs/WORKFLOW.md',
+                'docs/templates/new_tool/thNewTool.py',
+                'docs/templates/new_tool/thNewToolUI.py',
+                'docs/tools/new_tool_check.py'):
+            self.assertIn(required, guide)
+        self.assertTrue(os.path.isfile(TEMPLATE_CORE))
+        self.assertTrue(os.path.isfile(TEMPLATE_UI))
+        self.assertTrue(os.path.isfile(CHECKER_PATH))
+        # GUIDE 裡反引號標的具體 repo 路徑必須存在（跳過 <Name> 佔位）
+        import re
+        for match in re.finditer(r'`([^`]+\.(?:py|md|json))`', guide):
+            rel = match.group(1)
+            if '<' in rel or '>' in rel or '{' in rel or '*' in rel:
+                continue
+            if rel.startswith(('docs/', 'ThRigTools/')) or rel == 'README.md':
+                self.assertTrue(
+                    os.path.exists(os.path.join(REPO_DIR, rel)),
+                    'GUIDE 指向不存在的檔案：%s' % rel)
+
+    def test_stale_docs_are_fixed(self):
+        uiStyle = _readF(UI_STYLE_PATH)
+        self.assertNotIn('舊三支安裝檔保留為 legacy', uiStyle)
+        self.assertNotIn('lupdate／lrelease 6.x 重出）並通過', uiStyle)
+        cvDoc = _readF(os.path.join(REPO_DIR, 'docs', 'tools', 'thCurveCVSmooth.md'))
+        self.assertNotIn('ThLanguage.tr', cvDoc)
+        self.assertNotIn('ThLanguage', cvDoc)
+        nav = _readF(os.path.join(REPO_DIR, 'docs', 'RIG_PY_NAVIGATION.md'))
+        self.assertNotIn('ThLanguage', nav)
+        waveDoc = _readF(os.path.join(REPO_DIR, 'docs', 'tools', 'thTentacleWaveUI.md'))
+        self.assertNotIn('8. **清空**', waveDoc)
+        self.assertTrue(os.path.isfile(
+            os.path.join(REPO_DIR, 'docs', 'tools', 'thHairCard2Curve.md')))
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

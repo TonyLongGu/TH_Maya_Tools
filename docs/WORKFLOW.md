@@ -2,6 +2,8 @@
 
 > 給所有在這個專案工作的 AI bot 與人。三段，沒有例外。
 > 本檔只是入口與常數；需要細節時才讀完整版，不要每次動工都整份載入。
+> **新增工具**：先讀 [docs/NEW_TOOL_GUIDE.md](NEW_TOOL_GUIDE.md)（流程、檔案結構、硬規則與模板）
+> 與 [docs/UI_STYLE.md](UI_STYLE.md)（版型、色彩、i18n 與檢查表）。
 
 ## 0. 環境常數與 Maya 版本
 

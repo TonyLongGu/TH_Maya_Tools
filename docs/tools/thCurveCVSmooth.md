@@ -23,7 +23,8 @@ ui.thShowCurveCVSmoothWindowF()
 - **平滑選項**（`QGroupBox`）：上方是強度 λ 與端點保護的 `ThUiFormLayout` 表單，
   中間是一條沿用鏡像工具框架控件 `ThUiSeparationLine('H')`（`QFrame#spLine` 共用
   QSS）的水平分隔線，下方是同一個框內的 **平滑選取**、**重置** 按鈕列。框線與
-  標題都由 `thUiSectionF(self.layout, ThLanguage.tr('平滑選項'))` 建立，沿用共用樣式。
+  標題都由 `thUiSectionF(self.layout, title_key='cvs.ui.curve_cv_smooth.smoothing_options')`
+  建立（三語 JSON catalog 的語意 key），沿用共用樣式。
 - **說明文字**：在「平滑選項」框外下方；沒有多餘的巢狀小標題，也不會為了單一
   按鈕列另開第二個框。之後要加同級功能（例如「平滑進階選項」）時，直接再呼叫
   一次 `thUiSectionF` 新增同層區塊即可。

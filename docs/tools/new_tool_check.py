@@ -1,0 +1,694 @@
+#!/usr/bin/env python
+# -*- coding:utf-8 -*-
+"""新工具靜態檢查（純 Python，不需要 Maya／Qt）。
+
+用法：
+    python docs/tools/new_tool_check.py thNewTool
+    python docs/tools/new_tool_check.py thNewTool --ui <UI.py> --stage promoted
+    python docs/tools/new_tool_check.py docs/templates/new_tool/thNewTool.py \
+        --ui docs/templates/new_tool/thNewToolUI.py --template --prefix newtool
+
+檢查項目（違規時印出原因並以 exit 1 結束）：
+  1. 檔案命名：核心 ``th<Name>.py`` 與 UI ``th<Name>UI.py`` 成對存在。
+  2. 核心：docstring 有用途／用法／不做的事、``__version__``、``__all__``、
+     公開 ``th*F`` 函式；只 import maya／標準庫／i18n，不 import Qt 或 rig。
+  3. UI：``ThUiToolBox<Name>`` 繼承 ``ThUiToolBox``、有 label_key／connShowOtherWinF／
+     _runF／_resetF，提供 ``thShow<Name>WindowF``／``thClose<Name>WindowF``，使用
+     框架畫布（thUiSectionF／ThUiFormLayout／ThUiFieldLabel／ThTrLabelF／
+     ThUiSeparationLine／thUiButtonRowF／ThUiLabelAnnotation）與 ThUiOther；
+     只從 rig.ui.widgets 取 Qt／框架，不直接 import PySide／Qt。
+  4. 禁止寫法：舊 i18n API（ThLanguage 等）、私有子類框架（class _ThUi）、自訂
+     樣式（QGroupBox::title／subcontrol-position／非狀態色的 setStyleSheet）、
+     QGridLayout、直接 QGroupBox／QFormLayout／QLabel、全域 QApplication 主題、
+     直接改 ThUiConfig.pxSize、本機絕對路徑、repo_guard 禁止的敏感字樣。
+  5. 硬寫中文：可執行程式碼不得有中文 UI 字串（docstring 與 raise 例外）。
+  6. 語意 key：掃描 tr／tr_key／label_key／title_key／thUiButtonRowF／
+     setKeyText／bindText／addTrItem／addLabelItem／setItemKeyText／thTr*F；
+     檢查格式 `<tool>.(ui|core).*`、同一前綴；非 template 模式檢查三語 catalog
+     存在同名 key。
+  7. 升格一致性：若 main.py 或 install.py 任一處已註冊，另一處也要完整：
+     main.py 有函式內 import 與 append；install.py 的 _TH_INTERNAL_TOOLS 有核心與
+     UI 模組、_closeOldWindowsF 有 WINDOW_TITLE／TITLE_BASE；且不得有
+     install_<name>.py。--stage promoted 強制要求全部完成。
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import json
+import os
+import re
+import sys
+
+REPO_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+TH_TOOLS_DIR = os.path.join(REPO_DIR, 'ThRigTools')
+DEFAULT_LANGUAGES_DIR = os.path.join(
+    TH_TOOLS_DIR, 'thRigToolsFiles', 'files', 'languages')
+SUPPORTED_LANGUAGES = ('zh_TW', 'zh_CN', 'en')
+KEY_SHAPE_RE = re.compile(r'^[a-z][a-z0-9_]*\.(?:ui|core)\.[A-Za-z0-9_.-]+$')
+CJK_RE = re.compile(r'[\u4e00-\u9fff]')
+
+# 以片段組裝，避免本檔自身被 repo_guard 的本機路徑／敏感字樣規則掃到。
+_ABS_LITERALS = (
+    'D' + ':' + '\\',
+    'C' + ':' + '\\Users' + '\\',
+    'Maya' + 'Pj',
+    'Program Files' + '\\Autodesk',
+)
+_SENSITIVE_RES = (
+    re.compile('pass' + 'word', re.IGNORECASE),
+    re.compile('api' + r'[_-]?' + 'key', re.IGNORECASE),
+    re.compile('sec' + 'ret', re.IGNORECASE),
+    re.compile('BEGIN' + r'.*PRIVATE KEY', re.IGNORECASE),
+)
+_FORBIDDEN_TOKENS = ('ThLanguage', 'QT_TRANSLATE_NOOP', 'QTranslator')
+_FORBIDDEN_STYLE_TEXT = (
+    'QGroupBox::title',
+    'subcontrol-position',
+)
+_APP_THEME_RE = re.compile(
+    r'QApplication\s*\.\s*(?:setStyleSheet|setPalette)\s*\(')
+_PX_SIZE_ASSIGN_RE = re.compile(r'ThUiConfig\s*\.\s*pxSize\s*=[^=]')
+_RAW_WIDGET_NAMES = ('QGroupBox', 'QFormLayout', 'QGridLayout', 'QLabel')
+
+_UI_REQUIRED_CALLS = (
+    'thUiSectionF',
+    'ThUiFormLayout',
+    'thTrLabelF',
+    'ThUiFieldLabel',
+    'ThUiSeparationLine',
+    'thUiButtonRowF',
+    'ThUiLabelAnnotation',
+    'ThUiOther',
+    'connShowOtherWinF',
+    'topLevelWidgets',
+    'deleteLater',
+)
+
+
+def _readF(path):
+    with open(path, 'r', encoding='utf-8') as handle:
+        return handle.read()
+
+
+def _relF(path):
+    try:
+        return os.path.relpath(path, REPO_DIR).replace('\\', '/')
+    except ValueError:
+        return path
+
+
+def _errF(errors, path, message, lineno=None):
+    where = _relF(path)
+    if lineno is not None:
+        where = '%s:%d' % (where, lineno)
+    errors.append('%s: %s' % (where, message))
+
+
+def _funcNameF(node):
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    return None
+
+
+def _docstringIdsF(tree):
+    ids = set()
+    nodes = [tree] + [n for n in ast.walk(tree)
+                      if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef,
+                                        ast.ClassDef))]
+    for node in nodes:
+        if not getattr(node, 'body', None):
+            continue
+        first = node.body[0]
+        if (isinstance(first, ast.Expr)
+                and isinstance(first.value, ast.Constant)
+                and isinstance(first.value.value, str)):
+            ids.add(id(first.value))
+    return ids
+
+
+def _raiseStringIdsF(tree):
+    ids = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Raise):
+            for sub in ast.walk(node):
+                if isinstance(sub, ast.Constant) and isinstance(sub.value, str):
+                    ids.add(id(sub))
+    return ids
+
+
+def findRawCjkStringsF(source):
+    """回傳 (lineno, text) 清單：不在 docstring／raise 的中文常數字串。"""
+    tree = ast.parse(source)
+    allowed = _docstringIdsF(tree) | _raiseStringIdsF(tree)
+    bad = []
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and id(node) not in allowed
+                and CJK_RE.search(node.value)):
+            bad.append((getattr(node, 'lineno', 0), node.value))
+    return bad
+
+
+def _literalAssignmentF(tree, name):
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name) and target.id == name:
+                    return node.value
+        if isinstance(node, ast.AnnAssign):
+            if isinstance(node.target, ast.Name) and node.target.id == name:
+                return node.value
+    return None
+
+
+def _literalListF(tree, name, errors, path):
+    value = _literalAssignmentF(tree, name)
+    if value is None:
+        _errF(errors, path, '缺少必要符號 %s' % name)
+        return []
+    try:
+        result = ast.literal_eval(value)
+    except (ValueError, SyntaxError):
+        _errF(errors, path, '%s 必須是常數 list／tuple' % name,
+              getattr(value, 'lineno', None))
+        return []
+    if not isinstance(result, (list, tuple)) or not result:
+        _errF(errors, path, '%s 不可為空' % name, getattr(value, 'lineno', None))
+        return []
+    return list(result)
+
+
+def _importsF(tree):
+    """回傳 [(module, names, lineno)]；``from X import a, b`` 的 module 是 X。"""
+    out = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                out.append((alias.name, [], node.lineno))
+        elif isinstance(node, ast.ImportFrom):
+            out.append((node.module or '', [a.name for a in node.names], node.lineno))
+    return out
+
+
+def _checkImportsF(tree, path, errors, kind):
+    for module, names, lineno in _importsF(tree):
+        mod = module or ''
+        if mod.startswith('PySide') or mod.startswith('PyQt'):
+            _errF(errors, path, '%s 不可直接 import Qt（透過 rig.ui.widgets）' % kind,
+                  lineno)
+            continue
+        if kind == 'core':
+            if mod == 'rig' or mod.startswith('rig.') or mod.startswith('thRigToolsFiles.rig'):
+                _errF(errors, path, '核心不可 import rig／UI 套件', lineno)
+            elif mod.startswith('thRigToolsFiles.') and mod != 'thRigToolsFiles.i18n':
+                _errF(errors, path, '核心只能 import maya／標準庫／i18n', lineno)
+            elif mod == 'thRigToolsFiles':
+                _errF(errors, path, '核心只能 import maya／標準庫／i18n', lineno)
+        else:
+            if mod.startswith('thRigToolsFiles.rig') and mod != 'thRigToolsFiles.rig.ui.widgets':
+                _errF(errors, path, 'UI 只能從 thRigToolsFiles.rig.ui.widgets 取框架元件',
+                      lineno)
+
+
+def _checkForbiddenTextF(source, path, errors, kind):
+    lines = source.splitlines()
+    for lineno, line in enumerate(lines, 1):
+        for token in _FORBIDDEN_TOKENS:
+            if token in line:
+                _errF(errors, path, '禁止使用已移除的舊 i18n API：%s' % token, lineno)
+        for token in _FORBIDDEN_STYLE_TEXT:
+            if token in line:
+                _errF(errors, path, '禁止自訂樣式：%s' % token, lineno)
+        if _APP_THEME_RE.search(line):
+            _errF(errors, path, '禁止改全域 QApplication 的樣式／palette', lineno)
+        if _PX_SIZE_ASSIGN_RE.search(line):
+            _errF(errors, path, '禁止直接改 ThUiConfig.pxSize，改用 pxF()', lineno)
+        for literal in _ABS_LITERALS:
+            if literal in line:
+                _errF(errors, path, '禁止本機絕對路徑字樣，請用 <repo> 佔位', lineno)
+        for pattern in _SENSITIVE_RES:
+            if pattern.search(line):
+                _errF(errors, path, '禁止 repo_guard 敏感字樣', lineno)
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Call):
+            name = _funcNameF(node.func)
+            if kind == 'ui' and name in _RAW_WIDGET_NAMES:
+                _errF(errors, path,
+                      '禁止直接建立 %s，請用 rig.ui.widgets 框架元件／helper' % name,
+                      getattr(node, 'lineno', None))
+            if name == 'setStyleSheet':
+                lineno = getattr(node, 'lineno', 0)
+                lo = max(0, lineno - 4)
+                hi = min(len(lines), lineno + 4)
+                nearby = '\n'.join(lines[lo:hi])
+                if 'STATUS_COLOR_OK' not in nearby and 'STATUS_COLOR_ERROR' not in nearby:
+                    _errF(errors, path,
+                          '禁止 setStyleSheet 覆蓋版型（狀態列只能用共用 STATUS_COLOR_*）',
+                          lineno)
+        # class _ThUi 私有子類框架
+        if isinstance(node, ast.ClassDef) and node.name.startswith('_ThUi'):
+            _errF(errors, path, '禁止私有子類框架：%s' % node.name, node.lineno)
+        # tr('key') % value 或 tr('key').format(...)
+        if (isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod)
+                and isinstance(node.left, ast.Call)
+                and _funcNameF(node.left.func) == 'tr'):
+            _errF(errors, path, 'tr() 不可用 % 格式化，請改 named placeholder kwargs',
+                  getattr(node, 'lineno', None))
+        if (isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == 'format'
+                and isinstance(node.func.value, ast.Call)
+                and _funcNameF(node.func.value.func) == 'tr'):
+            _errF(errors, path, 'tr() 不可用 .format()，請改 named placeholder kwargs',
+                  getattr(node, 'lineno', None))
+
+
+def _checkCoreF(tree, source, path, errors):
+    doc = ast.get_docstring(tree) or ''
+    for token in ('用途', '用法', '不做的事'):
+        if token not in doc:
+            _errF(errors, path, '核心模組 docstring 缺少「%s」段落' % token)
+    version = _literalAssignmentF(tree, '__version__')
+    if not (isinstance(version, ast.Constant) and isinstance(version.value, str)
+            and version.value.strip()):
+        _errF(errors, path, '核心模組缺少字串 __version__')
+    exports = _literalListF(tree, '__all__', errors, path)
+    funcs = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
+    public = []
+    for name in exports:
+        if isinstance(name, str) and name.startswith('th') and name.endswith('F'):
+            public.append(name)
+    if not public:
+        _errF(errors, path, '__all__ 至少要有公開 th...F 入口')
+    for name in exports:
+        if isinstance(name, str) and name.startswith('th') and name not in funcs:
+            _errF(errors, path, '__all__ 列出的 %s 未在模組定義' % name)
+    _checkImportsF(tree, path, errors, 'core')
+
+
+def _checkUiF(tree, source, path, errors, coreStem, toolboxClass, showName, closeName):
+    doc = ast.get_docstring(tree) or ''
+    if not doc.strip():
+        _errF(errors, path, 'UI 模組缺少 docstring（說明用法與版型）')
+    exports = _literalListF(tree, '__all__', errors, path)
+    for required in (toolboxClass, showName, closeName):
+        if required not in exports:
+            _errF(errors, path, '__all__ 缺少 %s' % required)
+    classes = {n.name: n for n in tree.body if isinstance(n, ast.ClassDef)}
+    funcs = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
+    cls = classes.get(toolboxClass)
+    if cls is None:
+        _errF(errors, path, '缺少類別 %s' % toolboxClass)
+    else:
+        bases = [_funcNameF(b) for b in cls.bases]
+        if 'ThUiToolBox' not in bases:
+            _errF(errors, path, '%s 必須繼承 ThUiToolBox' % toolboxClass,
+                  cls.lineno)
+        methods = {n.name: n for n in cls.body if isinstance(n, ast.FunctionDef)}
+        for method in ('__init__', '_runF', '_resetF'):
+            if method not in methods:
+                _errF(errors, path, '%s 缺少方法 %s' % (toolboxClass, method),
+                      cls.lineno)
+        init = methods.get('__init__')
+        if init is not None:
+            hasLabelKey = False
+            hasOtherWin = False
+            for node in ast.walk(init):
+                if isinstance(node, ast.Call):
+                    if _funcNameF(node.func) == '__init__':
+                        for kw in node.keywords:
+                            if kw.arg == 'label_key':
+                                hasLabelKey = True
+                if (isinstance(node, ast.Call)
+                        and _funcNameF(node.func) == 'connShowOtherWinF'):
+                    hasOtherWin = True
+            if not hasLabelKey:
+                _errF(errors, path, '%s.__init__ 必須傳 label_key=' % toolboxClass,
+                      init.lineno)
+            if not hasOtherWin:
+                _errF(errors, path, '%s.__init__ 必須接 connShowOtherWinF(self.__class__)'
+                      % toolboxClass, init.lineno)
+    for name in (showName, closeName):
+        if name not in funcs:
+            _errF(errors, path, '缺少函式 %s' % name)
+    # 框架畫布必須真的被呼叫（不是只 import）
+    calls = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            calls.add(_funcNameF(node.func))
+    for token in _UI_REQUIRED_CALLS:
+        if token not in calls:
+            _errF(errors, path, 'UI 必須使用框架元件／helper：%s' % token)
+    names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
+    if 'ThUiConfig' not in names:
+        _errF(errors, path, 'UI 尺寸必須走 ThUiConfig.pxF()／pxSize')
+    # 必須從 rig.ui.widgets 取框架
+    widgetImports = [
+        mod for mod, _names, _line in _importsF(tree)
+        if mod == 'thRigToolsFiles.rig.ui.widgets'
+    ]
+    if not widgetImports:
+        _errF(errors, path, 'UI 必須從 thRigToolsFiles.rig.ui.widgets 取框架元件')
+    # 引用核心模組版本做獨立視窗標題／重建
+    if coreStem not in source:
+        _errF(errors, path, 'UI 未引用核心模組 %s（版本標題／呼叫核心）' % coreStem)
+    _checkImportsF(tree, path, errors, 'ui')
+
+
+def extractKeysF(source):
+    """回傳 [(lineno, key)]：所有明顯是語意 key 的 literal 呼叫參數。"""
+    tree = ast.parse(source)
+    found = []
+
+    def addF(node, value):
+        if isinstance(value, ast.Constant) and isinstance(value.value, str):
+            found.append((getattr(value, 'lineno', getattr(node, 'lineno', 0)),
+                          value.value))
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        name = _funcNameF(node.func)
+        args = node.args
+        if name == 'tr' and args:
+            addF(node, args[0])
+        elif name in ('setKeyText', 'bindText', 'addTrItem', 'addLabelItem') and len(args) >= 2:
+            addF(node, args[1])
+        elif name == 'setItemKeyText' and len(args) >= 3:
+            addF(node, args[2])
+        elif name in ('thTrLabelF', 'thTrGroupBoxF', 'thTrCheckBoxF',
+                      'thTrRadioButtonF', 'thTrListItemF') and args:
+            addF(node, args[0])
+        elif name == 'thUiButtonRowF' and len(args) >= 2:
+            specs = args[1]
+            if isinstance(specs, (ast.List, ast.Tuple)):
+                for spec in specs.elts:
+                    if isinstance(spec, (ast.Tuple, ast.List)) and spec.elts:
+                        addF(node, spec.elts[0])
+        for kw in node.keywords:
+            if kw.arg in ('tr_key', 'label_key', 'title_key'):
+                addF(node, kw.value)
+            elif kw.arg == 'key' and name in ('thUiButtonF', 'thUiSectionF',
+                                              'ThUiToolBox', 'ThUiAppPushButton'):
+                addF(node, kw.value)
+    return found
+
+
+def _loadCatalogsF(catalogDir):
+    catalogs = {}
+    for lang in SUPPORTED_LANGUAGES:
+        path = os.path.join(catalogDir, lang + '.json')
+        try:
+            with open(path, 'r', encoding='utf-8') as handle:
+                data = json.load(handle)
+        except (OSError, ValueError):
+            data = {}
+        catalogs[lang] = data if isinstance(data, dict) else {}
+    return catalogs
+
+
+def _checkKeysF(source, path, errors, prefix=None, catalogs=None):
+    keys = extractKeysF(source)
+    prefixes = set()
+    for lineno, key in keys:
+        if not KEY_SHAPE_RE.match(key):
+            _errF(errors, path,
+                  'key 不符 <tool>.(ui|core).* 命名規則：%r' % key, lineno)
+            continue
+        prefixes.add(key.split('.', 1)[0])
+        if prefix and not key.startswith(prefix + '.'):
+            _errF(errors, path,
+                  'key 前綴應為 %s.*，實際 %r' % (prefix, key), lineno)
+        if catalogs is not None:
+            missing = [lang for lang in SUPPORTED_LANGUAGES
+                       if key not in catalogs.get(lang, {})]
+            if missing:
+                _errF(errors, path,
+                      'key 未同步到三語 catalog（缺 %s）：%s'
+                      % ('／'.join(missing), key), lineno)
+    if len(prefixes) > 1:
+        _errF(errors, path, '同一工具的 key 前綴不一致：%s' % sorted(prefixes))
+    if prefix is None and len(prefixes) == 1:
+        prefix = next(iter(prefixes))
+    return len(keys), prefix
+
+
+def _findFunctionSourceF(source, tree, name):
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name == name:
+            segment = ast.get_source_segment(source, node)
+            return segment or ''
+    return ''
+
+
+def _installInternalToolsF(installSource, tree):
+    value = _literalAssignmentF(tree, '_TH_INTERNAL_TOOLS')
+    if value is not None:
+        try:
+            result = ast.literal_eval(value)
+            if isinstance(result, (list, tuple)):
+                return [str(item) for item in result]
+        except (ValueError, SyntaxError):
+            pass
+    return []
+
+
+def _extractWindowTitleF(tree):
+    for name in ('WINDOW_TITLE', 'TITLE_BASE'):
+        value = _literalAssignmentF(tree, name)
+        if isinstance(value, ast.Constant) and isinstance(value.value, str):
+            return value.value
+    return None
+
+
+def checkIntegrationF(coreStem, uiStem, toolboxClass, uiTree, repoRoot=None,
+                      stage='auto'):
+    """檢查升格後 main.py／install.py 註冊一致性；回傳 error list。"""
+    errors = []
+    root = repoRoot or REPO_DIR
+    mainPath = os.path.join(root, 'ThRigTools', 'thRigToolsFiles', 'rig', 'ui', 'main.py')
+    installPath = os.path.join(root, 'ThRigTools', 'install.py')
+    mainSrc = _readF(mainPath) if os.path.isfile(mainPath) else ''
+    installSrc = _readF(installPath) if os.path.isfile(installPath) else ''
+    title = _extractWindowTitleF(uiTree)
+
+    mainRegistered = (
+        ('thRigToolsFiles.%s' % uiStem) in mainSrc
+        and toolboxClass in mainSrc
+        and re.search(r'\b%s\s*\(\s*layout\s*,' % re.escape(toolboxClass), mainSrc)
+        is not None
+    )
+    moduleNames = []
+    if installSrc:
+        try:
+            moduleNames = _installInternalToolsF(installSrc, ast.parse(installSrc))
+        except SyntaxError:
+            moduleNames = []
+    coreMod = 'thRigToolsFiles.%s' % coreStem
+    uiMod = 'thRigToolsFiles.%s' % uiStem
+    installHasModules = coreMod in moduleNames and uiMod in moduleNames
+    installHasTitle = False
+    if installSrc and title:
+        try:
+            installTree = ast.parse(installSrc)
+            closeSrc = _findFunctionSourceF(installSrc, installTree, '_closeOldWindowsF')
+            installHasTitle = title in closeSrc
+        except SyntaxError:
+            installHasTitle = False
+    installRegistered = installHasModules and installHasTitle
+
+    registered = mainRegistered or installHasModules or installHasTitle
+    if stage == 'promoted':
+        registered = True
+    if not registered:
+        return errors  # prototype 階段：尚未升格是正常的
+
+    if not mainRegistered:
+        _errF(errors, mainPath,
+              '升格不完整：main.py 需有 from thRigToolsFiles.%s import %s 與 %s(layout, ...)'
+              % (uiStem, toolboxClass, toolboxClass))
+    if not installHasModules:
+        _errF(errors, installPath,
+              '升格不完整：_TH_INTERNAL_TOOLS 需同時包含 %s 與 %s'
+              % (coreMod, uiMod))
+    if title and not installHasTitle:
+        _errF(errors, installPath,
+              '升格不完整：_closeOldWindowsF 需加入獨立視窗標題前綴 %r' % title)
+    if not title:
+        _errF(errors, installPath,
+              'UI 缺少 WINDOW_TITLE／TITLE_BASE 字串常數，無法驗 install.py 關舊窗一致性')
+
+    # 不得出現每支工具獨立的 install_<tool>.py
+    installDir = os.path.join(root, 'ThRigTools')
+    if os.path.isdir(installDir):
+        for name in sorted(os.listdir(installDir)):
+            if (name.startswith('install_') and name.endswith('.py')
+                    and name != 'install.py'):
+                _errF(errors, os.path.join(installDir, name),
+                      '禁止新增 per-tool 安裝檔，安裝只走共用 install.py')
+    return errors
+
+
+def _validateWithRepoI18nF(corePath, uiPath, catalogDir, errors):
+    """用 repo 最新的 i18n 驗證器檢查 catalog 與呼叫端 named placeholder。"""
+    if TH_TOOLS_DIR not in sys.path:
+        sys.path.insert(0, TH_TOOLS_DIR)
+    try:
+        from thRigToolsFiles.i18n import catalog as catalogMod
+    except Exception:
+        return
+    try:
+        for err in catalogMod.validateCatalogsF(catalogDir):
+            errors.append('i18n catalog: %s' % err)
+        seenDirs = []
+        for path in (corePath, uiPath):
+            folder = os.path.dirname(os.path.abspath(path))
+            if folder in seenDirs:
+                continue
+            seenDirs.append(folder)
+            for err in catalogMod.validateSourcePlaceholdersF(
+                    sourceDir=folder, directory=catalogDir):
+                errors.append('i18n source: %s' % err)
+    except Exception as exc:  # pragma: no cover - 驗證器本身異常要看得見
+        errors.append('i18n 驗證異常：%s' % exc)
+
+
+def checkFilesF(corePath, uiPath=None, repoRoot=None, template=False, prefix=None,
+                stage='auto', catalogDir=None):
+    """驗證一組新工具檔案；回傳 error list（空＝PASS）。"""
+    errors = []
+    root = repoRoot or REPO_DIR
+    corePath = os.path.abspath(corePath)
+    if uiPath is None:
+        uiPath = corePath[:-3] + 'UI.py' if corePath.endswith('.py') else corePath + 'UI.py'
+    uiPath = os.path.abspath(uiPath)
+    if not os.path.isfile(corePath):
+        errors.append('找不到核心檔：%s' % corePath)
+    if not os.path.isfile(uiPath):
+        errors.append('找不到 UI 檔：%s' % uiPath)
+    if errors:
+        return errors
+
+    coreName = os.path.basename(corePath)
+    uiName = os.path.basename(uiPath)
+    coreStem = os.path.splitext(coreName)[0]
+    uiStem = os.path.splitext(uiName)[0]
+    if not coreStem.startswith('th') or not coreStem[2:3].isupper():
+        errors.append('%s: 核心檔名必須是 th<Name>.py' % _relF(corePath))
+    if uiStem != coreStem + 'UI':
+        errors.append('%s: UI 檔名必須是 %sUI.py（與核心成對）'
+                      % (_relF(uiPath), coreStem))
+    base = coreStem[2:] if coreStem.startswith('th') else coreStem
+    toolboxClass = 'ThUiToolBox' + base
+    showName = 'thShow' + base + 'WindowF'
+    closeName = 'thClose' + base + 'WindowF'
+
+    coreSource = _readF(corePath)
+    uiSource = _readF(uiPath)
+    try:
+        coreTree = ast.parse(coreSource, corePath)
+    except SyntaxError as exc:
+        errors.append('%s:%s: 語法錯誤：%s' % (_relF(corePath), exc.lineno, exc.msg))
+        coreTree = None
+    try:
+        uiTree = ast.parse(uiSource, uiPath)
+    except SyntaxError as exc:
+        errors.append('%s:%s: 語法錯誤：%s' % (_relF(uiPath), exc.lineno, exc.msg))
+        uiTree = None
+    if coreTree is None or uiTree is None:
+        return errors
+
+    # 編譯一次確認可執行語法
+    for path, source in ((corePath, coreSource), (uiPath, uiSource)):
+        try:
+            compile(source, path, 'exec')
+        except SyntaxError as exc:
+            _errF(errors, path, 'compile 失敗：%s' % exc.msg, exc.lineno)
+
+    _checkCoreF(coreTree, coreSource, corePath, errors)
+    _checkUiF(uiTree, uiSource, uiPath, errors, coreStem, toolboxClass,
+              showName, closeName)
+    _checkForbiddenTextF(coreSource, corePath, errors, 'core')
+    _checkForbiddenTextF(uiSource, uiPath, errors, 'ui')
+
+    for path, source in ((corePath, coreSource), (uiPath, uiSource)):
+        for lineno, text in findRawCjkStringsF(source):
+            _errF(errors, path,
+                  '硬寫中文 UI 字串（請走語意 key catalog，或放 docstring／raise）：%r'
+                  % text, lineno)
+
+    catalogs = None
+    catDir = catalogDir or os.path.join(root, 'ThRigTools', 'thRigToolsFiles',
+                                        'files', 'languages')
+    if not template:
+        catalogs = _loadCatalogsF(catDir)
+    keyCount, _ = _checkKeysF(coreSource, corePath, errors, prefix=prefix,
+                              catalogs=catalogs)
+    uiKeyCount, _ = _checkKeysF(uiSource, uiPath, errors, prefix=prefix,
+                                catalogs=catalogs)
+    if keyCount + uiKeyCount == 0:
+        errors.append('%s: 找不到任何語意 key literal（tr_key／tr／label_key／title_key 等）'
+                      % _relF(corePath))
+    if not template:
+        _validateWithRepoI18nF(corePath, uiPath, catDir, errors)
+        errors.extend(checkIntegrationF(coreStem, uiStem, toolboxClass, uiTree,
+                                        repoRoot=root, stage=stage))
+    return errors
+
+
+def resolveToolPathsF(tool, ui=None, repoRoot=None):
+    root = repoRoot or REPO_DIR
+    candidate = tool
+    if not os.path.isfile(candidate):
+        inRepo = os.path.join(root, 'ThRigTools', 'thRigToolsFiles', tool)
+        if os.path.isfile(inRepo):
+            candidate = inRepo
+        elif os.path.isfile(inRepo + '.py'):
+            candidate = inRepo + '.py'
+        else:
+            candidate = os.path.join(root, 'ThRigTools', 'thRigToolsFiles',
+                                     tool if tool.endswith('.py') else tool + '.py')
+    corePath = os.path.abspath(candidate)
+    if os.path.basename(corePath).endswith('UI.py'):
+        corePath = corePath[:-5] + '.py'
+        uiPath = os.path.abspath(candidate)
+    else:
+        uiPath = os.path.abspath(ui) if ui else corePath[:-3] + 'UI.py'
+    return corePath, uiPath
+
+
+def mainF(argv=None):
+    parser = argparse.ArgumentParser(description='新工具靜態檢查')
+    parser.add_argument('tool', help='工具名稱 th<Name> 或核心檔路徑')
+    parser.add_argument('--ui', default=None, help='UI 檔路徑（預設同目錄 th<Name>UI.py）')
+    parser.add_argument('--repo', default=None, help='repo 根目錄（預設由本檔推算）')
+    parser.add_argument('--prefix', default=None, help='語意 key 的工具前綴（例如 newtool）')
+    parser.add_argument('--stage', choices=('auto', 'prototype', 'promoted'),
+                        default='auto')
+    parser.add_argument('--template', action='store_true',
+                        help='模板模式：不查 catalog 是否存在、不查 main/install 註冊')
+    parser.add_argument('--catalog-dir', default=None)
+    args = parser.parse_args(argv)
+    repoRoot = os.path.abspath(args.repo) if args.repo else REPO_DIR
+    corePath, uiPath = resolveToolPathsF(args.tool, args.ui, repoRoot=repoRoot)
+    errors = checkFilesF(
+        corePath, uiPath, repoRoot=repoRoot, template=args.template,
+        prefix=args.prefix, stage=args.stage, catalogDir=args.catalog_dir)
+    if errors:
+        for error in errors:
+            print('ERROR ' + error)
+        print('SUMMARY errors=%d status=FAIL' % len(errors))
+        return 1
+    print('core: %s' % _relF(corePath))
+    print('ui  : %s' % _relF(uiPath))
+    print('SUMMARY errors=0 status=PASS')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(mainF())

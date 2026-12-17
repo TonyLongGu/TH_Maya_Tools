@@ -17,7 +17,7 @@
 |---|---|---|---|---|
 | 觸手波動 | `thRigToolsFiles.thTentacleWaveUI` | `thShowTentacleWaveWindowF()` | `ThUiToolBoxTentacleWave(layout, False)`（主工具「動畫」分頁，Dynamics outliner 之後、平滑動畫曲線之前） | [thTentacleWaveUI.md](thTentacleWaveUI.md) |
 | 觸手跟隨模擬 | `thRigToolsFiles.thTentacleSpringUI` | `thShowTentacleSpringWindowF()` | `ThUiToolBoxTentacleSpring(layout, False)`（主工具「動畫」分頁，與 Wave 相鄰） | [thTentacleSpring.md](thTentacleSpring.md) |
-| 髮片轉曲線 | `thRigToolsFiles.thHairCard2CurveUI` | `thShowHairCard2CurveWindowF()` | `ThUiToolBoxHairCard2Curve(layout, False)`（主工具「通用」分頁） | [thHairCard2Curve.py](../../ThRigTools/thRigToolsFiles/thHairCard2Curve.py) |
+| 髮片轉曲線 | `thRigToolsFiles.thHairCard2CurveUI` | `thShowHairCard2CurveWindowF()` | `ThUiToolBoxHairCard2Curve(layout, False)`（主工具「通用」分頁） | [thHairCard2Curve.md](thHairCard2Curve.md) |
 | CV 點平滑 | `thRigToolsFiles.thCurveCVSmoothUI` | `thShowCurveCVSmoothWindowF()` | `ThUiToolBoxCurveCVSmooth(layout, False)`（主工具「通用」分頁，與髮片轉曲線相鄰） | [thCurveCVSmooth.md](thCurveCVSmooth.md) |
 
 UI 模組是唯一允許 import `rig` 的例外（它要用 `ThUiOther`／`ThUiToolBox`）；
@@ -52,13 +52,20 @@ shelf 按鈕命令每次都會從磁碟新鮮讀取 `install.py` 的重新載入
 
 ## 新增工具的規矩
 
-1. 程式放 `ThRigTools\thRigToolsFiles\<名稱>.py`，單檔、可獨立 import、
-   不 import `rig`（避免把整個 UI 一起拉起來）。
-2. 模組開頭寫「用途／用法／不做的事」，`__all__` 只列真正的公開介面。
-3. 開發用的測試資料產生器另外一支 `<名稱>_cases.py`，不要混進公開模組。
-4. 測試放 `ThRigTools\tests\test_<名稱>.py`，由 `run_tests.py` 自動收。
-5. 說明放 `docs\tools\<名稱>.md`，並回到本表加一列。
-6. 沒有使用者同意前不接 UI、不改安裝腳本。
+完整流程、檔案結構（核心腳本＋UI 檔＋共用 `install.py` 註冊＋`main.py` 一行整合）、
+可複製骨架與交付關卡見 **[docs/NEW_TOOL_GUIDE.md](../NEW_TOOL_GUIDE.md)**；
+模板在 `docs/templates/new_tool/`，靜態檢查用 `python docs/tools/new_tool_check.py th<Name>`。
+下面是無 UI 核心工具的最小要求：
+
+1. 程式放 `ThRigTools\thRigToolsFiles\th<Name>.py`，單檔、可獨立 import、
+   不 import `rig`（避免把整個 UI 一起拉起來），只依賴 maya 與 `i18n.tr`。
+2. 模組開頭寫「用途／用法／不做的事」，有 `__version__` 與 `__all__`（只列公開介面）。
+3. 字串走三語語意 key catalog（`<tool>.core.*`），不硬寫中文、不用 `%s`／`.format()`。
+4. 開發用的測試資料產生器另外一支 `<名稱>_cases.py`，不要混進公開模組。
+5. 測試放 `ThRigTools\tests\test_<名稱>.py`，由 `run_tests.py` 自動收。
+6. 說明放 `docs\tools\<名稱>.md`，並回到本表加一列。
+7. 要接 UI 或改安裝腳本前先照 `docs/NEW_TOOL_GUIDE.md` 做獨立 `ThUiOther` 原型，
+   經使用者同意後才升格 `main.py` 與 `install.py`；不可新增 per-tool 安裝檔或 shelf 按鈕。
 
 
 

@@ -1,0 +1,328 @@
+# 新工具開發指南（NEW_TOOL_GUIDE）
+
+> 新增工具的第一入口。先看本檔的流程、檔案結構與硬規則；版型、色彩、間距、按鈕
+> 用字與檢查表一律以 [docs/UI_STYLE.md](UI_STYLE.md) 為準，本檔不重抄。
+> 一般交付關卡、Maya 版本偵測、證據目錄與物件身分規則見
+> [docs/WORKFLOW.md](WORKFLOW.md)。
+
+## 1. 三檔實況：新工具實際要動哪些檔
+
+主人常說的「三個檔」在現況對照如下：**核心腳本＋UI 檔＋共用安裝檔**。安裝檔不是
+每支工具一份——舊的三支 `install_*.py` 已於 commit `955cde6` 移除，現在全專案只有
+`ThRigTools/install.py` 一個 shelf 入口，新工具是去改它，不能新增
+`install_<tool>.py` 或新的 shelf 按鈕。
+
+| 檔案 | 角色 | 必要內容 |
+|---|---|---|
+| `ThRigTools/thRigToolsFiles/th<Name>.py` | 核心腳本 | 只 import `maya.cmds`／`maya.api.OpenMaya`、標準庫與 `i18n.tr`；不 import Qt／PySide，也不 import `rig`。模組開頭 docstring 寫「用途／用法／不做的事」，有 `__version__`、`__all__`、公開 `th...F` API；會改場景的入口用 `cmds.undoInfo(openChunk=True, chunkName=...)`／`finally: closeChunk=True`；回傳可測試的結果 dict。 |
+| `ThRigTools/thRigToolsFiles/th<Name>UI.py` | UI 檔 | 只從 `thRigToolsFiles.rig.ui.widgets` 取框架元件，呼叫同一套 `thUiSectionF`／`ThUiFormLayout`／`ThUiFieldLabel`／`ThUiSeparationLine`／`thUiButtonRowF`；提供 `ThUiToolBox<Name>(ThUiToolBox)`、`thShow<Name>WindowF(parent=None)`、`thClose<Name>WindowF()`，`__all__` 列出這三個名字。 |
+| `ThRigTools/install.py` | **共用**安裝／重載入口 | 在 `_TH_INTERNAL_TOOLS` 加 `<tool>` 的核心與 UI 模組名稱；在 `_closeOldWindowsF()` 的標題前綴清單加獨立視窗標題（`WINDOW_TITLE`／`TITLE_BASE`）。不改 shelf 建立邏輯。 |
+| `ThRigTools/thRigToolsFiles/rig/ui/main.py` | 主視窗分頁 | 升格時才動：在對應的 `commonModeF`／`skinModeF`／`ctrlModeF`／`dynamicModeF` 內加函式內 `from thRigToolsFiles.th<Name>UI import ThUiToolBox<Name>` 與 `widgetList.append(ThUiToolBox<Name>(layout, False))`。 |
+| `ThRigTools/thRigToolsFiles/files/languages/{zh_TW,zh_CN,en}.json` | 三語語意 key catalog | 三檔同名 key 同步加；`<tool>.core.*` 與 `<tool>.ui.*`；規則見 §4。 |
+| `ThRigTools/tests/test_<name>.py` 等 | 測試 | 核心行為、UI 版面契約、i18n 掃描；升格後再更新 `test_installers.py`、`test_ui_panel_widths.py`、`ui_snapshot.json` 等（§3）。 |
+| `docs/tools/<name>.md`、`docs/tools/IMPORTABLE_TOOLBOX.md`、`README.md` | 文件 | 每個工具一頁說明；可 import／有 UI 的表各加一列；README 工具表加一列。 |
+
+四支已整合的新工具可直接當成參考實作：
+`thCurveCVSmooth.py`／`thCurveCVSmoothUI.py`、`thHairCard2Curve.py`／`thHairCard2CurveUI.py`、
+`thTentacleSpring.py`／`thTentacleSpringUI.py`、`thTentacleWave.py`／`thTentacleWaveUI.py`。
+舊工具箱（`rig/ui/toolboxes_1..6.py` 內的 `ThUiToolBox*`）是歷史寫法，**不要**把新工具
+類別塞進 `rig/`：`test_contract.py` 鎖定 `rig/` 的類別／函式數與 `RIG_PY_NAVIGATION.md`
+列數，新增工具請放 `thRigToolsFiles/` 根目錄。
+
+## 2. 開發期入口：「other 視窗」與原型
+
+程式裡的「other 視窗」是 `ThUiOther`（`rig/ui/widgets.py`）：
+
+- 主工具列每個 toolbox 標題列右上角的 `+` 按鈕由 `ThUiToolBoxTopBtn.connShowOtherWinF()`
+  接到 `showOtherWinF()`，它建立 `self.otherWin = ThUiOther(func, ...)` 並 `show()`；
+  原本的 `ThUiToolBox` 類別直接放進另一個 `QMainWindow` 外殼，外觀與主題相同。
+- 四支新工具的 `thShow<Name>WindowF()` 也是把**同一個** `ThUiToolBox<Name>` 包進
+  `ThUiOther`（通常 `ifSpacerItem=False`、寬 380），設定版本標題、重用已開視窗、
+  關掉舊版／已關閉的隱藏實例，並隱藏 `copyWidgetButton`／`help`／`demo`（短表單也
+  可 `top.hide()`）。
+- 注意：`+` 按鈕只存在於已嵌入 `ThUiMain` 的 toolbox。**升格前**沒有 `+` 可按，
+  所以開發期先用 `thShow<Name>WindowF()` 這個獨立 `ThUiOther` 原型視窗；它與升格
+  後的 `+` 視窗共用同一個 UI 類別，行為一致。升格後 constructor 裡的
+  `connShowOtherWinF(self.__class__)` 會讓 `+` 自動可用。
+
+開發期從 Script Editor 開原型（把 `<repo>` 換成實際 repo 路徑，不要寫死在檔案裡）：
+
+```python
+import sys
+sys.path.insert(0, r"<repo>\ThRigTools")
+import thRigToolsFiles.thNewToolUI as ui
+ui.thShowNewToolWindowF()      # 關閉用 ui.thCloseNewToolWindowF()
+```
+
+原型期間**不改 `main.py`**；確認操作、版面與測試都過關後，再依 §3 步驟升格。
+獨立視窗要有版本標題與重用邏輯：標題帶 `__version__`、用 Qt property 記版本；版本
+不同或已關閉就 `close()`＋`deleteLater()` 重建；同時掃 `QApplication.topLevelWidgets()`
+找回模組 reload 後殘留的同標題 `ThUiOther` 視窗；關閉函式只關 `ThUiOther` 獨立視窗，
+不可關掉 `ThUiMain` 內嵌的實例。`install.py` 的 `_closeOldWindowsF()` 也要能依同一個
+標題前綴關掉舊獨立視窗。
+
+## 3. 逐步流程（從原型到升格）
+
+### 0) 命名與骨架
+
+先決定工具名 `<Name>`（沿用 PascalCase，例 `CurveCVSmooth`），複製骨架：
+
+- `docs/templates/new_tool/thNewTool.py` → `ThRigTools/thRigToolsFiles/th<Name>.py`
+- `docs/templates/new_tool/thNewToolUI.py` → `ThRigTools/thRigToolsFiles/th<Name>UI.py`
+
+命名對照：核心 `th<Name>.py`、UI `th<Name>UI.py`、類別 `ThUiToolBox<Name>`、入口
+`thShow<Name>WindowF()`／`thClose<Name>WindowF()`、log 前綴 `[th<Name>]`、語系 key
+`<tool>.core.*`／`<tool>.ui.*`。骨架裡的 `newtool`／`NewTool` 要整體換掉；`<repo>`
+等佔位不可留成真實本機路徑。
+
+### 1) 核心先寫完、先測
+
+1. 寫 `th<Name>.py`：docstring「用途／用法／不做的事」、`__version__`、`__all__`、公開
+   `th...F` 入口；場景寫入包 undo chunk；回傳含 `status`／統計的 dict 而不是只 print。
+2. 先加三語 key（`<tool>.core.*`）到三份 JSON catalog，核心訊息用
+   `tr('key', p0=...)` 與 named placeholder。
+3. 核心測試 `ThRigTools/tests/test_<name>.py`：正常路徑、空選取／錯誤選取、重複執行、
+   undo 還原、不改選取或只還原原選取（依工具語意）。測試資料產生器另放
+   `th<Name>_cases.py`，不要混進公開模組。
+
+### 2) UI 用獨立 `ThUiOther` 原型
+
+1. 複製 UI 骨架：`ThUiToolBox<Name>` 繼承 `ThUiToolBox`；`super().__init__(label_key=..., check=check)`；
+   `self.topBotton.connShowOtherWinF(self.__class__)`；`if parent is not None: parent.addWidget(self)`。
+2. 版型照 `docs/UI_STYLE.md`：區段 `thUiSectionF(self.layout, title_key=...)`；表單
+   `ThUiFormLayout`＋`thTrLabelF`；手排列（例如 preset／滑桿列）用 `ThUiFieldLabel`，
+   用到多個手排標籤時在 `showEvent` 以 `fontMetrics()` 量測後 `_alignFieldLabelsF()`
+   統一欄寬（隱藏列也要量）。動作按鈕列放在同一個區段內、表單下方，中間用
+   `ThUiSeparationLine('H')` 隔開，按鈕用 `thUiButtonRowF`。說明用 `ThUiLabelAnnotation`。
+3. 所有尺寸（寬高、內距、間距、spin 固定寬）一律 `ThUiConfig.pxF(...)`；有 `pxSize`
+   的地方用 `ThUiConfig.pxSize` 相乘，禁止寫死像素或直接改 `ThUiConfig.pxSize = ...`。
+4. 回饋慣例（見 §5）：一次性工具用 `print`＋`[th<Name>]` 前綴到 Script Editor；
+   場景安裝型（像 Spring／Wave）才做狀態列。
+5. 在 Script Editor 用 `thShow<Name>WindowF()` 開獨立 `ThUiOther` 視窗試操作；
+   不新增 temporary shelf、不改 `main.py`。UI 測試可用 offscreen Qt（見 §3 測試）。
+
+### 3) 原型測試（升格前就要過）
+
+- 核心行為測試（mayapy 或 GUI 皆可，視核心依賴）。
+- UI 契約測試：基底是 `ThUiToolBox`、表單是 `ThUiFormLayout`、標籤右緣對齊、按鈕列
+  在區段框內、分隔線在表單與按鈕列之間、無自製樣式、無硬寫中文 UI 字串（docstring 與
+  `raise` 例外）、所有 literal key 在三語 catalog 存在、`__all__` 與獨立視窗函式存在。
+- 互動：連續開窗重用、關閉後再開重建、版本不同重建、`thClose<Name>WindowF()` 不關
+  內嵌視窗。
+- 靜態檢查（純 Python，不用 Maya）：
+  `python docs/tools/new_tool_check.py th<Name>`。原型階段若尚未註冊 main／install，
+  checker 會以 prototype 模式通過；一旦其中一處已註冊就會要求另一處一致，升格後加
+  `--stage promoted` 強制兩處都完成。
+
+### 4) 升格整合主工具（只改必要入口）
+
+1. **`rig/ui/main.py`**：在對應的模式方法內、不要放模組最上層（避免 `rig.ui` 匯入
+   循環；現有 Hair／CV 在 `commonModeF`、Spring／Wave 在 `dynamicModeF`）：
+
+   ```python
+   # commonModeF / dynamicModeF 內，對應位置
+   from thRigToolsFiles.th<Name>UI import ThUiToolBox<Name>
+   widgetList.append(ThUiToolBox<Name>(layout, False))
+   ```
+
+   分頁位置：通用工具放 `commonModeF`（髮片轉曲線／CV 點平滑在通用工具後段），
+   動畫工具放 `dynamicModeF`（觸手跟隨／波動在 Dynamics outliner 之後、平滑動畫曲線
+   之前）；依功能歸屬選擇既有分頁，不另開新分頁。升格後 `+` 會自動開 `ThUiOther`。
+
+2. **`ThRigTools/install.py`**（兩個必要修改點，沒有第三個）：
+   - `_TH_INTERNAL_TOOLS` 加入 `thRigToolsFiles.th<Name>` 與 `thRigToolsFiles.th<Name>UI`
+     （`_clearModuleCacheF()` 會清 `sys.modules`、父套件屬性與這兩支；漏加會讓
+     拖入／按 shelf 重載後仍拿到舊模組）。
+   - `_closeOldWindowsF()` 的視窗標題判斷 tuple 加入 UI 檔的 `WINDOW_TITLE`／`TITLE_BASE`
+     字串（漏加會留下舊獨立視窗）。
+   - **不要**新增 `install_<tool>.py`、不要新增 shelf 按鈕、不要改 `thAddMenusF()` 的
+     去重 marker／shelf 名稱。`test_installers.py` 的 `INTEGRATED_MODULES` 與標題清單
+     要補上新工具（它會釘住原始碼內容）。
+
+3. **測試／快照**：
+   - `ThRigTools/tests/test_installers.py`：`INTEGRATED_MODULES` 與 `test_main_installer_closes_legacy_windows`
+     的標題清單補上新工具。
+   - `ThRigTools/tests/test_ui_panel_widths.py`：`panelClasses` 加入新面板（pxSize=1
+     嵌入主工具不得撐破 281px 內容寬；pxSize=2 要跟著放大）。
+   - `ThRigTools/tests/test_ui_snapshot_gui.py` + `tests/fixtures/ui_snapshot.json`：
+     在 Maya GUI 重建 `ThUiMain`，把新面板的 widget 類別計數與按鈕文字加入快照
+     （新增面板不會自動被舊快照檢查到，漏更新等於漏測），跑 snapshot 與 live-switch
+     （en／zh_CN／zh_TW、combo item、ThUiOther 副本視窗）。
+   - `ThRigTools/tests/test_ui_panels.py`、`test_ui_layout.py` 若有新增版面契約
+     （例如清單滑桿位置）一起補測試。
+4. **文件**：新增 `docs/tools/<name>.md`；`docs/tools/IMPORTABLE_TOOLBOX.md` 的
+   「有 UI 的工具」表與「新增工具的規矩」對應列；README 工具表（與 repo 結構若有新概念）。
+5. 跑 `python docs/tools/new_tool_check.py th<Name> --stage promoted` 確認
+   `main.py`、`install.py`、catalog 與 key 全部一致。
+
+### 5) 交付關卡
+
+依 `docs/WORKFLOW.md` 分級（新功能／UI ＝ ①機械＋②自我審查＋③獨立驗收；跨模組或
+行為改動再加使用者確認）。至少跑完並把實際指令與輸出貼進交付：
+
+| 關卡 | 指令／內容 |
+|---|---|
+| 語系 catalog | `python docs/tools/ui_i18n_check.py`；三語 key／placeholder／冒號一致，且呼叫端 named placeholder 參數與 catalog 相符（`validateCatalogsF`／`validateSourcePlaceholdersF`） |
+| 純 Python i18n 測試 | `python ThRigTools/tests/test_i18n.py`（或 mayapy） |
+| 新工具靜態檢查 | `python docs/tools/new_tool_check.py th<Name> --stage promoted` |
+| 模板／文件連結測試 | `python ThRigTools/tests/test_new_tool_template.py`（或 mayapy runner 全套） |
+| 語法檢查（CI） | `python -m compileall -q ThRigTools _other docs` |
+| repo 守門（CI） | `python docs/tools/repo_guard.py`（禁止本機絕對路徑、敏感字樣、舊內部工具） |
+| 全套單元／契約 | 依 `WORKFLOW.md`：`mayapy ThRigTools/tests/run_tests.py`（2024／2026）；2027 用 GUI 內 `run_in_maya.py` |
+| 名稱掃描 | `mayapy docs/tools/scan_names.py ThRigTools --csv .smoke-evidence/<主題>_<日期>/names.csv`，改到的 `.py` `broken=0` |
+| GUI 版面／快照 | 開 Maya：`test_ui_snapshot_gui.py`、`test_ui_panel_widths.py`（或 offscreen Qt）、`hidden_dim` 若有改列表；畫面截圖放 `.smoke-evidence/<主題>_<日期>/` |
+| 實機安裝流程 | 拖 `ThRigTools/install.py` 或 Script Editor 執行 → shelf 只有一顆 `TH RIG TOOLS` → 主視窗分頁出現新工具 → 右上 `+` 開 `ThUiOther` 副本 → 呼叫 `thShow<Name>WindowF()` 開獨立視窗 → 改檔再拖入，舊主視窗與舊獨立視窗都關掉、新程式生效 → `UI Size = 2` 與三語即時切換 |
+| commit | 訊息 `type(範圍): 說明`（functional UI 可帶版本號）；不把 `.smoke-evidence/` 或本機 `.maya-version` 進版控 |
+
+> mayapy 的 batch 模式沒有完整 GUI 事件迴圈，`test_ui_snapshot_gui.py`／
+> `test_ui_panel_widths.py` 這類需要真的建 widget 的測試會 skip；**skip 不是通過**，
+> 要用 Maya GUI 或照測試檔指示的 offscreen Qt 真的跑。
+
+## 4. i18n 硬規則（語意 key JSON catalog）
+
+架構：`ThRigTools/thRigToolsFiles/files/languages/{zh_TW,zh_CN,en}.json`（UTF-8）＋
+`thRigToolsFiles/i18n/` 的 `ThI18n` 單例與 binding（`tr`、`bindText`、`setKeyText`、
+`bindCallback`、`addTrItem`、`addLabelItem`、`setItemKeyText`）。舊 `ThLanguage`／
+`QTranslator`／`.ts`／`.qm` 已移除，不要新增或引用。
+
+1. **key 命名**：語意 ID，`<tool>.core.*` 給核心訊息、`<tool>.ui.<工具或區段>.*` 給 UI；
+   不要用中文原文當 key。key 只允許 ASCII 識別字與 dot（`^[A-Za-z][A-Za-z0-9_.-]*$`），
+   同一工具所有 key 共用同一個 `<tool>` 前綴。參考：`cvs.ui.*`／`hair.ui.*`／
+   `spring.ui.*`／`wave.ui.*`、`*.core.message.*`。
+2. **三語同步**：新 key 一次加到 `zh_TW`／`zh_CN`／`en` 三檔，三語 key 集合必須一致、
+   譯文不可空、placeholder 名稱集合一致、結尾冒號（半形 `:`／全形 `：`）三語一致；
+   `ui_i18n_check.py` 會驗。繁體中文是正式 locale，不可只寫英文或空字串。
+3. **named placeholder**：只用 `{name}`（可帶 format spec，例如 `{ratio:.2f}`），呼叫
+   `tr('key', p0=value)`；禁止 `%s`、`%d`、`{}`、位置參數 `{0}`，也不要先把翻譯結果用
+   `%`／`.format()`／字串拼接塞值。需要多段時一個 key 帶多個 named placeholder；呼叫端
+   傳的參數名稱要與 catalog 的 placeholder 一致（最新 i18n 驗證會同時檢查 catalog 與
+   原始碼呼叫端，`new_tool_check.py` 也禁止 `tr(...) %`／`tr(...).format()`）。
+4. **不要硬寫使用者可見文字**：UI 與核心 `.py` 的可執行程式碼不可出現中文 UI 字串
+   （docstring 與 `raise` 訊息除外）；`tr_key='key'`、`ThUiAppPushButton(tr_key=...)`、
+   `thTrLabelF`／`thTrGroupBoxF`／`thTrCheckBoxF`／`thTrRadioButtonF`、
+   `thTrListItemF`、`bindText(widget, key, prop)`、`setKeyText` 都是綁定 API。
+5. **狀態／動態文字存 key＋params，不存格式化字串**：即時切換語言時要重算；用
+   `setKeyText(widget, 'key', params...)` 覆寫同一 widget/property，或保存
+   `('key', key, params)`／provider callback 並 `bindCallback(self, self._onLanguageChangedF)`。
+   不要在切換語言時重建 widget 或清掉使用者輸入。
+6. **combo／list**：用 `addTrItem(combo, key, userData)`／`addLabelItem`／`setItemKeyText`
+   綁定；邏輯一律看 `userData`（穩定 id）或 index，**不要用 `currentText()` 判斷**。
+   item 的 key/params 存在 Qt item data，切換語言只改顯示文字、不動 userData 與
+   currentIndex。
+7. **雙重同步**：UI 與核心各有訊息時各自用 `<tool>.ui.*`／`<tool>.core.*`，不要互相
+   借 key；共用字（例如 `套用`、`重置`）仍以各工具語意 key 為準，按鈕用字依
+   `UI_STYLE.md` 的固定對照表。
+8. **檢查**：每次改字串後跑 `python docs/tools/ui_i18n_check.py` 與 `test_i18n.py`；
+   `new_tool_check.py` 會掃出新工具所有 literal key（含 `tr_key`、`label_key`、
+   `title_key`、`tr()`、`setKeyText`／`bindText`／`addTrItem`／`addLabelItem`、
+   `setItemKeyText`、`thTr*F`、`thUiButtonRowF` 的 spec 與 `thUiButtonF(key=)`），
+   確認三語都存在。literal key 只能用常數；動態組合 key 要另外有測試覆蓋。
+
+## 5. 程式與 UI 硬規則
+
+### 核心腳本
+
+- 只 import `maya.cmds`／`maya.api.OpenMaya`、標準庫、`i18n.tr`（套件內用
+  `try: from .i18n import tr except ImportError: from thRigToolsFiles.i18n import tr`）。
+  不可 import `PySide`／Qt，也不可 import `rig` 或 `thRigToolsFiles.rig`（會把整個
+  UI 拉起來）。
+- 模組 docstring 寫清楚「用途／用法／不做的事」；`__all__` 只列真正公開的 `th...F`
+  API；模組有 `__version__` 字串。公開入口回傳可斷言的 dict（含 `status`／統計），
+  不要只 print 完就回 `None`。
+- 會改場景的操作包 undo chunk（`openChunk=True, chunkName=...`，`finally` 內
+  `closeChunk=True`）；盡量保留操作前選取，失敗要有可讀訊息。
+- 字串與節點身分：多語訊息走 `tr`；節點要解析成長路徑（`cmds.ls(name, long=True)`）
+  並用長路徑傳遞，重名／歧義視為錯誤（詳見 `docs/WORKFLOW.md` §3）。
+
+### UI 檔
+
+- 只從 `thRigToolsFiles.rig.ui.widgets` 取框架元件（`ThUiToolBox`、`ThUiOther`、
+  `ThUiFormLayout`、`ThUiFieldLabel`、`ThUiLabelAnnotation`、`ThUiSeparationLine`、
+  `ThUiDoubleSpinBox`／`ThUiSpinBox`、`ThUiComboBox`、`ThUiListWidget`、`ThUiSlider`、
+  `thUiSectionF`、`thUiRowF`、`thUiButtonF`、`thUiButtonRowF`、`ThUiConfig` 與 i18n
+  binding）；不要自己貼一份框架類別、不要 `class _ThUi...` 私有子類框架。
+- 不可直接 `import PySide`／Qt（要 Qt 型別從 widgets 轉出 `QtCore`／`QtWidgets`）。
+- 版型：`ThUiFormLayout` 作參數表；手排列用 `ThUiFieldLabel`（右對齊、自動冒號、共用
+  欄寬；`showEvent` 量測，含隱藏列）；區段用 `thUiSectionF`；水平分隔線用
+  `ThUiSeparationLine('H')`；按鈕列用 `thUiButtonRowF`；說明用 `ThUiLabelAnnotation`。
+  不要直接 `QGroupBox(`／`QFormLayout(`／`QGridLayout`，不要用 `QLabel(...) + setMinimumWidth`
+  自製屬性標籤。完整幾何／顏色／按鈕命名表見 `docs/UI_STYLE.md`。
+- 尺寸全部乘 `pxSize` 或 `ThUiConfig.pxF(設計值)`（內距、間距、分隔線、spinner 寬、
+  視窗初始／最小尺寸都算）；不要寫死 px，不要改 `ThUiConfig.pxSize`。
+- 主題：只套在自建頂層視窗（`ThUiOther` 已呼叫 `ThUiConfig.applyThemeF(self)`）；
+  **禁止** `QApplication.setStyleSheet`／`setPalette`（Maya 共用 QApplication）。不要
+  在工具裡寫 `setStyleSheet` 覆蓋版型；唯一例外是狀態列文字色，且必須使用共用常數
+  `STATUS_COLOR_OK = 'rgb(150,200,170)'`／`STATUS_COLOR_ERROR = 'rgb(220,150,140)'`，
+  不要自訂第三種顏色或字重。
+- 列停用時整列 `setEnabled(False)`（含 `ThUiFieldLabel` 才變灰）；清單高度滑桿固定
+  在清單下方；點清單一節在場景以完整長路徑選取；按鈕用字依 `UI_STYLE.md` 對照表。
+- 獨立視窗：`thShow<Name>WindowF()`／`thClose<Name>WindowF()` 用 `ThUiOther` 包同一個
+  toolbox；標題含版本、property 記版本、重用／重建、`topLevelWidgets()` 清理，
+  只關 `ThUiOther` 不關內嵌實例；隱藏 `+`／`...`／`?` 或用不到時隱藏 top 列。
+
+### 回饋慣例
+
+- **一次性工具**（按一下對目前選取做一次操作，例如髮片轉曲線、CV 點平滑）：不建立
+  狀態列／結果框，操作結果用 `print` 到 Maya Script Editor，固定加工具前綴：
+
+  ```python
+  TOOL_LOG_PREFIX = '[thNewTool]'
+
+  def _printF(self, text):
+      for line in str(text or '').splitlines() or ['']:
+          print('%s %s' % (TOOL_LOG_PREFIX, line) if line else TOOL_LOG_PREFIX)
+  ```
+
+  成功／失敗／空選取都印出可讀訊息（從 `tr('key', p0=...)` 取字），不要靜默失敗。
+- **場景安裝型**（會在場景掛節點／表達式／參數，例如 Spring／Wave）：才做狀態列；
+  狀態列用 `ThUiLabelAnnotation`、放在相關 group box 之外（依 `UI_STYLE.md` 狀態區
+  規則），狀態存 `('key', key, params)` 或 provider callback，`_renderStatusF()` 用
+  `STATUS_COLOR_OK`／`STATUS_COLOR_ERROR` 著色並在 `_onLanguageChangedF()` 重算；
+  驅動來源／唯讀狀態行用「標籤：內容」單行左對齊同色。版本提示屬一般提示，不要整行轉紅。
+
+## 6. 禁止複製清單
+
+- 不要複製或重貼框架類別（`ThUiToolBox`、`ThUiOther`、`ThUiFormLayout`、`ThUiFieldLabel`、
+  `ThUiLabelAnnotation`、`ThUiSeparationLine`、`ThUiAppPushButton` 等）到新檔；也不要
+  私有子類框架（`class _ThUi...`）繞過規則——需要新能力就回報框架。
+- 不要複製主題 QSS／palette／顏色表／字重，不要 `QApplication.setStyleSheet`／`setPalette`，
+  不要覆寫 `QGroupBox::title`、`subcontrol-position` 或自訂 `setStyleSheet`（狀態列共用色除外）。
+- 不要硬寫中文或任何使用者可見的未翻譯字串；不要用 `%s`／`{}`／字串拼接做翻譯格式化；
+  不要保存格式化後的字串當狀態；不要用 `currentText()` 當邏輯 id。
+- 不要使用已移除的 `ThLanguage`、`QT_TRANSLATE_NOOP`、`QTranslator`、`.ts`／`.qm` 流程。
+- 不要新增 `install_<tool>.py`、新 shelf 按鈕，或把 `+`／重載邏輯抄成第三套；安裝只走
+  共用 `ThRigTools/install.py`，重載快取只維護 `_TH_INTERNAL_TOOLS` 一處。
+- 不要把新工具的 UI 類別放進 `rig/ui/toolboxes_*.py` 或把核心放進 `rig/core_*.py`：
+  會破壞 `test_contract.py` 的符號契約與 `RIG_PY_NAVIGATION.md`；核心不要 import `rig`。
+- 不要把 `docs/templates/` 的骨架放進 `thRigToolsFiles/`：安裝包會帶走，`test_i18n.py`
+  也會把裡面的 literal key 當正式 key 掃描而轉紅。
+- 不要寫死本地絕對路徑（使用者目錄、Maya 安裝目錄等）或 repo_guard 禁止的敏感字樣；
+  文件與模板用 `<repo>` 佔位。不要把 `.smoke-evidence/`、本機 `.maya-version` 加進版控。
+- 不要修改與工具無關的檔案，不要為了讓測試綠而改鬆 `test_contract.py`／
+  `ui_snapshot.json` 的既有基準（新增面板才加新條目，不要刪既有條目）。
+
+## 7. 常見陷阱（common pitfalls）
+
+- **漏改 `install.py`**：只加 `main.py` 一行，拖 `install.py` 後舊快取仍在或舊獨立視窗
+  沒關。記住 `_TH_INTERNAL_TOOLS`＋`_closeOldWindowsF()` 兩處都要；`test_installers.py`
+  會用原始碼字串釘住。
+- **在 `main.py` 檔頭 import 新 UI**：`thRigToolsFiles.rig.ui` 載入順序是 widgets →
+  toolboxes → main，且外部 UI 模組會反向 import widgets，放檔頭容易循環匯入；放在
+  `commonModeF`／`dynamicModeF` 函式內（現有 Hair／CV／Spring／Wave 都這樣）。
+- **在 `__init__` 量標籤寬**：QSS 字型要第一次 show polish 才生效，欄寬會在第一次
+  顯示時跳；量測放 `showEvent`（含預設隱藏列），語言切換 callback 也重跑。
+- **停用只停下拉**：`ThUiFieldLabel` 不在同一列被停用就不會變灰；對整列
+  `setEnabled(False)`，但本來就可在未安裝時操作的按鈕不要一起停用。
+- **把狀態存成格式化後文字**：即時切語言會停在舊語系；存 key＋params 或 provider
+  callback，`bindCallback` 持有 bound method 已做 weak 參照（`WeakMethod`），owner
+  銷毀會自動解除；`ThUiOther.closeEvent` 也會 `deleteLater` 釋放 i18n 綁定，不要保留
+  已關閉視窗的強參照或手動覆寫它的 `closeEvent` 而不呼叫 super。
+- **忘了 catalog**：新增 `tr('x')`／`tr_key`／`title_key`／`label_key` 後只改 `zh_TW`，
+  或 placeholder 三語不一致；先跑 `ui_i18n_check.py` 再跑 `new_tool_check.py`。
+- **把測試 skip 當 PASS**：無 Maya／batch 模式下 GUI snapshot、寬度測試會 skip；
+  要在 Maya GUI 或依測試檔指示開 offscreen QApplication 實跑，並把實際輸出貼進交付。
+- **快照漏更新**：新面板加進 `ThUiMain` 但 `ui_snapshot.json` 沒有它，舊測試仍會綠；
+  升格時一併更新快照並跑 live-switch，確認新面板的所有綁定跟著三語切換。
+- **文件漂移**：改了安裝方式或 i18n 流程要順手修 `docs/UI_STYLE.md`、`docs/tools/<name>.md`、
+  `IMPORTABLE_TOOLBOX.md`、`README.md`；`test_new_tool_template.py` 會檢查 GUIDE 與
+  模板／檢查器／入口文件的路徑連結存在。

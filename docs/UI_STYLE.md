@@ -2,6 +2,8 @@
 
 > 2026-11-12 訂定。目的：同一個外掛裡的工具視窗長得一樣，新工具不必再自己想版面。
 > 舊工具已經符合這份規範的不用動；新工具、或動到版面時照這份做。
+> 新增工具的完整流程、檔案結構、可複製骨架與交付關卡見
+> [docs/NEW_TOOL_GUIDE.md](NEW_TOOL_GUIDE.md)。
 
 ## 1. 屬性列＝標籤＋欄位
 
@@ -309,6 +311,9 @@ python ThRigTools/tests/test_i18n.py        # 純 Python service／binding／cat
 
 ## 6. 新工具檢查表
 
+> 這張表只管版型；檔案結構、原型→升格流程、模板（`docs/templates/new_tool/`）、
+> 靜態檢查與完整交付關卡見 [docs/NEW_TOOL_GUIDE.md](NEW_TOOL_GUIDE.md)。
+
 - [ ] 版面用 `ThUiFormLayout`；手排列的標籤用 `ThUiFieldLabel`
 - [ ] 標籤都靠右、結尾一個冒號
 - [ ] 手排列有跑 `_alignFieldLabelsF()`（量測欄寬，不寫死）
@@ -364,13 +369,15 @@ python ThRigTools/tests/test_i18n.py        # 純 Python service／binding／cat
   驗收腳本：`.smoke-evidence/theme2b/verify_640_to_1031.py`。
 * 2026-12-15 三支外部工具（髮片轉曲線 →「通用」分頁；觸手跟隨／觸手波動 →
   「動畫」分頁，預設收起）整合進 `ThUiMain`，`install.py` 成為單一入口（一併清
-  `rig` 與三支工具 UI／核心快取、父套件屬性與舊獨立視窗）；舊三支安裝檔保留為 legacy
-  獨立視窗入口。三支 UI 統一狀態色模組常數（`STATUS_COLOR_OK`／`STATUS_COLOR_ERROR`）、
+  `rig` 與三支工具 UI／核心快取、父套件屬性與舊獨立視窗）；舊三支獨立安裝檔已於後續
+  commit 移除，獨立視窗只保留 `thShow...WindowF()` 入口（`ThUiOther`）。三支 UI 統一
+  狀態色模組常數（`STATUS_COLOR_OK`／`STATUS_COLOR_ERROR`）、
   狀態列改用 `ThUiLabelAnnotation`、內距 `4*pxSize`／間距 `2*pxSize`、數值框寬度
   走 `ThUiConfig.pxF()`（Wave 的 `SPIN_WIDTH` 不再於 import 時固化）、按鈕統一為
   「安裝 / 更新」、`QGroupBox` 不覆寫視窗 QSS；鏈清單 `UserRole` 存完整節點路徑、
   placeholder 顏色改由標準 palette；補齊三支 UI 與 `SPRING_PRESETS` 的 en／zh_CN
-  翻譯（`.ts`、`.qm` 用 lupdate／lrelease 6.x 重出）並通過 `ui_i18n_check.py`。
+  翻譯（當時以 `.ts`／`.qm` 產出，2026-12-17 已全數改為 JSON catalog 並移除舊檔）
+  並通過 `ui_i18n_check.py`。
 * 2026-12-16 工具面板分區：CV 點平滑的「平滑選取／重置」與髮片轉曲線的
   「轉換選取／重置」移入各自既有的「平滑選項」／「轉換選項」`QGroupBox`
   （參數表下方），不另開同名框；說明文字留在框外。兩個框內於參數表與按鈕列
@@ -396,6 +403,6 @@ python ThRigTools/tests/test_i18n.py        # 純 Python service／binding／cat
   三語 `files/languages/*.json` 語意 key catalog、`bindText/setKeyText/bindCallback`
   與 combo/list item 綁定；偏好設定的語言 radio 即時切換（原子寫回 `preferences.json`），
   不需重開工具。所有工具箱（78 個嵌入主視窗＋2 個獨立）與 4 支外部工具 UI、
-  `ThUiOther` 複製視窗、legacy 獨立視窗共用同一 service；狀態列／picker／bake 摘要等
+  `ThUiOther` 複製視窗、`thShow...WindowF()` 獨立視窗共用同一 service；狀態列／picker／bake 摘要等
   改存狀態＋key/params 或 callback 重算。新增 `tests/test_i18n.py` 與
   `test_ui_snapshot_gui.py` live-switch 驗證。
