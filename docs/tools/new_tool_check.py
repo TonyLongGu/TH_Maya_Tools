@@ -6,13 +6,22 @@
     python docs/tools/new_tool_check.py thNewTool
     python docs/tools/new_tool_check.py thNewTool --ui <UI.py> --stage promoted
     python docs/tools/new_tool_check.py docs/templates/new_tool/thNewTool.py \
+        --ui docs/templates/new_tool/thNewToolUI.py --template --prefix newtool
+    # 例外 install_dev wrapper 模板若要一起驗，才加 --dev-wrapper：
+    python docs/tools/new_tool_check.py docs/templates/new_tool/thNewTool.py \
         --ui docs/templates/new_tool/thNewToolUI.py --template --prefix newtool \
         --dev-wrapper docs/templates/new_tool/install_dev.py
 
-  * 開發期（prototype）：若存在 ``ThRigTools/dev/install_<Name>.py`` 會自動驗證它是薄
-    wrapper；不要求 main.py／共用 install.py 註冊。
+  * 預設 direct-run：不要求、也不需要 ``install_dev`` wrapper；核心與 UI 兩檔放好即可在
+    Maya Script Editor 執行 UI 檔測試。開發期（prototype）checker 會強制驗證 UI 檔尾端
+    direct-run 段存在且只在 ``__name__ == '__main__'`` 守衛內呼叫共用 ``thDevRunUiF``；
+    不要求 main.py／共用 install.py 註冊。
+  * 例外才驗 dev wrapper：``ThRigTools/dev/install_<Name>.py``（只有要把個別 UI 做成獨立
+    安裝檔分享給別人或需要 dev shelf 按鈕時才建）存在時自動驗它是薄 wrapper；
+    ``--dev-wrapper`` 可另外指定模板路徑。
   * 升格後（--stage promoted）：除了既有 main.py／install.py 一致性，也會要求
-    ``ThRigTools/dev/install_<Name>.py`` 已刪除、ThRigTools 根目錄沒有 per-tool 安裝檔。
+    ``ThRigTools/dev/install_<Name>.py`` 已刪除（若曾例外建立）、ThRigTools 根目錄沒有
+    per-tool 安裝檔。
 
 檢查項目（違規時印出原因並以 exit 1 結束）：
   1. 檔案命名：核心 ``th<Name>.py`` 與 UI ``th<Name>UI.py`` 成對存在。
@@ -37,7 +46,13 @@
      UI 模組、_closeOldWindowsF 有 WINDOW_TITLE／TITLE_BASE；ThRigTools 根目錄
      不得有 install_<name>.py；升格後 ThRigTools/dev/install_<Name>.py 也必須刪除。
      --stage promoted 強制要求全部完成。
-  8. dev wrapper：``ThRigTools/dev/install_<Name>.py``（模板
+  8. direct-run（必要機制，沒有 wrapper 也要驗）：UI 檔尾端要有模組層
+     ``if __name__ == '__main__':`` 守衛，內含
+     ``from dev.thDevInstall import thDevRunUiF`` 與字面 tool id／show 函式的共用呼叫；
+     ``thDevRunUiF`` 不得在守衛外被呼叫（正常 import 不執行）；檔頭要有 Script Editor
+     無 ``__file__`` 時用的 bootstrap（``__name__ == '__main__' and not __package__`` 守衛、
+     cmdScrollFieldExecuter／$gLastFocusedCommandExecuter）。
+  9. dev wrapper（可選例外）：``ThRigTools/dev/install_<Name>.py``（模板
      ``docs/templates/new_tool/install_dev.py``）必須是薄 wrapper：只 import os／sys／
      dev.thDevInstall、只有一個呼叫 thDevInstallF('<tool_id>')、不得直接碰 Maya／Qt／
      shelf API 或複製安裝邏輯、不得寫檔或直接呼叫 exec/compile/open。
@@ -391,6 +406,121 @@ def _checkUiF(tree, source, path, errors, coreStem, toolboxClass, showName, clos
     _checkImportsF(tree, path, errors, 'ui')
 
 
+def _referencesMainNameF(test):
+    """判斷 AST if test 是否同時提到 ``__name__`` 與字串 ``'__main__'``。"""
+    names = {node.id for node in ast.walk(test) if isinstance(node, ast.Name)}
+    constants = {
+        node.value for node in ast.walk(test)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str)
+    }
+    return '__name__' in names and '__main__' in constants
+
+
+def checkDirectRunF(source, tree, path, errors, toolId, showName):
+    """驗證 UI 檔尾端 direct-run 段（新工具標準機制，沒有 install_dev wrapper 也必須有）。
+
+    要求：
+    * 模組層 ``if __name__ == '__main__':`` 守衛內恰好呼叫一次 ``thDevRunUiF``，且以字面
+      tool id（與 show 函式，若有填）呼叫；``thDevRunUiF`` 不得在守衛外被呼叫，正常 import
+      不會執行。
+    * 有 ``from dev.thDevInstall import thDevRunUiF`` 共用 helper 匯入。
+    * 檔頭有 Script Editor 無 ``__file__`` 時用的 bootstrap 守衛與 cmdScrollFieldExecuter。
+    """
+    result = errors
+    mainGuards = []
+    bootstrapGuards = []
+    for node in tree.body:
+        if not isinstance(node, ast.If) or not _referencesMainNameF(node.test):
+            continue
+        testNames = {sub.id for sub in ast.walk(node.test)
+                     if isinstance(sub, ast.Name)}
+        if '__package__' in testNames:
+            bootstrapGuards.append(node)
+        else:
+            mainGuards.append(node)
+    guardIds = {id(node) for node in mainGuards}
+    guardedCalls = []
+    unguardedCalls = []
+    for node in tree.body:
+        calls = [
+            sub for sub in ast.walk(node)
+            if isinstance(sub, ast.Call)
+            and _funcNameF(sub.func) == 'thDevRunUiF'
+        ]
+        if id(node) in guardIds:
+            guardedCalls.extend(calls)
+        else:
+            unguardedCalls.extend(calls)
+    if not guardedCalls:
+        _errF(result, path,
+              'UI 缺少 direct-run 尾端段：需在 if __name__ == __main__ 守衛內呼叫共用 '
+              'thDevRunUiF(%r, %r)（預設開發不需要 install_dev wrapper）'
+              % (toolId, showName))
+    elif len(guardedCalls) != 1:
+        _errF(result, path,
+              'UI 尾端 direct-run 必須恰好呼叫一次 thDevRunUiF（實際 %d 次）'
+              % len(guardedCalls))
+    else:
+        call = guardedCalls[0]
+        toolArg = call.args[0] if call.args else None
+        if toolArg is None:
+            for kw in call.keywords:
+                if kw.arg == 'tool_id':
+                    toolArg = kw.value
+                    break
+        if not (isinstance(toolArg, ast.Constant)
+                and isinstance(toolArg.value, str)
+                and toolArg.value == toolId):
+            _errF(result, path,
+                  'direct-run 的 thDevRunUiF 必須以字面工具 id %r 呼叫' % toolId,
+                  getattr(call, 'lineno', None))
+        showArg = None
+        showProvided = False
+        if len(call.args) >= 2:
+            showArg = call.args[1]
+            showProvided = True
+        else:
+            for kw in call.keywords:
+                if kw.arg == 'show_func_name':
+                    showArg = kw.value
+                    showProvided = True
+                    break
+        if showProvided and not (isinstance(showArg, ast.Constant)
+                                  and showArg.value == showName):
+            _errF(result, path,
+                  'direct-run 的 thDevRunUiF show 函式必須是字面 %r' % showName,
+                  getattr(call, 'lineno', None))
+    if unguardedCalls:
+        for call in unguardedCalls:
+            _errF(result, path,
+                  'thDevRunUiF 只能在 if __name__ == __main__ 守衛內呼叫，正常 import 不可執行',
+                  getattr(call, 'lineno', None))
+    hasImport = any(
+        module == 'dev.thDevInstall' and 'thDevRunUiF' in names
+        for module, names, _lineno in _importsF(tree)
+    )
+    if not hasImport:
+        _errF(result, path,
+              'UI direct-run 需 from dev.thDevInstall import thDevRunUiF（共用 helper）')
+    if not bootstrapGuards:
+        _errF(result, path,
+              'UI 缺少 Script Editor 直接執行 bootstrap（'
+              'if __name__ == __main__ and not __package__ 守衛）')
+    else:
+        hasCmdScroll = any(
+            isinstance(sub, ast.Call)
+            and _funcNameF(sub.func) == 'cmdScrollFieldExecuter'
+            for guard in bootstrapGuards for sub in ast.walk(guard)
+        )
+        if not hasCmdScroll:
+            _errF(result, path,
+                  'UI direct-run bootstrap 需呼叫 cmdScrollFieldExecuter 取得 Script Editor 分頁檔名')
+    if '$gLastFocusedCommandExecuter' not in source:
+        _errF(result, path,
+              'UI direct-run bootstrap 需以 $gLastFocusedCommandExecuter 找目前 Script Editor')
+    return result
+
+
 def checkDevWrapperF(wrapperPath, toolId, errors=None):
     """驗證 dev 薄 wrapper（ThRigTools/dev/install_<Name>.py 或其模板）。
 
@@ -724,6 +854,7 @@ def checkFilesF(corePath, uiPath=None, repoRoot=None, template=False, prefix=Non
     _checkCoreF(coreTree, coreSource, corePath, errors)
     _checkUiF(uiTree, uiSource, uiPath, errors, coreStem, toolboxClass,
               showName, closeName)
+    checkDirectRunF(uiSource, uiTree, uiPath, errors, coreStem, showName)
     _checkForbiddenTextF(coreSource, corePath, errors, 'core')
     _checkForbiddenTextF(uiSource, uiPath, errors, 'ui')
 
@@ -796,7 +927,7 @@ def mainF(argv=None):
                         help='模板模式：不查 catalog 是否存在、不查 main/install 註冊')
     parser.add_argument('--catalog-dir', default=None)
     parser.add_argument('--dev-wrapper', default=None,
-                        help='dev 薄 wrapper 路徑（模板模式通常指 docs/templates/new_tool/install_dev.py）')
+                        help='可選例外：dev 薄 wrapper 路徑（模板模式指 docs/templates/new_tool/install_dev.py；預設 direct-run 不需要）')
     args = parser.parse_args(argv)
     repoRoot = os.path.abspath(args.repo) if args.repo else REPO_DIR
     corePath, uiPath = resolveToolPathsF(args.tool, args.ui, repoRoot=repoRoot)

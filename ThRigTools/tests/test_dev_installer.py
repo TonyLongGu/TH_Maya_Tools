@@ -1,12 +1,16 @@
 # -*- coding:utf-8 -*-
-"""開發中工具共用 dev installer（ThRigTools/dev/thDevInstall.py）與薄 wrapper 測試。
+"""開發中工具共用 dev runner（ThRigTools/dev/thDevInstall.py）與薄 wrapper 測試。
 
 全部是純 Python + mock maya／Qt／暫存假 repo，不碰真正 Maya shelf 或既有 session：
-1. 建立／更新／移除自己的 dev shelf 按鈕，重複執行安全、不影響正式 TH RIG TOOLS 按鈕。
-2. shelf command 每次從磁碟 fresh exec helper、重載本工具核心／UI（不靠舊模組或 .pyc），
+1. 預設 direct-run（thDevRunUiF）重載本工具核心／UI、必要時初始化 UI、關舊同標題視窗，
+   不建立 shelf 按鈕、也不需要 install_dev wrapper。
+2. 例外路徑（thDevInstallF／薄 wrapper）建立／更新／移除自己的 dev shelf 按鈕，重複執行
+   安全、不影響正式 TH RIG TOOLS 按鈕；與 thDevRunF 共用同一套重載／關窗 helper。
+3. shelf command 每次從磁碟 fresh exec helper、重載本工具核心／UI（不靠舊模組或 .pyc），
    關舊同標題 dev 視窗再開新原型窗。
-3. metadata 自動推導 show 函式／標題、明確覆寫與錯誤訊息；只清本工具模組不快取到 rig。
-4. wrapper 模板薄度、結構、禁止共用 install.py／main.py 被修改，以及模板可在暫存 repo 執行。
+4. metadata 自動推導 show 函式／標題、明確覆寫與錯誤訊息；只清本工具模組不快取到 rig。
+5. 例外 wrapper 模板薄度、結構（檔頭標明例外用途）、禁止共用 install.py／main.py 被修改，
+   以及模板可在暫存 repo 執行。
 """
 
 import ast
@@ -569,6 +573,24 @@ class TestDevRunnerHelper(_DevHelperTestBase):
         self.addCleanup(sys.modules.pop, 'thRigToolsFiles.i18n', None)
         return mod, _ThI18n.instance()
 
+    def test_run_ui_is_default_direct_run_without_wrapper_or_shelf_button(self):
+        # 預設 direct-run：沒有 install_dev wrapper 也能重載開窗，不應建立任何 shelf 按鈕
+        marker = self.helper.thDevShelfMarkerF(self.repo.tool_id)
+        self.assertEqual(self.maya.buttonsWithMarker(marker), [])
+        buttons_before = sorted(self.maya.buttons)
+        result = self.helper.thDevRunUiF(
+            self.repo.tool_id, 'thShowDevDummyToolWindowF',
+            tools_root=self.repo.root)
+        self.assertEqual(result['status'], 'ok')
+        self.assertEqual(result['show_func'], 'thShowDevDummyToolWindowF')
+        self.assertEqual(self.repo.readLogLines(), ['ui-v1|core-v1'])
+        self.assertEqual(self.maya.created, [])
+        self.assertEqual(sorted(self.maya.buttons), buttons_before)
+        self.assertEqual(self.maya.buttonsWithMarker(marker), [])
+        self.assertTrue(os.path.isfile(self.repo.ui_path))
+        self.assertFalse(
+            os.path.exists(os.path.join(self.repo.root, 'dev', 'install_DevDummyTool.py')))
+
     def test_run_ui_reloads_only_tool_and_catalog_without_evicting_rig(self):
         rig, _init, _main = self._installSentinelRigF(
             preferences={'Lang': 'zh_TW', 'UI Size': 1})
@@ -686,6 +708,12 @@ class TestDevWrapperTemplate(unittest.TestCase):
             compile(_readF(path), path, 'exec')
         self.assertTrue(ast.get_docstring(ast.parse(_readF(TEMPLATE_DEV))))
         self.assertIn('thDevInstallF', _readF(DEV_INIT))
+        # 兩份文件都要把薄 wrapper 標明為例外路徑（預設 direct-run 不需要安裝檔）
+        for text in (_readF(DEV_INIT), _readF(TEMPLATE_DEV)):
+            self.assertIn('direct-run', text)
+            self.assertIn('例外', text)
+        self.assertIn('thDevRunUiF', _readF(DEV_INIT))
+        self.assertIn('thDevUninstallF', _readF(DEV_INIT))
 
     def test_wrapper_template_is_thin_and_declares_only_helper_call(self):
         source = _readF(TEMPLATE_DEV)

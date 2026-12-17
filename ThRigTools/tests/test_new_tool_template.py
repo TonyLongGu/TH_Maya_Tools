@@ -1,13 +1,16 @@
 # -*- coding:utf-8 -*-
 """新工具指南／模板／靜態檢查器的契約測試（純 Python，不需要 Maya／Qt）。
 
-釘住四件事：
+釘住五件事：
 1. docs/templates/new_tool/thNewTool.py 與 thNewToolUI.py 是可 compile 的正式 .py，
    結構、框架符號、i18n named placeholder、無硬寫中文都符合 NEW_TOOL_GUIDE。
-2. docs/tools/new_tool_check.py 不是空殼：對模板 PASS，對刻意破壞的模板副本
-   （mutation）要轉紅；catalog key 檢查與升格 main/install 一致性也要真的會抓。
+2. docs/tools/new_tool_check.py 不是空殼：對模板 PASS（不需要 install_dev wrapper 也能過
+   dev 階段），對刻意破壞的模板副本（mutation）要轉紅；catalog key 檢查、direct-run
+   必要機制與升格 main/install 一致性也要真的會抓。
 3. 模板留在 docs/templates，不可放進 thRigToolsFiles（會被安裝包帶走／被 i18n 掃描）。
-4. 流程入口文件互相連得到 GUIDE，且已修正舊 legacy install／ThLanguage／舊按鈕名稱的漂移。
+4. 尾端 direct-run 段只在 __main__ 執行：正常 import 不呼叫 dev helper；install_dev.py
+   模板保留為可選例外並仍通過薄 wrapper 驗證。
+5. 流程入口文件互相連得到 GUIDE，且已修正舊 legacy install／ThLanguage／舊按鈕名稱的漂移。
 """
 
 import ast
@@ -18,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 
 TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -105,6 +109,7 @@ class TestNewToolTemplate(unittest.TestCase):
                 '模板 %s 不可放進 thRigToolsFiles（會進安裝包、被 i18n 掃描）' % name)
 
     def test_template_passes_checker_and_cli(self):
+        # 例外 install_dev.py 模板仍要驗（可選路徑，不是預設必要）
         errors = self.checker.checkFilesF(
             TEMPLATE_CORE, TEMPLATE_UI, repoRoot=REPO_DIR, template=True,
             prefix='newtool', stage='prototype',
@@ -118,6 +123,29 @@ class TestNewToolTemplate(unittest.TestCase):
             text=True, encoding='utf-8', errors='replace')
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn('SUMMARY errors=0 status=PASS', result.stdout)
+
+    def test_template_passes_dev_stage_without_install_dev_wrapper(self):
+        # 預設 direct-run：沒有 install_dev wrapper／dev wrapper 也要通過 prototype 檢查
+        errors = self.checker.checkFilesF(
+            TEMPLATE_CORE, TEMPLATE_UI, repoRoot=REPO_DIR, template=True,
+            prefix='newtool', stage='prototype')
+        self.assertEqual(errors, [], errors)
+        result = subprocess.run(
+            [sys.executable, CHECKER_PATH, TEMPLATE_CORE,
+             '--ui', TEMPLATE_UI, '--template', '--prefix', 'newtool'],
+            cwd=REPO_DIR, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, encoding='utf-8', errors='replace')
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn('SUMMARY errors=0 status=PASS', result.stdout)
+        self.assertFalse(
+            os.path.exists(os.path.join(TH_TOOLS_DIR, 'dev', 'install_NewTool.py')),
+            '預設 direct-run 不應需要或建立 dev wrapper')
+        # 例外 wrapper 模板仍須是有效薄 wrapper
+        self.assertEqual(
+            self.checker.checkDevWrapperF(TEMPLATE_DEV, 'thNewTool'), [])
+        devDoc = ast.get_docstring(ast.parse(_readF(TEMPLATE_DEV))) or ''
+        for token in ('例外', '獨立安裝檔', 'dev shelf', 'thDevRunF', 'thDevRunUiF'):
+            self.assertIn(token, devDoc, '例外 wrapper 模板 docstring 需說明：%s' % token)
 
     def test_template_structure_and_framework_symbols(self):
         coreSrc = _readF(TEMPLATE_CORE)
@@ -263,6 +291,49 @@ class TestNewToolTemplate(unittest.TestCase):
                 self.assertTrue(errors, '%s 應該被 checker 抓到' % label)
                 self.assertIn(expected, joined, errors)
 
+    def test_direct_run_checker_catches_mutations(self):
+        footer = (
+            "if __name__ == '__main__':\n"
+            "    from dev.thDevInstall import thDevRunUiF\n"
+            "    thDevRunUiF('thNewTool', 'thShowNewToolWindowF')\n")
+
+        def removeFooterF(source):
+            self.assertIn(footer, source)
+            return source.replace(footer, '')
+
+        cases = [
+            ('缺少 direct-run 尾端段', removeFooterF, '缺少 direct-run'),
+            ('thDevRunUiF 移到模組最上層',
+             lambda s: s.replace(
+                 footer,
+                 "from dev.thDevInstall import thDevRunUiF\n"
+                 "thDevRunUiF('thNewTool', 'thShowNewToolWindowF')\n"),
+             '不可執行'),
+            ('direct-run 工具 id 不一致',
+             lambda s: s.replace(
+                 "thDevRunUiF('thNewTool'", "thDevRunUiF('thOtherTool'"),
+             '字面工具 id'),
+            ('direct-run show 函式不一致',
+             lambda s: s.replace(
+                 "'thShowNewToolWindowF')", "'thShowOtherToolWindowF')"),
+             'show 函式'),
+            ('缺少共用 thDevRunUiF 匯入',
+             lambda s: s.replace(
+                 '    from dev.thDevInstall import thDevRunUiF\n', ''),
+             'from dev.thDevInstall import thDevRunUiF'),
+            ('缺少 Script Editor bootstrap',
+             lambda s: s.replace(
+                 "if __name__ == '__main__' and not __package__:",
+                 "if '__never__' == '__never__':"),
+             'bootstrap'),
+        ]
+        for label, mutate, expected in cases:
+            with self.subTest(case=label):
+                errors = self._mutateAndCheckF(uiMutate=mutate)
+                joined = '\n'.join(errors)
+                self.assertTrue(errors, '%s 應該被 checker 抓到' % label)
+                self.assertIn(expected, joined, errors)
+
     def test_ui_dev_run_section_is_main_guarded_and_uses_shared_helper(self):
         import re
         targets = (
@@ -307,6 +378,84 @@ class TestNewToolTemplate(unittest.TestCase):
             self.assertIsNotNone(bootstrap, '%s 缺少 Script Editor bootstrap' % path)
             self.assertIn('cmdScrollFieldExecuter', source)
             self.assertIn('$gLastFocusedCommandExecuter', source)
+
+    def test_template_ui_normal_import_does_not_run_dev_footer(self):
+        """正常 import（__name__ 非 __main__）不執行尾端 dev run，也不呼叫共用 helper。"""
+        uiSource = _readF(TEMPLATE_UI)
+        moduleNames = (
+            'thRigToolsFiles', 'thRigToolsFiles.thNewTool',
+            'thRigToolsFiles.rig', 'thRigToolsFiles.rig.ui',
+            'thRigToolsFiles.rig.ui.widgets', 'dev', 'dev.thDevInstall',
+        )
+        saved = {name: sys.modules.get(name) for name in moduleNames}
+        calls = []
+        try:
+            for name in moduleNames:
+                sys.modules.pop(name, None)
+            pkg = types.ModuleType('thRigToolsFiles')
+            pkg.__path__ = []
+            core = types.ModuleType('thRigToolsFiles.thNewTool')
+            core.__version__ = '0.1.0'
+            core.MODE_NORMAL = 'normal'
+            core.MODE_STRONG = 'strong'
+            core.thNewToolApplyF = lambda **kwargs: {'status': 'ok', 'moved': 0}
+            pkg.thNewTool = core
+            rig = types.ModuleType('thRigToolsFiles.rig')
+            rig.__path__ = []
+            rigUi = types.ModuleType('thRigToolsFiles.rig.ui')
+            rigUi.__path__ = []
+            widgets = types.ModuleType('thRigToolsFiles.rig.ui.widgets')
+            widgets.QtCore = types.SimpleNamespace()
+            widgets.QtWidgets = types.SimpleNamespace()
+            for attr in (
+                    'ThUiConfig', 'ThUiComboBox', 'ThUiDoubleSpinBox',
+                    'ThUiFieldLabel', 'ThUiFormLayout', 'ThUiLabelAnnotation',
+                    'ThUiOther', 'ThUiSeparationLine', 'ThUiToolBox'):
+                setattr(widgets, attr, type(attr, (object,), {}))
+            for name in (
+                    'addTrItem', 'bindCallback', 'setKeyText', 'thTrLabelF',
+                    'thUiButtonRowF', 'thUiSectionF', 'tr'):
+                setattr(widgets, name, lambda *args, **kwargs: None)
+            rig.ui = rigUi
+            rigUi.widgets = widgets
+            pkg.rig = rig
+            devPkg = types.ModuleType('dev')
+            devPkg.__path__ = []
+            devHelper = types.ModuleType('dev.thDevInstall')
+
+            def _fakeRunUi(*args, **kwargs):
+                calls.append((args, kwargs))
+                return {'status': 'ok'}
+
+            devHelper.thDevRunUiF = _fakeRunUi
+            devPkg.thDevInstall = devHelper
+            sys.modules['thRigToolsFiles'] = pkg
+            sys.modules['thRigToolsFiles.thNewTool'] = core
+            sys.modules['thRigToolsFiles.rig'] = rig
+            sys.modules['thRigToolsFiles.rig.ui'] = rigUi
+            sys.modules['thRigToolsFiles.rig.ui.widgets'] = widgets
+            sys.modules['dev'] = devPkg
+            sys.modules['dev.thDevInstall'] = devHelper
+
+            namespace = {
+                '__name__': 'thRigToolsFiles.thNewToolUI',
+                '__package__': 'thRigToolsFiles',
+            }
+            exec(compile(uiSource, TEMPLATE_UI, 'exec'), namespace)
+            self.assertIn('ThUiToolBoxNewTool', namespace)
+            self.assertEqual(calls, [], '正常 import 不可執行尾端 dev run 段')
+            # 對照：__main__ 執行時尾端 dev run 段確實會呼叫共用 thDevRunUiF
+            mainNamespace = {
+                '__name__': '__main__',
+                '__package__': 'thRigToolsFiles',
+            }
+            exec(compile(uiSource, TEMPLATE_UI, 'exec'), mainNamespace)
+            self.assertEqual(calls, [(('thNewTool', 'thShowNewToolWindowF'), {})])
+        finally:
+            for name in moduleNames:
+                sys.modules.pop(name, None)
+                if saved[name] is not None:
+                    sys.modules[name] = saved[name]
 
     def test_catalog_key_check_is_not_vacuous(self):
         # 不給 catalog（template=False）：模板的 key 不在正式 catalog，應報缺 key
@@ -577,10 +726,12 @@ class TestWorkflowDocsLinks(unittest.TestCase):
         self.assertNotIn('8. **清空**', waveDoc)
         self.assertTrue(os.path.isfile(
             os.path.join(REPO_DIR, 'docs', 'tools', 'thHairCard2Curve.md')))
-        # 兩階段流程：舊「完全不能有 per-tool 安裝檔／temporary shelf」敘述要改掉，
-        # 且 GUIDE／入口文件要明寫 dev 薄 wrapper 與升格移除。
+        # 預設 direct-run 流程：新工具不需要安裝檔、在 Script Editor 直接執行 UI 檔測試；
+        # install_dev.py／thin wrapper 要明寫是例外（獨立安裝檔分享或 dev shelf 按鈕）。
         guide = _readF(GUIDE_PATH)
         importable = _readF(IMPORTABLE_PATH)
+        readme = _readF(README_PATH)
+        workflow = _readF(WORKFLOW_PATH)
         self.assertIn('ThRigTools/dev/install_<Name>.py', guide)
         self.assertIn('thDevUninstallF', guide)
         self.assertIn('install_dev.py', guide)
@@ -588,14 +739,34 @@ class TestWorkflowDocsLinks(unittest.TestCase):
         self.assertNotIn('不新增 temporary shelf、不改 `main.py`', guide)
         self.assertIn('dev', importable.lower())
         self.assertIn('install_dev.py', importable)
-        self.assertIn('install_dev.py', _readF(README_PATH))
+        self.assertIn('install_dev.py', readme)
         # Script Editor 直接執行 UI 檔的 dev run 流程與共用 helper 要有文件
+        for text in (guide, readme, workflow, uiStyle, importable):
+            self.assertIn('thDevRunUiF', text)
+            self.assertIn('File > Open Script', text)
         self.assertIn('thDevRunUiF', guide)
         self.assertIn('thDevRunUiFileF', guide)
-        self.assertIn('File > Open Script', guide)
+        self.assertIn('thDevRunF', guide)
         self.assertIn('__file__', guide)
         self.assertIn('__name__', guide)
         self.assertIn('cmdScrollFieldExecuter', guide)
+        self.assertIn('不需要安裝檔', guide)
+        self.assertIn('例外', guide)
+        self.assertIn('獨立安裝檔', guide)
+        self.assertIn('dev shelf', guide)
+        for text in (guide, readme, workflow, uiStyle, importable):
+            self.assertNotIn('兩階段流程', text)
+            self.assertNotIn('走兩階段', text)
+        self.assertNotIn('安裝分兩階段', guide)
+        self.assertNotIn('流程是兩階段', workflow)
+        self.assertIn('不需要安裝檔', readme)
+        self.assertIn('例外', readme)
+        self.assertIn('不需要安裝檔', workflow)
+        self.assertIn('例外', workflow)
+        # 例外 install_dev wrapper 文件仍要說明與共用 helper 的關係與移除
+        for token in ('thDevRunF', 'thDevUninstallF', 'DEV '):
+            self.assertIn(token, guide)
+            self.assertIn(token, importable)
 
 
 if __name__ == '__main__':

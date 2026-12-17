@@ -68,13 +68,19 @@ Maya 綁定（rig）與臉部工具集。整包是純 Python，不需要編譯�
 > 「通用」分頁 → 髮片轉曲線、CV 點平滑、XGen Guide 校正；「動畫」分頁 → 時間／影格換算（對位並 KEY 之後、Solver display 之前）、觸手跟隨、觸手波動（位於 Dynamics outliner 之後、平滑動畫曲線之前，預設收起）。
 > 需要獨立視窗時可直接呼叫 `thShowHairCard2CurveWindowF()`／`thShowCurveCVSmoothWindowF()`／`thShowXGenGuideFixWindowF()`／`thShowTimeFrameConvertWindowF()`／`thShowTentacleSpringWindowF()`／`thShowTentacleWaveWindowF()`。
 >
-> 開發中、尚未升格進主工具的新工具走兩階段流程：開發期在 `ThRigTools/dev/install_<Name>.py`
-> 放薄 wrapper（模板 `docs/templates/new_tool/install_dev.py`，只宣告工具 id 並呼叫共用
-> `ThRigTools/dev/thDevInstall.py`），執行後 shelf 會多一顆這支工具自己的 `DEV <WINDOW_TITLE>`
-> 按鈕並開啟 `ThUiOther` 原型窗；每次按按鈕都會重載最新核心／UI、關舊同標題獨立視窗，不動正式
-> `TH RIG TOOLS` 按鈕或共用 `install.py`，也不修改 `main.py`。確認完成升格時，刪掉 dev wrapper、
-> 在 Maya 執行 `thDevUninstallF('<tool_id>')` 移除 dev 按鈕與舊視窗，再把工具加入 `main.py`／
-> `install.py` 並由正式 `install.py` 重建 shelf；詳細步驟見 `docs/NEW_TOOL_GUIDE.md`。
+> 開發中、尚未升格進主工具的新工具預設走 direct-run，**不需要安裝檔**：把核心與 UI 檔放進
+> `ThRigTools/thRigToolsFiles/`，在 Maya Script Editor 選 `File > Open Script` 開啟
+> `th<Name>UI.py`，於 Python 分頁按 `Ctrl+Enter`／按 Execute 執行整份檔案；UI 檔尾端 dev run
+> 段會呼叫共用 `ThRigTools/dev/thDevInstall.py`（`thDevRunUiF`→`thDevRunF`）重載最新核心／UI、
+> 必要時初始化 UI、關舊同標題視窗並開 `ThUiOther` 原型窗，不動正式 `TH RIG TOOLS`
+> 按鈕或共用 `install.py`，也不修改 `main.py`。確認完成升格時才把工具加入 `main.py`／`install.py`
+> 並由正式 `install.py` 重建 shelf；詳細步驟見 `docs/NEW_TOOL_GUIDE.md`。
+>
+> 例外：只有要把個別 UI 做成獨立安裝檔分享給別人，或開發期需要自己的 dev shelf 按鈕時，才用
+> `ThRigTools/dev/install_<Name>.py` 薄 wrapper（模板 `docs/templates/new_tool/install_dev.py`，
+> 只宣告工具 id 並呼叫共用 `ThRigTools/dev/thDevInstall.py`）建立自己的
+> `DEV <WINDOW_TITLE>` 按鈕；它與 `thDevRunF` 共用同一 helper，不動正式 `install.py`／`main.py`，
+> 升格前刪 wrapper 並在 Maya 執行 `thDevUninstallF('<tool_id>')` 移除 dev 按鈕與舊視窗。
 
 移除 shelf 按鈕：在 Maya shelf 上對 `TH RIG TOOLS` 按鈕按右鍵選 Delete。
 
@@ -87,8 +93,8 @@ Th_Maya_Tools/
   ThRigTools/
     install.py                  主工具安裝檔（正式唯一 shelf 入口）
     dev/
-      thDevInstall.py           開發期共用 dev shelf helper（薄 wrapper 呼叫）
-      install_<Name>.py         各開發中工具的薄 wrapper（升格後刪除）
+      thDevInstall.py           開發期共用 dev runner／shelf helper（direct-run 與例外 wrapper 共用；預設不需 installer）
+      install_<Name>.py         例外才建的薄 wrapper（獨立 dev 安裝檔／dev shelf 按鈕；升格後刪除）
     tests/                      測試（mayapy + unittest）
     thRigToolsFiles/
       rig/                      主工具（core_* 功能模組 + ui/toolboxes_1~6）
@@ -112,13 +118,14 @@ Th_Maya_Tools/
   docs/                         開發文件（導覽、規格、驗收紀錄）
     NEW_TOOL_GUIDE.md           新工具開發流程／規則入口
     UI_STYLE.md                 工具 UI 版型規範
-    templates/new_tool/         新工具可複製骨架（thNewTool.py／thNewToolUI.py／install_dev.py）
+    templates/new_tool/         新工具可複製骨架（thNewTool.py／thNewToolUI.py；install_dev.py 為例外選用）
   docs/tools/                   開發輔助腳本（索引產生器、new_tool_check、smoke 腳本）
 ```
 
-新增工具請先讀 [`docs/NEW_TOOL_GUIDE.md`](docs/NEW_TOOL_GUIDE.md)（兩階段流程、三檔實況、
-模板與交付關卡）與 [`docs/UI_STYLE.md`](docs/UI_STYLE.md)（版型與 i18n 規範）；
-骨架在 `docs/templates/new_tool/`（含開發期薄 wrapper 模板 `install_dev.py`），靜態檢查
+新增工具請先讀 [`docs/NEW_TOOL_GUIDE.md`](docs/NEW_TOOL_GUIDE.md)（預設 direct-run 流程、
+檔案結構、模板與交付關卡）與 [`docs/UI_STYLE.md`](docs/UI_STYLE.md)（版型與 i18n 規範）；
+骨架在 `docs/templates/new_tool/`（`thNewTool.py`／`thNewToolUI.py` 是標準；`install_dev.py`
+薄 wrapper 模板只在例外要把個別 UI 做成獨立安裝檔分享或需要 dev shelf 按鈕時才用），靜態檢查
 `python docs/tools/new_tool_check.py th<Name>`。
 
 ## 測試

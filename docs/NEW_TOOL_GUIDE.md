@@ -5,33 +5,46 @@
 > 一般交付關卡、Maya 版本偵測、證據目錄與物件身分規則見
 > [docs/WORKFLOW.md](WORKFLOW.md)。
 
-## 1. 三檔實況：新工具實際要動哪些檔
+## 1. 檔案實況：新工具實際要動哪些檔
 
-主人常說的「三個檔」在現況對照如下：**核心腳本＋UI 檔＋安裝入口**。安裝分兩階段：
+主人常說的「三個檔」在現況對照如下：**核心腳本＋UI 檔＋（升格後）共用安裝入口**。
+新流程預設 **direct-run**：不新增、也不需要個別安裝檔。直接開 UI 檔在 Maya 執行測試，
+確認通過後才升格整合 `main.py`／`install.py`。
 
-1. **開發期（原型）**：在 `ThRigTools/dev/install_<Name>.py` 放一支薄 wrapper（模板
-   `docs/templates/new_tool/install_dev.py`，只宣告 tool id 並呼叫共用
-   `ThRigTools/dev/thDevInstall.py` 的 `thDevInstallF`）。執行它會在目前 shelf 建立／
-   替換這支工具自己的 `DEV <WINDOW_TITLE>` 按鈕；按鈕每次 fresh exec helper、重載本工具
-   核心／UI 模組、關舊同標題獨立視窗，再開 `ThUiOther` 原型窗（`thShow<Name>WindowF()`）。
-   這階段**不改** `rig/ui/main.py`、**不改**共用 `ThRigTools/install.py`，也不產生正式
-   `TH RIG TOOLS` 按鈕。
+1. **開發期（原型，direct-run）**：只新增核心與 UI 兩個檔。在 Maya Script Editor 用
+   `File > Open Script` 開啟 `ThRigTools/thRigToolsFiles/th<Name>UI.py`，於 Python 分頁按
+   `Ctrl+Enter`／按 Execute 執行整份檔案；UI 檔尾端的 dev run 段會呼叫共用
+   `ThRigTools/dev/thDevInstall.py` 的 `thDevRunUiF`（內部呼叫 `thDevRunF`），從磁碟
+   重載本工具核心／UI 模組、必要時初始化 UI、重載 i18n catalog、關舊同標題獨立視窗，
+   再開 `ThUiOther` 原型窗（`thShow<Name>WindowF()`）。**這階段不需要
+   `install_dev.py`／`install_<Name>.py`，不建立安裝檔**；不改 `rig/ui/main.py`、不改共用
+   `ThRigTools/install.py`，也不產生正式 `TH RIG TOOLS` 按鈕。
 2. **確認完成後升格**：才把工具加進 `main.py` 分頁與共用 `ThRigTools/install.py`
-   （`_TH_INTERNAL_TOOLS`／`_closeOldWindowsF`），補正式測試；刪掉
-   `ThRigTools/dev/install_<Name>.py`、在 Maya 執行 `thDevUninstallF('<tool_id>')`
-   移除 dev shelf 按鈕與舊視窗，最後重拖 `ThRigTools/install.py` 重建正式 shelf。
+   （`_TH_INTERNAL_TOOLS`／`_closeOldWindowsF`），補正式測試，最後重拖
+   `ThRigTools/install.py` 重建正式 shelf。若曾走例外路徑建 dev shelf 按鈕，升格前先刪
+   `ThRigTools/dev/install_<Name>.py` 並在 Maya 執行 `thDevUninstallF('<tool_id>')`
+   移除 dev shelf 按鈕與舊視窗。
+
+**例外：要把個別 UI 做成獨立安裝檔分享給別人，或需要 dev shelf 按鈕時才用**
+`ThRigTools/dev/thDevInstall.py` 的 shelf 安裝入口與 `docs/templates/new_tool/install_dev.py`
+薄 wrapper。它只是例外路徑，不是新工具開發的必要步驟：複製模板到
+`ThRigTools/dev/install_<Name>.py`，只宣告 tool id 並呼叫共用 `thDevInstallF`，在目前 shelf
+建立／替換這支工具自己的 `DEV <WINDOW_TITLE>` 按鈕；按鈕命令每次 fresh exec 同一份 helper
+再呼叫 `thDevRunF`，與預設 direct-run 的 `thDevRunUiF`→`thDevRunF` 共用同一套重載／初始化／
+關窗邏輯。薄 wrapper 不複製 shelf／重載邏輯、不碰正式 `TH RIG TOOLS` 按鈕或共用
+`install.py`／`main.py`；使用方式與移除見 §2「例外」小節。
 
 舊的三支 legacy `install_*.py` 已於 commit `955cde6` 移除——它們各自複製整套安裝與重載
-邏輯，這正是現在改成「共用 helper＋每工具薄 wrapper」的原因。正式發佈的 shelf 仍然只有
-`ThRigTools/install.py` 一個 `TH RIG TOOLS` 入口；不要在 `ThRigTools/` 根目錄新增
-`install_<tool>.py` 或在正式 shelf 加第二顆按鈕。
+邏輯，這正是現在改成「共用 helper＋UI 檔尾端 direct-run；例外才用薄 wrapper」的原因。
+正式發佈的 shelf 仍然只有 `ThRigTools/install.py` 一個 `TH RIG TOOLS` 入口；不要在
+`ThRigTools/` 根目錄新增 `install_<tool>.py` 或在正式 shelf 加第二顆按鈕。
 
 | 檔案 | 角色 | 必要內容 |
 |---|---|---|
 | `ThRigTools/thRigToolsFiles/th<Name>.py` | 核心腳本 | 只 import `maya.cmds`／`maya.api.OpenMaya`、標準庫、`i18n.tr` 與非 UI 共用套件 `thRigToolsFiles.shared`（共用 helper 只能從這裡取，不可複製進工具）；不 import Qt／PySide，也不 import `rig`。模組開頭 docstring 寫「用途／用法／不做的事」，有 `__version__`、`__all__`、公開 `th...F` API；會改場景的入口用 `cmds.undoInfo(openChunk=True, chunkName=...)`／`finally: closeChunk=True`；回傳可測試的結果 dict。 |
-| `ThRigTools/thRigToolsFiles/th<Name>UI.py` | UI 檔 | 只從 `thRigToolsFiles.rig.ui.widgets` 取框架元件，呼叫同一套 `thUiSectionF`／`ThUiFormLayout`／`ThUiFieldLabel`／`ThUiSeparationLine`／`thUiButtonRowF`；提供 `ThUiToolBox<Name>(ThUiToolBox)`、`thShow<Name>WindowF(parent=None)`、`thClose<Name>WindowF()`，`__all__` 列出這三個名字，並有 `WINDOW_TITLE`／`TITLE_BASE` 常數供獨立視窗標題與 dev/正式 installer 關舊窗。尾端有 `if __name__ == '__main__':` 的 dev run 段呼叫共用 `thDevRunUiF('<tool_id>', 'thShow<Name>WindowF')`（正常 import 不觸發）；檔頭另有只在直接執行時用的極薄 bootstrap，從 Script Editor 分頁檔名把 repo 的 `ThRigTools` 加進 `sys.path`。 |
-| `ThRigTools/dev/install_<Name>.py` | **開發期**薄 wrapper | 從 `docs/templates/new_tool/install_dev.py` 複製，只做路徑設定與 `thDevInstallF('<tool_id>')`；不複製 shelf／重載邏輯、不 import Maya／Qt、不改共用 `install.py`／`main.py`。升格後刪除。 |
-| `ThRigTools/dev/thDevInstall.py` | **共用** dev runner／shelf helper | 建立／替換自己工具 marker 的 dev shelf 按鈕（annotation 預設 `DEV <WINDOW_TITLE>`、共用 `icon.png`）、重載本工具核心／UI、重載 i18n catalog、首次直接執行時呼叫 `ThInitUi.initDataF()`（主工具已開著則沿用、不開第二個主視窗）、關舊同標題 `ThUiOther` 視窗；提供 `thDevRunF`／`thDevRunUiF`／`thDevRunUiFileF`／`thDevUninstallF`／`thDevUninstallAllF`；不清 `rig` 快取、不動正式 shelf。 |
+| `ThRigTools/thRigToolsFiles/th<Name>UI.py` | UI 檔（direct-run 標準配備） | 只從 `thRigToolsFiles.rig.ui.widgets` 取框架元件，呼叫同一套 `thUiSectionF`／`ThUiFormLayout`／`ThUiFieldLabel`／`ThUiSeparationLine`／`thUiButtonRowF`；提供 `ThUiToolBox<Name>(ThUiToolBox)`、`thShow<Name>WindowF(parent=None)`、`thClose<Name>WindowF()`，`__all__` 列出這三個名字，並有 `WINDOW_TITLE`／`TITLE_BASE` 常數供獨立視窗標題與正式 installer（及例外 dev installer）關舊窗。尾端有標準 `if __name__ == '__main__':` 的 dev run 段呼叫共用 `thDevRunUiF('<tool_id>', 'thShow<Name>WindowF')`（正常 import 不觸發、不需要安裝檔）；檔頭另有只在直接執行時用的極薄 bootstrap，從 Script Editor 分頁檔名把 repo 的 `ThRigTools` 加進 `sys.path`。 |
+| `ThRigTools/dev/install_<Name>.py` | **例外（可選）**：獨立 dev 安裝檔／dev shelf 薄 wrapper | 預設 direct-run **不需要**本檔。只有要把個別 UI 做成獨立安裝檔分享給別人，或需要 dev shelf 按鈕時，才從 `docs/templates/new_tool/install_dev.py` 複製，只做路徑設定與 `thDevInstallF('<tool_id>')`；不複製 shelf／重載邏輯、不 import Maya／Qt、不改共用 `install.py`／`main.py`。升格前刪除並用 `thDevUninstallF` 移除 dev 按鈕。 |
+| `ThRigTools/dev/thDevInstall.py` | **共用** dev runner／shelf helper（direct-run 與例外 wrapper 共用） | 預設 direct-run：`thDevRunUiF`／`thDevRunUiFileF` 內部呼叫 `thDevRunF`，從磁碟重載本工具核心／UI、重載 i18n catalog、首次直接執行時呼叫 `ThInitUi.initDataF()`（主工具已開著則沿用、不開第二個主視窗）、關舊同標題 `ThUiOther` 視窗再開原型窗，不建任何 shelf 按鈕。例外 wrapper 的 `thDevInstallF` 走同一個 `thDevRunF` 流程，額外建立／替換自己工具 marker 的 dev shelf 按鈕（annotation 預設 `DEV <WINDOW_TITLE>`、共用 `icon.png`），按鈕命令每次 fresh exec 本檔再呼叫 `thDevRunF`；另提供 `thDevUninstallF`／`thDevUninstallAllF`；不清 `rig` 快取、不動正式 shelf。 |
 | `ThRigTools/install.py` | **共用**正式安裝／重載入口（升格時才動） | 升格時在 `_TH_INTERNAL_TOOLS` 加 `<tool>` 的核心與 UI 模組名稱；在 `_closeOldWindowsF()` 的標題前綴清單加獨立視窗標題（`WINDOW_TITLE`／`TITLE_BASE`）。不改 shelf 建立邏輯；開發期不要動它。 |
 | `ThRigTools/thRigToolsFiles/rig/ui/main.py` | 主視窗分頁（升格時才動） | 升格時才動：在對應的 `commonModeF`／`skinModeF`／`ctrlModeF`／`dynamicModeF` 內加函式內 `from thRigToolsFiles.th<Name>UI import ThUiToolBox<Name>` 與 `widgetList.append(ThUiToolBox<Name>(layout, False))`。 |
 | `ThRigTools/thRigToolsFiles/files/languages/{zh_TW,zh_CN,en}.json` | 三語語意 key catalog | 三檔同名 key 同步加；`<tool>.core.*` 與 `<tool>.ui.*`；規則見 §4。 |
@@ -62,18 +75,64 @@
   後的 `+` 視窗共用同一個 UI 類別，行為一致。升格後 constructor 裡的
   `connShowOtherWinF(self.__class__)` 會讓 `+` 自動可用。
 
-開發期從 Script Editor 開原型（把 `<repo>` 換成實際 repo 路徑，不要寫死在檔案裡）：
+預設開發方式是在 Script Editor 直接執行 UI 檔（direct-run），**不需要建立任何安裝檔**，
+也不用先做 shelf 按鈕。
 
-```python
-import sys
-sys.path.insert(0, r"<repo>\ThRigTools")
-import thRigToolsFiles.thNewToolUI as ui
-ui.thShowNewToolWindowF()      # 關閉用 ui.thCloseNewToolWindowF()
-```
+### 預設主流程：Script Editor 直接執行 UI 檔（dev run 尾端）
 
-### 開發期 shelf 按鈕（dev 薄 installer）
+直接改 UI 檔、在 Maya Script Editor 執行整份 UI 檔就重載並開最新原型窗；
+尾端 dev run 段呼叫共用 helper（`thDevRunUiF` → `thDevRunF`）：
 
-不想每次切 Script Editor 重打 import 時，用 dev 薄 wrapper：
+1. 把核心 `ThRigTools/thRigToolsFiles/th<Name>.py` 與 UI
+   `ThRigTools/thRigToolsFiles/th<Name>UI.py` 放好（模板已含標準 dev run 段）。
+2. 在 Maya Script Editor 選 `File > Open Script`，開啟
+   `ThRigTools/thRigToolsFiles/th<Name>UI.py`（需讓分頁與檔案關聯，Maya 才知道檔名），
+   在 Python 分頁按 `Ctrl+Enter`／按 Execute 執行**整份檔案**。不要只選尾端 dev 段
+   單獨執行（空白 Maya 還沒把 `ThRigTools` 放進 `sys.path`，檔頭套件匯入會先失敗）。
+3. 實測 Maya 2027 Script Editor 執行已開啟檔案時：`__name__ == '__main__'`，但
+   `__file__` **不存在**（`None`），`__package__` 也是 `None`，frame 的
+   `co_filename` 是 `<maya console>`。因此 UI 檔：
+   - 檔頭有極薄 bootstrap（只在 `__name__ == '__main__' and not __package__` 時跑）：
+     用 MEL `$gLastFocusedCommandExecuter` ＋
+     `cmds.cmdScrollFieldExecuter(ctrl, q=True, filename=True)` 取得目前分頁檔名，
+     相對推回 `ThRigTools` 並加入 `sys.path`；若 `__file__` 存在（例如以 `exec(...,
+     {'__file__': path})` 執行）則優先使用。所有 repo 驗證／重載／開窗仍在
+     `ThRigTools/dev/thDevInstall.py`，UI 檔不複製重載邏輯。
+   - 尾端 `if __name__ == '__main__':` 呼叫共用 helper：
+     `from dev.thDevInstall import thDevRunUiF; thDevRunUiF('<tool_id>',
+     'thShow<Name>WindowF')`。正常被 `main.py` import 時 `__name__` 不是
+     `'__main__'`，檔頭 bootstrap 與尾端都不會執行、也不會開窗。
+4. `thDevRunUiF` 只 evict `thRigToolsFiles.<tool_id>` 與
+   `...<tool_id>UI`（含父套件屬性），不重載 `rig` 套件、不重啟 `ThUiMain`；會在原
+   `ThI18n` 單例上 `reloadCatalogsF()`（不 evict i18n 模組，避免既有 UI 綁定失聯），
+   首次在空白 Maya 直接執行時呼叫既有 `ThInitUi.initDataF()` 初始化字型／偏好／
+   `ThUiConfig.pxSize`／語系（`ThUiOther` 建構時再套 theme）；主工具 `ThUiMain`
+   已開著時沿用現有 instance、不開第二個主視窗。最後先關掉同標題舊 `ThUiOther`
+   再呼叫 `thShow<Name>WindowF()`，不會疊窗。
+5. 也可在 Script Editor 用 `thDevRunUiFileF(r"<repo>\ThRigTools\thRigToolsFiles\
+   th<Name>UI.py")`（由 UI 檔路徑推導 tool_id／repo root）或 `thDevRunUiF(
+   '<tool_id>', 'thShow<Name>WindowF')` 手動重載；改完核心／UI／catalog JSON
+   後重跑即可，不用重開 Maya、不用安裝任何安裝檔。若只想手動 import 開一次既有模組，
+   也可在 Script Editor 執行：
+
+   ```python
+   import sys
+   sys.path.insert(0, r"<repo>\ThRigTools")
+   import thRigToolsFiles.thNewToolUI as ui
+   ui.thShowNewToolWindowF()      # 關閉用 ui.thCloseNewToolWindowF()
+   ```
+
+### 例外：dev shelf 按鈕／獨立 dev 安裝檔（install_dev.py 薄 wrapper）
+
+**只有要把個別 UI 做成獨立安裝檔分享給別人，或開發期需要 dev shelf 按鈕時才用。**
+預設 direct-run 不需要本小節的檔案。
+
+`ThRigTools/dev/thDevInstall.py` 是兩條路徑共用的 helper：預設 direct-run 由 UI 檔尾端
+`thDevRunUiF` 呼叫 `thDevRunF`；本例外模板的薄 wrapper 只宣告 tool id 並呼叫
+`thDevInstallF`，在建立／替換自己的 `DEV <WINDOW_TITLE>` shelf 按鈕後，按鈕命令每次從磁碟
+fresh exec 同一份 helper 再呼叫 `thDevRunF`。兩者共用同一套重載範圍（只清本工具核心／UI）、
+初始化、關舊同標題視窗行為，不動 `rig`／不重啟 `ThUiMain`；差別只在 `thDevInstallF` 會多
+建立 dev shelf 按鈕，本身不複製 shelf 或重載邏輯。
 
 1. 複製 `docs/templates/new_tool/install_dev.py` 到
    `ThRigTools/dev/install_<Name>.py`（把 `thNewTool`／`NewTool` 換成工具名）。
@@ -96,41 +155,9 @@ ui.thShowNewToolWindowF()      # 關閉用 ui.thCloseNewToolWindowF()
 5. 移除：在 Maya 執行 `thDevUninstallF('<tool_id>')`（或 `thDevUninstallAllF()` 清所有
    dev 按鈕）；可加 `close_window=False` 只刪按鈕。它只刪自己 marker 的按鈕並關同標題
    舊獨立視窗，正式 `TH RIG TOOLS` 不受影響。`thDevRunF('<tool_id>')` 是 shelf 按鈕實際
-   呼叫的重新載入＋開窗入口。
-
-### Script Editor 直接執行 UI 檔（dev run 尾端）
-
-不想建 shelf 按鈕時，也可以直接改 UI 檔、在 Maya Script Editor 執行整份 UI 檔就重載並
-開最新原型窗；與 dev shelf 按鈕**共用同一套 helper**（`thDevRunUiF` → `thDevRunF`）：
-
-1. 在 Maya Script Editor 選 `File > Open Script`，開啟
-   `ThRigTools/thRigToolsFiles/th<Name>UI.py`（需讓分頁與檔案關聯，Maya 才知道檔名），
-   在 Python 分頁按 `Ctrl+Enter`／按 Execute 執行**整份檔案**。不要只選尾端 dev 段
-   單獨執行（空白 Maya 還沒把 `ThRigTools` 放進 `sys.path`，檔頭套件匯入會先失敗）。
-2. 實測 Maya 2027 Script Editor 執行已開啟檔案時：`__name__ == '__main__'`，但
-   `__file__` **不存在**（`None`），`__package__` 也是 `None`，frame 的
-   `co_filename` 是 `<maya console>`。因此 UI 檔：
-   - 檔頭有極薄 bootstrap（只在 `__name__ == '__main__' and not __package__` 時跑）：
-     用 MEL `$gLastFocusedCommandExecuter` ＋
-     `cmds.cmdScrollFieldExecuter(ctrl, q=True, filename=True)` 取得目前分頁檔名，
-     相對推回 `ThRigTools` 並加入 `sys.path`；若 `__file__` 存在（例如以 `exec(...,
-     {'__file__': path})` 執行）則優先使用。所有 repo 驗證／重載／開窗仍在
-     `ThRigTools/dev/thDevInstall.py`，UI 檔不複製重載邏輯。
-   - 尾端 `if __name__ == '__main__':` 呼叫共用 helper：
-     `from dev.thDevInstall import thDevRunUiF; thDevRunUiF('<tool_id>',
-     'thShow<Name>WindowF')`。正常被 `main.py` import 時 `__name__` 不是
-     `'__main__'`，檔頭 bootstrap 與尾端都不會執行、也不會開窗。
-3. `thDevRunUiF` 與 shelf 按鈕一樣：只 evict `thRigToolsFiles.<tool_id>` 與
-   `...<tool_id>UI`（含父套件屬性），不重載 `rig` 套件、不重啟 `ThUiMain`；會在原
-   `ThI18n` 單例上 `reloadCatalogsF()`（不 evict i18n 模組，避免既有 UI 綁定失聯），
-   首次在空白 Maya 直接執行時呼叫既有 `ThInitUi.initDataF()` 初始化字型／偏好／
-   `ThUiConfig.pxSize`／語系（`ThUiOther` 建構時再套 theme）；主工具 `ThUiMain`
-   已開著時沿用現有 instance、不開第二個主視窗。最後先關掉同標題舊 `ThUiOther`
-   再呼叫 `thShow<Name>WindowF()`，不會疊窗。
-4. 也可在 Script Editor 用 `thDevRunUiFileF(r"<repo>\ThRigTools\thRigToolsFiles\
-   th<Name>UI.py")`（由 UI 檔路徑推導 tool_id／repo root）或 `thDevRunUiF(
-   '<tool_id>', 'thShow<Name>WindowF')` 手動重載；改完核心／UI／catalog JSON
-   後重跑即可，不用重開 Maya 或重新安裝 rig 工具。
+   呼叫的重新載入＋開窗入口；預設 direct-run 的 `thDevRunUiF` 內部也走同一個 `thDevRunF`。
+6. 升格前（或不想用時）刪掉 wrapper 並執行上面的 `thDevUninstallF`；只刪檔案不會刪 Maya
+   shelf 上的按鈕。
 
 原型期間**不改 `main.py`、共用 `install.py`**；確認操作、版面與測試都過關後，再依 §3
 步驟升格。獨立視窗要有版本標題與重用邏輯：標題帶 `__version__`、用 Qt property 記版本；
@@ -145,10 +172,12 @@ ui.thShowNewToolWindowF()      # 關閉用 ui.thCloseNewToolWindowF()
 
 先決定工具名 `<Name>`（沿用 PascalCase，例 `CurveCVSmooth`），複製骨架：
 
-- `docs/templates/new_tool/thNewTool.py` → `ThRigTools/thRigToolsFiles/th<Name>.py`
-- `docs/templates/new_tool/thNewToolUI.py` → `ThRigTools/thRigToolsFiles/th<Name>UI.py`
-- `docs/templates/new_tool/install_dev.py` → `ThRigTools/dev/install_<Name>.py`（要吃 dev
-  shelf 按鈕才複製；wrapper 只保留工具 id 宣告）
+- `docs/templates/new_tool/thNewTool.py` → `ThRigTools/thRigToolsFiles/th<Name>.py`（核心）
+- `docs/templates/new_tool/thNewToolUI.py` → `ThRigTools/thRigToolsFiles/th<Name>UI.py`（UI，
+  已含檔頭 Script Editor bootstrap 與尾端標準 dev run 段；這是 direct-run 必要機制）
+- **不用**複製安裝檔。例外才需要：只有要把個別 UI 做成獨立安裝檔分享給別人，或開發期
+  需要 dev shelf 按鈕時，才把 `docs/templates/new_tool/install_dev.py` 複製到
+  `ThRigTools/dev/install_<Name>.py`（薄 wrapper 只保留工具 id 宣告與 `thDevInstallF` 呼叫）。
 
 命名對照：核心 `th<Name>.py`、UI `th<Name>UI.py`、類別 `ThUiToolBox<Name>`、入口
 `thShow<Name>WindowF()`／`thClose<Name>WindowF()`、log 前綴 `[th<Name>]`、語系 key
@@ -180,11 +209,15 @@ ui.thShowNewToolWindowF()      # 關閉用 ui.thCloseNewToolWindowF()
    不自行新增狀態列／結果框／反饋文字控件；場景安裝型（像 Spring／Wave）才做狀態列。
    舊 `@thGetSysMessageF` 只把輸出接到 `ThUiMain` 日誌，不適用新工具 UI 或
    `ThUiOther`，邊界見 §5。
-5. 在 Script Editor 用 `thShow<Name>WindowF()` 開獨立 `ThUiOther` 視窗試操作；也可
-   複製 `docs/templates/new_tool/install_dev.py` 到 `ThRigTools/dev/install_<Name>.py`
-   後在 Maya 執行，建立只有這支工具自己的 `DEV <WINDOW_TITLE>` shelf 按鈕（只開
-   `ThUiOther` 原型窗；不改 `main.py`／共用 `install.py`）。UI 測試可用 offscreen Qt
-   （見 §3 測試）。
+5. 預設用 direct-run 測試：在 Maya Script Editor 以 `File > Open Script` 開啟
+   `ThRigTools/thRigToolsFiles/th<Name>UI.py`，於 Python 分頁按 `Ctrl+Enter`／Execute
+   執行整份檔案；尾端 dev run 段呼叫共用 `thDevRunUiF`→`thDevRunF` 重載並開
+   `ThUiOther` 原型窗（正常 import 不觸發），**不需要安裝檔**。也可在 Script Editor 手動
+   用 `thShow<Name>WindowF()` 開獨立視窗試操作。只有例外需要自己的 dev shelf 按鈕或
+   獨立 dev 安裝檔分享時，才複製 `docs/templates/new_tool/install_dev.py` 到
+   `ThRigTools/dev/install_<Name>.py` 後在 Maya 執行（建立這支工具自己的
+   `DEV <WINDOW_TITLE>` 按鈕、只開 `ThUiOther` 原型窗；不改 `main.py`／共用
+   `install.py`）。UI 測試可用 offscreen Qt（見 §3 測試）。
 
 ### 3) 原型測試（升格前就要過）
 
@@ -196,16 +229,20 @@ ui.thShowNewToolWindowF()      # 關閉用 ui.thCloseNewToolWindowF()
   內嵌視窗。
 - 靜態檢查（純 Python，不用 Maya）：
   `python docs/tools/new_tool_check.py th<Name>`。原型階段若尚未註冊 main／install，
-  checker 會以 prototype 模式通過，若偵測到 `ThRigTools/dev/install_<Name>.py` 也會
-  驗它是薄 wrapper（只可 import os／sys／dev.thDevInstall、單一 `thDevInstallF` 呼叫、
-  不可直接碰 Maya／Qt／shelf／寫檔）；一旦其中一處已註冊就會要求另一處一致，升格後加
+  checker 會以 prototype 模式通過，且**不要求** `ThRigTools/dev/install_<Name>.py`
+  （沒有 install_dev wrapper 也能通過）；checker 會驗證 UI 檔尾端 direct-run 段存在、
+  只在 `if __name__ == '__main__':` 守衛內呼叫共用 `thDevRunUiF`（正常 import 不觸發），
+  這是必要機制。若例外建了 `ThRigTools/dev/install_<Name>.py`，checker 也會加驗它是薄
+  wrapper（只可 import os／sys／dev.thDevInstall、單一 `thDevInstallF` 呼叫、不可直接碰
+  Maya／Qt／shelf／寫檔）；一旦其中一處已註冊就會要求另一處一致，升格後加
   `--stage promoted` 強制兩處都完成，且殘留 dev wrapper 會轉紅。
 
 ### 4) 升格整合主工具（只改必要入口）
 
-0. **先收掉 dev 階段的東西**：刪除 `ThRigTools/dev/install_<Name>.py`，並在 Maya 執行
+0. **（若有例外 dev 安裝檔）先收掉 dev 階段的東西**：預設 direct-run 沒有 dev wrapper
+   要刪；若曾例外建立 `ThRigTools/dev/install_<Name>.py`，刪除它並在 Maya 執行
    `thDevUninstallF('<tool_id>')` 移除 dev 階段的 `DEV ...` shelf 按鈕與舊獨立視窗
-   （只刪 dev wrapper 檔案不會刪 Maya shelf 上的按鈕）。這一步完成後才動正式入口：
+   （只刪 dev wrapper 檔案不會刪 Maya shelf 上的按鈕）。完成後才動正式入口：
 
 1. **`rig/ui/main.py`**：在對應的模式方法內、不要放模組最上層（避免 `rig.ui` 匯入
    循環；現有 Hair／CV 在 `commonModeF`、Spring／Wave 在 `dynamicModeF`）：
@@ -227,9 +264,9 @@ ui.thShowNewToolWindowF()      # 關閉用 ui.thCloseNewToolWindowF()
    - `_closeOldWindowsF()` 的視窗標題判斷 tuple 加入 UI 檔的 `WINDOW_TITLE`／`TITLE_BASE`
      字串（漏加會留下舊獨立視窗）。
    - **不要**在 `ThRigTools/` 根目錄新增 `install_<tool>.py`、不要在正式 shelf 新增
-     第二顆按鈕、不要改 `thAddMenusF()` 的去重 marker／shelf 名稱；開發期的薄 wrapper
-     `ThRigTools/dev/install_<Name>.py` 升格後必須刪除。`test_installers.py` 的
-     `INTEGRATED_MODULES` 與標題清單要補上新工具（它會釘住原始碼內容）。
+     第二顆按鈕、不要改 `thAddMenusF()` 的去重 marker／shelf 名稱；例外路徑的薄 wrapper
+     `ThRigTools/dev/install_<Name>.py` 若曾建立，升格後必須刪除並跑 `thDevUninstallF`。
+     `test_installers.py` 的 `INTEGRATED_MODULES` 與標題清單要補上新工具（它會釘住原始碼內容）。
 
 3. **測試／快照**：
    - `ThRigTools/tests/test_installers.py`：`INTEGRATED_MODULES` 與 `test_main_installer_closes_legacy_windows`
@@ -245,7 +282,7 @@ ui.thShowNewToolWindowF()      # 關閉用 ui.thCloseNewToolWindowF()
 4. **文件**：新增 `docs/tools/<name>.md`；`docs/tools/IMPORTABLE_TOOLBOX.md` 的
    「有 UI 的工具」表與「新增工具的規矩」對應列；README 工具表（與 repo 結構若有新概念）。
 5. 跑 `python docs/tools/new_tool_check.py th<Name> --stage promoted` 確認
-   `main.py`、`install.py`、catalog 與 key 全部一致，且 dev wrapper 已刪除。
+   `main.py`、`install.py`、catalog 與 key 全部一致，且若例外建過 dev wrapper 已刪除。
 
 ### 5) 交付關卡
 
@@ -263,9 +300,9 @@ ui.thShowNewToolWindowF()      # 關閉用 ui.thCloseNewToolWindowF()
 | 全套單元／契約 | 依 `WORKFLOW.md`：`mayapy ThRigTools/tests/run_tests.py`（2024／2026）；2027 用 GUI 內 `run_in_maya.py` |
 | 名稱掃描 | `mayapy docs/tools/scan_names.py ThRigTools --csv .smoke-evidence/<主題>_<日期>/names.csv`，改到的 `.py` `broken=0` |
 | GUI 版面／快照 | 開 Maya：`test_ui_snapshot_gui.py`、`test_ui_panel_widths.py`（或 offscreen Qt）、`hidden_dim` 若有改列表；畫面截圖放 `.smoke-evidence/<主題>_<日期>/` |
-| 開發期 dev shelf（原型） | 執行 `ThRigTools/dev/install_<Name>.py` → shelf 多一顆 `DEV <WINDOW_TITLE>`（正式 `TH RIG TOOLS` 不變）→ 開 `ThUiOther` 原型窗 → 改 UI／核心檔按按鈕，舊同標題 dev 視窗關掉、新程式生效（不碰正式 `install.py`／`main.py`）→ 重跑 wrapper 只有一顆 dev 按鈕 → `thDevUninstallF('<tool_id>')` 只移除這顆按鈕與舊視窗 |
-| 開發期 Script Editor 直接執行 UI | 在 Script Editor 開啟 `thRigToolsFiles/th<Name>UI.py` 後執行整份檔案 → 空白 Maya 首次也能初始化 UI 並開 `ThUiOther` 原型窗 → 重跑不疊窗 → 改核心／UI／catalog 後重跑載到新模組 → 不重載 `rig`／不重啟 `ThUiMain` → 正常 import 不自動開窗 |
-| 實機安裝流程（升格後） | 刪 dev wrapper、`thDevUninstallF('<tool_id>')` 移除 dev shelf → 拖 `ThRigTools/install.py` 或 Script Editor 執行 → shelf 只有一顆 `TH RIG TOOLS` → 主視窗分頁出現新工具 → 右上 `+` 開 `ThUiOther` 副本 → 呼叫 `thShow<Name>WindowF()` 開獨立視窗 → 改檔再拖入，舊主視窗與舊獨立視窗都關掉、新程式生效 → `UI Size = 2` 與三語即時切換 |
+| 開發期 Script Editor 直接執行 UI（預設主流程） | 核心／UI 兩檔放好（不需要 install_dev wrapper／安裝檔）→ 在 Script Editor `File > Open Script` 開啟 `thRigToolsFiles/th<Name>UI.py` 後執行整份檔案 → 空白 Maya 首次也能初始化 UI 並開 `ThUiOther` 原型窗 → 重跑不疊窗 → 改核心／UI／catalog 後重跑載到新模組 → 不重載 `rig`／不重啟 `ThUiMain` → 正常 import 不自動開窗 |
+| 例外：開發期 dev shelf（原型） | 只有需要 dev shelf 按鈕或獨立 dev 安裝檔時：複製模板建 `ThRigTools/dev/install_<Name>.py` 並執行 → shelf 多一顆 `DEV <WINDOW_TITLE>`（正式 `TH RIG TOOLS` 不變）→ 開 `ThUiOther` 原型窗 → 改 UI／核心檔按按鈕，舊同標題 dev 視窗關掉、新程式生效（不碰正式 `install.py`／`main.py`）→ 重跑 wrapper 只有一顆 dev 按鈕 → `thDevUninstallF('<tool_id>')` 只移除這顆按鈕與舊視窗 |
+| 實機安裝流程（升格後） | （預設 direct-run 無 wrapper 可刪；若例外建過才刪 dev wrapper 並跑 `thDevUninstallF('<tool_id>')` 移除 dev shelf）→ 拖 `ThRigTools/install.py` 或 Script Editor 執行 → shelf 只有一顆 `TH RIG TOOLS` → 主視窗分頁出現新工具 → 右上 `+` 開 `ThUiOther` 副本 → 呼叫 `thShow<Name>WindowF()` 開獨立視窗 → 改檔再拖入，舊主視窗與舊獨立視窗都關掉、新程式生效 → `UI Size = 2` 與三語即時切換 |
 | commit | 訊息 `type(範圍): 說明`（functional UI 可帶版本號）；不把 `.smoke-evidence/` 或本機 `.maya-version` 進版控 |
 
 > mayapy 的 batch 模式沒有完整 GUI 事件迴圈，`test_ui_snapshot_gui.py`／
@@ -417,11 +454,12 @@ ui.thShowNewToolWindowF()      # 關閉用 ui.thCloseNewToolWindowF()
   不要保存格式化後的字串當狀態；不要用 `currentText()` 當邏輯 id。
 - 不要使用已移除的 `ThLanguage`、`QT_TRANSLATE_NOOP`、`QTranslator`、`.ts`／`.qm` 流程。
 - 不要在 `ThRigTools/` 根目錄新增 `install_<tool>.py`、在正式 shelf 新增額外按鈕，或把
-  `+`／重載邏輯抄成第三套：開發期一律只用 `ThRigTools/dev/install_<Name>.py` 薄 wrapper
-  呼叫共用 `ThRigTools/dev/thDevInstall.py`（不複製 shelf／reload 邏輯、不改
-  `main.py`／共用 `install.py`）；升格後刪掉 wrapper 並用 `thDevUninstallF` 移除 dev shelf
-  按鈕，正式安裝只走共用 `ThRigTools/install.py`，重載快取只維護 `_TH_INTERNAL_TOOLS`
-  一處。
+  `+`／重載邏輯抄成第三套：開發期預設直接用 UI 檔尾端 dev run 段（direct-run，呼叫共用
+  `thDevRunUiF`→`thDevRunF`），**不需要安裝檔**；只有例外要把個別 UI 做成獨立安裝檔分享
+  給別人，或需要 dev shelf 按鈕時，才用 `ThRigTools/dev/install_<Name>.py` 薄 wrapper 呼叫
+  共用 `ThRigTools/dev/thDevInstall.py`（不複製 shelf／reload 邏輯、不改 `main.py`／共用
+  `install.py`）。升格後若建過 wrapper 就刪掉並用 `thDevUninstallF` 移除 dev shelf 按鈕，
+  正式安裝只走共用 `ThRigTools/install.py`，重載快取只維護 `_TH_INTERNAL_TOOLS` 一處。
 - 不要把新工具的 UI 類別放進 `rig/ui/toolboxes_*.py` 或把核心放進 `rig/core_*.py`：
   會破壞 `test_contract.py` 的符號契約與 `RIG_PY_NAVIGATION.md`；核心不要 import `rig`。
 - 不要在新工具核心重複定義已搬到 `thRigToolsFiles.shared` 的共用 helper
@@ -437,10 +475,12 @@ ui.thShowNewToolWindowF()      # 關閉用 ui.thCloseNewToolWindowF()
 ## 7. 常見陷阱（common pitfalls）
 
 - **開發期直接改共用 `install.py`／`main.py`，或把舊 legacy `install_*.py` 整套複製
-  回來**：原型未經確認前不要註冊正式分頁／正式 shelf；需要 shelf 按鈕只用
-  `ThRigTools/dev/install_<Name>.py` 薄 wrapper＋共用 `thDevInstall.py`，正式入口等升格才
-  改。升格後忘了刪 dev wrapper 或忘了執行 `thDevUninstallF`，shelf 會殘留 `DEV ...` 按鈕，
-  checker 的 promoted 模式也會抓殘留 wrapper。
+  回來**：原型未經確認前不要註冊正式分頁／正式 shelf；預設用 direct-run（在 Script Editor
+  執行 UI 檔，尾端 dev run 呼叫共用 `thDevRunUiF`→`thDevRunF`）即可，不需要安裝檔。例外
+  需要 dev shelf 按鈕或獨立 dev 安裝檔分享時，只用 `ThRigTools/dev/install_<Name>.py`
+  薄 wrapper＋共用 `thDevInstall.py`，正式入口等升格才改。升格若建過 wrapper 忘了刪或
+  忘了執行 `thDevUninstallF`，shelf 會殘留 `DEV ...` 按鈕，checker 的 promoted 模式也會
+  抓殘留 wrapper。
 - **漏改 `install.py`（升格時）**：只加 `main.py` 一行，拖 `install.py` 後舊快取仍在或舊獨立視窗
   沒關。記住 `_TH_INTERNAL_TOOLS`＋`_closeOldWindowsF()` 兩處都要；`test_installers.py`
   會用原始碼字串釘住。

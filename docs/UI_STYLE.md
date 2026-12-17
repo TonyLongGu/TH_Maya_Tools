@@ -354,7 +354,7 @@ python ThRigTools/tests/test_i18n.py        # 純 Python service／binding／cat
 - [ ] 列被停用時看得出變灰（整列 `setEnabled(False)`，不是只停用欄位）
 - [ ] 清單高度滑桿放在清單下方；點清單一節＝在場景選取
 - [ ] 一次性工具不新增狀態列／結果框／日誌控件，操作回饋用 `print`＋`[th<Name>]` 前綴（`@thGetSysMessageF` 只限舊 `ThUiMain` 工具箱方法，見 §3）
-- [ ] 開發期需要 shelf 按鈕時只用 `ThRigTools/dev/install_<Name>.py` 薄 wrapper 呼叫共用 `ThRigTools/dev/thDevInstall.py`（另建 `DEV <WINDOW_TITLE>` 按鈕、只開 `ThUiOther` 原型窗）；不碰正式 `TH RIG TOOLS` 按鈕／共用 `install.py`，升格後刪 wrapper 並跑 `thDevUninstallF`
+- [ ] 開發期預設直接開啟 UI 檔在 Script Editor 執行整份檔案（direct-run；尾端 dev run 呼叫共用 `thDevRunUiF`→`thDevRunF`），不需要安裝檔；只有例外要把個別 UI 做成獨立安裝檔分享給別人或需要 dev shelf 按鈕時，才用 `ThRigTools/dev/install_<Name>.py` 薄 wrapper 呼叫共用 `ThRigTools/dev/thDevInstall.py`（另建 `DEV <WINDOW_TITLE>` 按鈕、只開 `ThUiOther` 原型窗）；不碰正式 `TH RIG TOOLS` 按鈕／共用 `install.py`，升格後（若有建 wrapper）刪 wrapper 並跑 `thDevUninstallF`
 - [ ] 動到翻譯字串後跑 `mayapy docs/tools/ui_i18n_check.py`
 
 ## 7. 變更紀錄
@@ -448,8 +448,12 @@ python ThRigTools/tests/test_i18n.py        # 純 Python service／binding／cat
   `ThUiOther` 複製視窗、`thShow...WindowF()` 獨立視窗共用同一 service；狀態列／picker／bake 摘要等
   改存狀態＋key/params 或 callback 重算。新增 `tests/test_i18n.py` 與
   `test_ui_snapshot_gui.py` live-switch 驗證。
-* 2026-12-17 新工具兩階段安裝：開發期改由共用 `ThRigTools/dev/thDevInstall.py`＋每工具薄
-  wrapper `ThRigTools/dev/install_<Name>.py` 建立自己的 `DEV <WINDOW_TITLE>` shelf 按鈕
-  （只開 `ThUiOther` 原型窗、每次重載最新核心／UI、可 `thDevUninstallF` 移除），不改正式
-  `TH RIG TOOLS` shelf／共用 `install.py`／`main.py`；確認完成升格才註冊正式入口、刪除 dev
-  wrapper 並移除 dev 按鈕。UI 版型與回饋規則不變，流程入口見 `NEW_TOOL_GUIDE.md`。
+* 2026-12-17 新工具開發流程改為預設 direct-run、不新增安裝檔：在 Maya Script Editor
+  `File > Open Script` 開啟 `thRigToolsFiles/th<Name>UI.py` 後執行整份檔案，尾端 dev run 段
+  呼叫共用 `ThRigTools/dev/thDevInstall.py` 的 `thDevRunUiF`→`thDevRunF`（重載本工具核心／UI、
+  必要時初始化 UI、關舊同標題 `ThUiOther` 原型窗）。確認通過才升格註冊 `main.py`／共用
+  `install.py`。`ThRigTools/dev/install_<Name>.py` 薄 wrapper（模板
+  `docs/templates/new_tool/install_dev.py`）降為例外路徑：只有要把個別 UI 做成獨立安裝檔
+  分享給別人，或開發期需要自己的 `DEV <WINDOW_TITLE>` shelf 按鈕時才用，與 `thDevRunF` 共用
+  同一 helper，可 `thDevUninstallF` 移除；升格前若有建 wrapper 才刪除。UI 版型與回饋規則不變，
+  流程入口見 `NEW_TOOL_GUIDE.md`。

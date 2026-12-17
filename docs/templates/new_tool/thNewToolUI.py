@@ -8,6 +8,14 @@ r"""新工具 UI 骨架（thNewToolUI）：ThUiOther 獨立小視窗 ＋ 可併�
 ``print`` 回饋、重置／執行，以及獨立視窗的 ``thShow<Name>WindowF()``／
 ``thClose<Name>WindowF()``。複製後把 NewTool／newtool／new_tool 整體改名。
 
+開發期預設主流程（direct-run，不需要安裝檔）：把核心複製到
+``ThRigTools/thRigToolsFiles/thNewTool.py``、本檔複製到
+``ThRigTools/thRigToolsFiles/thNewToolUI.py``，在 Maya Script Editor 以
+``File > Open Script`` 開啟本檔後，於 Python 分頁按 ``Ctrl+Enter``／Execute 執行整份
+檔案。尾端 dev run 段會呼叫共用 ``ThRigTools/dev/thDevInstall.py`` 的 ``thDevRunUiF``
+（內部走 ``thDevRunF``），重載本工具核心／UI、必要時初始化 UI、關舊同標題視窗再開
+``ThUiOther`` 原型窗；正常被 main.py import 時檔頭 bootstrap 與尾端都不會執行。
+
 用法
 ----
 A) 開發期原型（不改 main.py／共用 install.py，直接把同一個 toolbox 包進 ThUiOther）::
@@ -18,20 +26,16 @@ A) 開發期原型（不改 main.py／共用 install.py，直接把同一個 too
     ui.thShowNewToolWindowF()
     # 關閉：ui.thCloseNewToolWindowF()
 
-    也可以把本檔複製到 ThRigTools/thRigToolsFiles/thNewToolUI.py 後，在 Maya
-    Script Editor「File > Open Script」開啟本檔、按 Ctrl+Enter／Execute 直接執行
-    整份檔案：尾端 dev 段會呼叫共用 ThRigTools/dev/thDevInstall.py 的
-    thDevRunUiF，重載本工具核心／UI、必要時初始化 UI、關舊同標題視窗再開
-    ThUiOther 原型窗（詳見 docs/NEW_TOOL_GUIDE.md §2）。
+    例外：只有要把個別 UI 做成獨立安裝檔分享給別人，或開發期需要自己的 dev
+    shelf 按鈕時，才複製 docs/templates/new_tool/install_dev.py 到
+    ThRigTools/dev/install_NewTool.py 並在 Maya 執行；它只是薄 wrapper，只呼叫共用
+    ThRigTools/dev/thDevInstall.py，建立自己的 DEV <WINDOW_TITLE> 按鈕、按鈕每次走
+    同一個 thDevRunF 重載最新核心／UI 並開這個 ThUiOther 原型窗，不影響正式
+    TH RIG TOOLS shelf。移除用 thDevUninstallF("thNewTool")；升格後若有建 wrapper
+    才刪掉，預設 direct-run 不需要本檔。
 
-    要 dev shelf 按鈕時，另複製 docs/templates/new_tool/install_dev.py 到
-    ThRigTools/dev/install_NewTool.py 並在 Maya 執行；它只呼叫共用
-    ThRigTools/dev/thDevInstall.py，建立自己的 DEV <WINDOW_TITLE> 按鈕、每次重載最新
-    核心／UI 並開這個 ThUiOther 原型窗，不影響正式 TH RIG TOOLS shelf。移除用
-    thDevUninstallF("thNewTool")；升格後刪掉 dev wrapper 再跑正式 install.py。
-
-B) 確認後升格主工具列（先刪 dev wrapper／用 thDevUninstallF 移 dev 按鈕，再在
-   rig/ui/main.py 對應的 ModeF 函式內加兩行）::
+B) 確認後升格主工具列（若例外建過 dev wrapper 先刪掉並用 thDevUninstallF 移 dev
+   按鈕；再在 rig/ui/main.py 對應的 ModeF 函式內加兩行）::
 
     from thRigToolsFiles.thNewToolUI import ThUiToolBoxNewTool
     widgetList.append(ThUiToolBoxNewTool(layout, False))

@@ -1,33 +1,43 @@
 # -*- coding:utf-8 -*-
 r"""開發中工具（原型）的共用 dev runner／shelf 安裝 helper（ThRigTools/dev/thDevInstall.py）。
 
-用途
-----
-供 ``ThRigTools/dev/install_<Name>.py`` 薄 wrapper 與 UI 檔尾端的 dev 直接執行段呼叫：
+預設路徑（direct-run，不需要安裝檔）
+----------------------------------
+新工具開發預設不新增安裝檔：核心 ``th<Name>.py`` 與 UI ``th<Name>UI.py`` 放進
+``ThRigTools/thRigToolsFiles/``，在 Maya Script Editor「File > Open Script」開啟 UI 檔後
+執行整份檔案。UI 檔尾端 ``if __name__ == '__main__':`` 段呼叫 ``thDevRunUiF``（內部走
+``thDevRunF``）：從磁碟 fresh exec／import 本工具核心／UI 模組，只清這支工具相關模組
+快取並重載 i18n catalog，關掉舊的同標題獨立視窗，必要時初始化 UI，再呼叫 UI 模組的
+``thShow<Name>WindowF()`` 開 ``ThUiOther`` 原型窗；不建立任何 shelf 按鈕。
 
-* 在目前 Maya shelf 分頁建立／替換**只有這個 dev 工具自己的** shelf 按鈕
-  （annotation 依 repo 慣例、圖示共用 ``thRigToolsFiles/files/icons/icon.png``）。
-* 每次按按鈕或直接執行 UI 檔時，從磁碟 fresh exec／import 該工具核心／UI 模組，
-  只清這支工具相關模組快取並重載 i18n catalog，關掉舊的同標題獨立視窗，
-  再呼叫 UI 模組的 ``thShow<Name>WindowF()`` 開 ``ThUiOther`` 原型窗。
+例外路徑（要把個別 UI 做成獨立安裝檔分享給別人，或需要 dev shelf 按鈕時才用）
+----------------------------------------------------------------------------
+除了上述 direct-run，本檔也供 ``ThRigTools/dev/install_<Name>.py`` 薄 wrapper（模板
+``docs/templates/new_tool/install_dev.py``）呼叫 ``thDevInstallF``：它走同一個
+``thDevRunF`` 重載／初始化／關窗流程，額外在目前 Maya shelf 分頁建立／替換**只有這個
+dev 工具自己的** shelf 按鈕（annotation 依 repo 慣例、圖示共用
+``thRigToolsFiles/files/icons/icon.png``）。按鈕 command 每次從磁碟 fresh exec 本檔再呼叫
+``thDevRunF``，與 UI 檔尾端 ``thDevRunUiF`` 共用同一套 helper；重複執行 wrapper 安全替換
+自己的舊 dev shelf 按鈕，不會疊按鈕，也不動正式 ``TH RIG TOOLS`` 按鈕。
+
 * 首次在空白 Maya session 直接執行時，若 ``ThUiConfig``／i18n 尚未初始化，
   呼叫既有 ``ThInitUi.initDataF()``；主工具 ``ThUiMain`` 已開著時沿用現有 instance，
   不建立第二個主視窗，也不重載整個 rig 套件。
-* 重複執行 wrapper 安全替換自己的舊 dev shelf 按鈕，不會疊按鈕；不動正式
-  ``TH RIG TOOLS`` 按鈕，也不修改 ``ThRigTools/install.py``／``rig/ui/main.py``。
-* 提供 ``thDevUninstallF``／``thDevUninstallAllF`` 移除 dev shelf 按鈕與對應舊視窗。
+* 提供 ``thDevUninstallF``／``thDevUninstallAllF`` 移除例外路徑建立的 dev shelf 按鈕與
+  對應舊視窗。
 
-用法（由薄 wrapper 或 UI 檔尾端呼叫）::
+用法（UI 檔尾端直接執行是預設；薄 wrapper 只在例外需要時用）::
 
-    from dev.thDevInstall import thDevInstallF
-    thDevInstallF('thNewTool')
-
-    # UI 檔尾端（Maya Script Editor 直接執行整份 UI 檔時）：
+    # UI 檔尾端（Maya Script Editor 直接執行整份 UI 檔時，標準 direct-run）：
     if __name__ == '__main__':
         from dev.thDevInstall import thDevRunUiF
         thDevRunUiF('thNewTool', 'thShowNewToolWindowF')
 
-    # 或由 Script Editor 移除 dev shelf 按鈕與舊視窗：
+    # 例外：獨立 dev 安裝檔／dev shelf 按鈕的薄 wrapper 才呼叫：
+    from dev.thDevInstall import thDevInstallF
+    thDevInstallF('thNewTool')
+
+    # 由 Script Editor 移除例外建立的 dev shelf 按鈕與舊視窗：
     from dev.thDevInstall import thDevUninstallF
     thDevUninstallF('thNewTool')
 
@@ -455,7 +465,8 @@ def _createShelfButtonF(cmds, mel, tool_id, show_func_name, shelf_label,
 
 def thDevRunF(tool_id, show_func_name=None, cleanup_title_prefix=None,
               tools_root=None):
-    """dev 入口：重載本工具核心／UI → 必要時初始化 UI → 關舊同標題視窗 → 開原型窗。"""
+    """共用 dev 入口（預設 direct-run 與例外 shelf 按鈕都走這裡）：重載本工具核心／UI →
+    必要時初始化 UI → 關舊同標題視窗 → 開原型窗；不建立 shelf 按鈕。"""
     (tool_id, root, ui_module, show_name, show_func,
      title_prefix, closedOld, initInfo) = _prepareToolF(
         tool_id, show_func_name, cleanup_title_prefix, tools_root)
@@ -477,7 +488,7 @@ def thDevRunF(tool_id, show_func_name=None, cleanup_title_prefix=None,
 
 def thDevRunUiF(tool_id, show_func_name=None, cleanup_title_prefix=None,
                 tools_root=None):
-    """Script Editor 直接執行 UI 檔時的共用入口（與 dev shelf 按鈕共用 thDevRunF）。
+    """預設 direct-run 入口：Script Editor 直接執行 UI 檔時呼叫（與例外 shelf 按鈕共用 thDevRunF）。
 
     tool_id: 核心模組檔名（例 ``thXGenGuideFix``）；show_func_name 預設自動推成
         ``thShow<Name>WindowF``，也可明確傳入（例 ``thShowXGenGuideFixWindowF``）。
@@ -520,7 +531,11 @@ def thDevRunUiFileF(ui_file, show_func_name=None, cleanup_title_prefix=None,
 
 def thDevInstallF(tool_id, show_func_name=None, shelf_label=None,
                   cleanup_title_prefix=None, icon=None, tools_root=None):
-    """建立／更新這支 dev 工具的 shelf 按鈕、關舊視窗並開 ThUiOther 原型窗。
+    """例外路徑：建立／更新這支 dev 工具的 shelf 按鈕、關舊視窗並開 ThUiOther 原型窗。
+
+    只有要把個別 UI 做成獨立安裝檔分享給別人，或需要 dev shelf 按鈕時才用薄 wrapper
+    呼叫本函式；預設開發請直接用 UI 檔尾端的 thDevRunUiF direct-run。本函式在建立按鈕後
+    與 thDevRunF 共用同一套重載／初始化／關舊窗流程。
 
     tool_id: 核心模組檔名（不含 .py，例 ``thNewTool``）；UI 模組自動推成
         ``thRigToolsFiles.<tool_id>UI``，預設 show 函式自動推成
