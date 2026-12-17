@@ -2435,19 +2435,24 @@
    "QGroupBox": 2,
    "QLabel": 4,
    "QLineEdit": 8,
-   "QWidget": 1,
-   "ThUiAppPushButton": 2,
+   "QWidget": 2,
+   "ThUiAppPushButton": 3,
+   "ThUiDoubleSpinBox": 2,
+   "ThUiFieldLabel": 1,
+   "ThUiLabelAnnotation": 1,
    "ThUiPushButton": 3,
-   "ThUiSpinBox": 8,
+   "ThUiSeparationLine": 2,
+   "ThUiSpinBox": 6,
    "ThUiToolBoxTopBtn": 1
   },
   "texts": [
    "+",
    "...",
    "?",
-   "打印",
-   "打印",
-   "時間/ 影格換算"
+   "影格轉時間",
+   "時間轉影格",
+   "時間／影格換算",
+   "重置"
   ]
  },
  "ThUiToolBoxTransferSkinWeight": {

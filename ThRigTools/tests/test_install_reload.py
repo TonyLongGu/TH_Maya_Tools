@@ -28,6 +28,8 @@ INTEGRATED_MODULES = (
     "thTentacleSpringUI",
     "thTentacleWave",
     "thTentacleWaveUI",
+    "thTimeFrameConvert",
+    "thTimeFrameConvertUI",
 )
 
 CLEARED_SENTINELS = (

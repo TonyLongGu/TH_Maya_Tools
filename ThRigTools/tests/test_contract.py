@@ -3,10 +3,11 @@
 
 鎖的三件事：
 1. mayapy + maya.standalone 之後能 import thRigToolsFiles.rig。
-2. 對外名稱數（400 非 dunder）與頂層符號數（359）固定。
+2. 對外名稱數（422 非 dunder）與頂層符號數（357）固定。
 3. 12 個常用公開函數的簽名逐字固定（含預設值）。
 
-拆 Class 段（階段 2）時這些數字不該變；變了就是這裡紅。
+拆 Class 段（階段 2）時這些數字不該變；舊工具試點升格移出 rig
+（TimeFrameConvert 移至 thRigToolsFiles/thTimeFrameConvertUI.py）時同步更新。
 """
 import ast
 import inspect
@@ -22,8 +23,8 @@ RIG_DIR = os.path.join(TH_TOOLS_DIR, 'thRigToolsFiles', 'rig')
 REPO_DIR = os.path.dirname(TH_TOOLS_DIR)
 NAV_DOC = os.path.join(REPO_DIR, 'docs', 'RIG_PY_NAVIGATION.md')
 
-EXPECTED_PUBLIC_NAMES = 423          # dir(rig) 非 dunder；含集中式 i18n API（ThI18n/tr/bindText...）
-EXPECTED_TOP_LEVEL_SYMBOLS = 358     # 240 class + 118 頂層函數（ThLanguage 已移除，i18n 在獨立套件）
+EXPECTED_PUBLIC_NAMES = 422          # dir(rig) 非 dunder；含集中式 i18n API（ThI18n/tr/bindText...）
+EXPECTED_TOP_LEVEL_SYMBOLS = 357     # 239 class + 118 頂層函數（TimeFrameConvert 面板已移出 rig）
 
 EXPECTED_SIGNATURES = {
     'thListToMelF': '(list_)',
@@ -84,7 +85,7 @@ class TestImportContract(unittest.TestCase):
         self.assertEqual(classes + funcs, EXPECTED_TOP_LEVEL_SYMBOLS,
                          'rig/ 頂層符號總數變了：%d class + %d func = %d，預期 %d'
                          % (classes, funcs, classes + funcs, EXPECTED_TOP_LEVEL_SYMBOLS))
-        self.assertEqual((classes, funcs), (240, 118),
+        self.assertEqual((classes, funcs), (239, 118),
                          'class／func 組成變了，逐檔：%s' % per_file)
 
     def test_navigation_doc_agrees(self):

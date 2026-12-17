@@ -457,7 +457,8 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         widgetList.append(ThUiToolBoxDynCommon(layout, True))
         # 對位並 KEY
         widgetList.append(ThUiToolBoxAlignAndKey(layout, True))
-        # 時間/ 影格換算
+        # 時間/ 影格換算（外部工具 UI；函式內 import 避免 rig.ui 注入循環）
+        from thRigToolsFiles.thTimeFrameConvertUI import ThUiToolBoxTimeFrameConvert
         widgetList.append(ThUiToolBoxTimeFrameConvert(layout, True))
         # Solver display
         widgetList.append(ThUiToolBoxSolverDisplay(layout, True))

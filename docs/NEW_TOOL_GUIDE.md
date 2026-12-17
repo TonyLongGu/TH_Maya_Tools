@@ -38,10 +38,10 @@
 | `ThRigTools/tests/test_<name>.py` 等 | 測試 | 核心行為、UI 版面契約、i18n 掃描；升格後再更新 `test_installers.py`、`test_ui_panel_widths.py`、`ui_snapshot.json` 等（§3）。 |
 | `docs/tools/<name>.md`、`docs/tools/IMPORTABLE_TOOLBOX.md`、`README.md` | 文件 | 每個工具一頁說明；可 import／有 UI 的表各加一列；README 工具表加一列。 |
 
-五支已整合的新工具可直接當成參考實作：
+六支已整合的新工具可直接當成參考實作：
 `thCurveCVSmooth.py`／`thCurveCVSmoothUI.py`、`thHairCard2Curve.py`／`thHairCard2CurveUI.py`、
 `thTentacleSpring.py`／`thTentacleSpringUI.py`、`thTentacleWave.py`／`thTentacleWaveUI.py`、
-`thXGenGuideFix.py`／`thXGenGuideFixUI.py`。
+`thXGenGuideFix.py`／`thXGenGuideFixUI.py`、`thTimeFrameConvert.py`／`thTimeFrameConvertUI.py`。
 舊工具箱（`rig/ui/toolboxes_1..6.py` 內的 `ThUiToolBox*`）是歷史寫法，**不要**把新工具
 類別塞進 `rig/`：`test_contract.py` 鎖定 `rig/` 的類別／函式數與 `RIG_PY_NAVIGATION.md`
 列數，新增工具請放 `thRigToolsFiles/` 根目錄。
