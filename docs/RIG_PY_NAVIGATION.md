@@ -14,7 +14,7 @@
 | 項目 | 拆檔前（單一 rig.py） | 現在 |
 |---|---|---|
 | 檔案數 | 1 | 21 |
-| 總行數 | 31,275 | 32,095 |
+| 總行數 | 31,275 | 32,038 |
 | 單檔最大 | 31,275 | 4,754（core.py） |
 | 類別 | 240 | 240 |
 | 頂層函數 | 112 | 118 |
@@ -31,13 +31,13 @@
 | `core.py` | 4754 | 33 | 108 | core    base：108 個頂層函數＋ThUiConfig＋孤兒類（i18n 在 thRigToolsFiles/i18n） |
 | `core_anim.py` | 2244 | 18 | 0 | anim    動畫／ARKit（階段 2 第 5 批，18 類） |
 | `core_ctrl.py` | 445 | 3 | 0 | ctrl    控制器（階段 2 第 1 批，3 類） |
-| `core_data.py` | 59 | 0 | 2 | data    .notes／.nts 共用讀寫層（ast.literal_eval＋repr） |
+| `core_data.py` | 1 | 0 | 2 | data    .notes／.nts 共用讀寫層（ast.literal_eval＋repr） |
 | `core_deform.py` | 2201 | 18 | 0 | deform  變形／blendShape（階段 2 第 4 批，18 類） |
 | `core_naming.py` | 1653 | 18 | 0 | naming  命名／權重（階段 2 第 2 批，18 類） |
 | `core_rig.py` | 2517 | 20 | 0 | rig     骨架／控制器（階段 2 第 6 批，20 類） |
 | `core_skin.py` | 962 | 15 | 0 | skin    蒙皮／權重（階段 2 第 3 批，15 類） |
 | `ui/__init__.py` | 52 | 0 | 0 | ui      子套件入口：依基底類別順序載入 widgets → toolboxes → main → progress |
-| `ui/main.py` | 970 | 11 | 0 | ui       ThUiMain 主視窗外殼（原「GUI (選擇性)」段開頭） |
+| `ui/main.py` | 692 | 3 | 0 | ui       ThUiMain 主視窗外殼（原「GUI (選擇性)」段開頭） |
 | `ui/progress.py` | 114 | 1 | 0 | ui       ThUiProgressBar（單獨成檔：方法內引用 ThUiMain） |
 | `ui/toolboxes_1.py` | 2479 | 9 | 0 | ui       工具箱分頁 1 |
 | `ui/toolboxes_2.py` | 2284 | 11 | 0 | ui       工具箱分頁 2 |
@@ -45,7 +45,7 @@
 | `ui/toolboxes_4.py` | 2550 | 15 | 0 | ui       工具箱分頁 4 |
 | `ui/toolboxes_5.py` | 2322 | 13 | 0 | ui       工具箱分頁 5 |
 | `ui/toolboxes_6.py` | 2494 | 16 | 0 | ui       工具箱分頁 6 |
-| `ui/widgets.py` | 1140 | 26 | 4 | ui       GUI 通用性元件（原「GUI (通用性)」段） |
+| `ui/widgets.py` | 1419 | 34 | 4 | ui       GUI 通用性元件（原「GUI (通用性)」段） |
 
 命名統計：頂層函數 **118** 個，其中嚴格符合 `th*F` 的 **107** 個（例外 11 個：`thSetRendAttr`、`copyCurveShapeF`、`thGetObjAnimRangeF__old`、6 個 `_thVlScale*` 私有函數）；類別 **240** 個（`ThUi*` 115、非 UI 125）。
 
@@ -60,7 +60,7 @@
 | `thDoUndoF` | _boot.py:160 | undo chunk 裝飾器（240 邊） |
 | `ThUiConfig` | core.py:17 | QSS 樣式與 UI 設定資料 |
 | `ThUiMain` | ui/main.py:13 | 主視窗（MayaQWidgetDockableMixin） |
-| `ThUiLogoShow` | ui/main.py:485 | 啟動 logo 視窗，安裝器會一起開 |
+| `ThUiLogoShow` | ui/main.py:488 | 啟動 logo 視窗，安裝器會一起開 |
 | `ThInitUi` | core.py:4728 | UI 初始化，initDataF() 由安裝器呼叫 |
 | `ThUiProgressBar` | ui/progress.py:11 | 進度條，Class 段有 6 處呼叫 |
 
@@ -273,14 +273,14 @@ ctrl    控制器（階段 2 第 1 批，3 類）
 | `ThDrivenKeySystem` | 130 |
 
 
-### `core_data.py`（59 行）
+### `core_data.py`（1 行）
 
 data    .notes／.nts 共用讀寫層（ast.literal_eval＋repr）
 
 | 符號 | 行號 |
 |---|---|
-| `readNotesF` | 19 |
-| `writeNotesF` | 46 |
+| `readNotesF` | 21 |
+| `writeNotesF` | 30 |
 
 
 ### `core_deform.py`（2201 行）
@@ -386,23 +386,15 @@ skin    蒙皮／權重（階段 2 第 3 批，15 類）
 | `ThCopySkinAndWeight` | 871 |
 
 
-### `ui/main.py`（970 行）
+### `ui/main.py`（692 行）
 
 ui       ThUiMain 主視窗外殼（原「GUI (選擇性)」段開頭）
 
 | 符號 | 行號 |
 |---|---|
 | `ThUiMain` | 13 |
-| `ThUiLogoShow` | 485 |
-| `ThUiTimeRangeBox` | 529 |
-| `ThUiCreateFaceCtrlData` | 565 |
-| `ThUiCtrlStyleListData` | 572 |
-| `ThUiLineBox` | 596 |
-| `ThUiLineBoxList` | 672 |
-| `ThUiLineBoxAttr` | 732 |
-| `ThUiLineBoxAttrList` | 747 |
-| `ThUiLineBoxObjAttr` | 766 |
-| `ThUiToolBoxDeleteDvKey` | 811 |
+| `ThUiLogoShow` | 488 |
+| `ThUiToolBoxDeleteDvKey` | 532 |
 
 
 ### `ui/progress.py`（114 行）
@@ -539,7 +531,7 @@ ui       工具箱分頁 6
 | `ThUiToolBoxVlSys` | 2420 |
 
 
-### `ui/widgets.py`（1140 行）
+### `ui/widgets.py`（1419 行）
 
 ui       GUI 通用性元件（原「GUI (通用性)」段）
 
@@ -575,6 +567,14 @@ ui       GUI 通用性元件（原「GUI (通用性)」段）
 | `ThUiToolBox` | 865 |
 | `ThUiModifyClassData` | 917 |
 | `ThUiOther` | 1046 |
+| `ThUiTimeRangeBox` | 1140 |
+| `ThUiCreateFaceCtrlData` | 1176 |
+| `ThUiCtrlStyleListData` | 1183 |
+| `ThUiLineBox` | 1207 |
+| `ThUiLineBoxList` | 1283 |
+| `ThUiLineBoxAttr` | 1343 |
+| `ThUiLineBoxAttrList` | 1358 |
+| `ThUiLineBoxObjAttr` | 1377 |
 
 ## 產生器
 

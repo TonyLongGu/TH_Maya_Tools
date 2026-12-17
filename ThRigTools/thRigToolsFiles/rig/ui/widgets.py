@@ -1137,4 +1137,283 @@ class ThUiOther(QtWidgets.QMainWindow):
         self.resize(widthData, heightData)
 
 
+class ThUiTimeRangeBox(QtWidgets.QWidget):
+    """時間範圍"""
 
+    def __init__(self):
+        super().__init__()
+        layout1 = QtWidgets.QHBoxLayout()
+        layout1.setContentsMargins(0, 0, 0, 0)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        self.setLayout(layout1)
+        #
+        self.stratTime = ThUiSpinBox(value_=1)
+        layout1.addWidget(self.stratTime)
+        #
+        self.endTime = ThUiSpinBox(value_=24)
+        layout1.addWidget(self.endTime)
+        #
+        line = ThUiSeparationLine('V')
+        layout1.addWidget(line)
+        #
+        self.inputButton = ThUiAppPushButton('<')
+        self.inputButton.setObjectName('sizeBtn_20')
+        self.inputButton.clicked.connect(self.setDataF)
+        layout1.addWidget(self.inputButton)
+
+    def setDataF(self):
+        start = int(cmds.playbackOptions(q=True, min=True))
+        end = int(cmds.playbackOptions(q=True, max=True))
+        self.stratTime.setValue(start)
+        self.endTime.setValue(end)
+
+    def getDataF(self):
+        start = self.stratTime.value()
+        end = self.endTime.value()
+        return [start, end]
+
+
+class ThUiCreateFaceCtrlData(ThUiModifyClassData):
+    def __init__(self, parent=None, check=False):
+        super().__init__(
+            parent=parent, check=check, inCls=ThCreateFaceCtrlData, outCls=ThCreateFaceCtrl,
+            clsAttr='data', label='edit face data', helpText=None)
+
+
+class ThUiCtrlStyleListData:
+
+    @classmethod
+    def getCtrlStyleListF(cls):
+        # 換行不留空行，需要時在空行前加 #
+        # 改為函數後，當 ComboBox 呼叫此函數時，翻譯器早已安裝好了
+        return [
+            ['ui.main.ctrl_style_list_data.circle', 'circle'],
+            ['ui.main.ctrl_style_list_data.ball', 'ball'],
+            ['ui.main.ctrl_style_list_data.square', 'square'],
+            ['ui.main.ctrl_style_list_data.cube', 'cube'],
+            ['ui.main.ctrl_style_list_data.triangle', 'triangle'],
+            ['ui.main.ctrl_style_list_data.hexagon', 'hexagon'],
+            ['ui.main.ctrl_style_list_data.handle', 'handles'],
+            ['ui.main.ctrl_style_list_data.cross', 'x'],
+            ['ui.main.ctrl_style_list_data.rhombus', 'cones'],
+            ['ui.main.ctrl_style_list_data.directionality_four_directions_arrows', 'arrow'],
+            ['ui.main.ctrl_style_list_data.directivity_quad_triangular', 'angle1'],
+            ['ui.main.ctrl_style_list_data.directivity_four_directions_trapezoid', 'angle2'],
+            ['ui.main.ctrl_style_list_data.directivity_four_directions_square', 'angle3'],
+            ['locator', 'locator'],
+            ['joint', 'joint']]
+
+
+class ThUiLineBox(QtWidgets.QWidget):
+    """物件部件"""
+
+    def __init__(self, ifShowHideButton=True, ifEnabled=False, ifShowSelectButton=True):
+        super().__init__()
+        layout1 = QtWidgets.QHBoxLayout()
+        layout1.setContentsMargins(0, 0, 0, 0)
+        layout1.setSpacing(2 * ThUiConfig.pxSize)
+        self.setLayout(layout1)
+        #
+        self.dataList = []
+        self.lineEdit = QtWidgets.QLineEdit()
+        self.lineEdit.setEnabled(ifEnabled)
+        layout1.addWidget(self.lineEdit)
+        #
+        if ifShowHideButton:
+            line = ThUiSeparationLine('V')
+            layout1.addWidget(line)
+            #
+            button = ThUiAppPushButton('H')
+            button.setObjectName('sizeBtn_20')
+            button.clicked.connect(self.hideObjectF)
+            layout1.addWidget(button)
+            button = ThUiAppPushButton('S')
+            button.setObjectName('sizeBtn_20')
+            button.clicked.connect(self.showObjectF)
+            layout1.addWidget(button)
+        #
+        if ifShowSelectButton:
+            line = ThUiSeparationLine('V')
+            layout1.addWidget(line)
+            #
+            button = ThUiAppPushButton(tr_key='ui.main.line_box.sel')
+            button.setObjectName('sizeBtn_20')
+            button.clicked.connect(self.selectF)
+            layout1.addWidget(button)
+        #
+        line = ThUiSeparationLine('V')
+        layout1.addWidget(line)
+        #
+        self.inputButton = ThUiAppPushButton('<')
+        self.inputButton.setObjectName('sizeBtn_20')
+        self.inputButton.clicked.connect(lambda: self.setDataF())
+        layout1.addWidget(self.inputButton)
+
+    def setDataF(self, data=None):
+        if data is None:
+            selectList = cmds.ls(sl=True, fl=True)
+            data = selectList[0] if selectList else ''
+        if '|' in data:
+            result = QtWidgets.QMessageBox.question(
+                self, 'Check',
+                tr('ui.main.line_box.the_selected_object_contains_a_duplicate_name_do'),
+                QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
+            if result == QtWidgets.QMessageBox.Yes:
+                trdnCls = ThRemoveDuplicateNames([data])
+                trdnCls.doRenameF()
+                data = trdnCls.newObjs[0]
+            else:
+                self.lineEdit.setText('')
+                return
+        self.lineEdit.setText(data)
+
+    def getDataF(self):
+        return self.lineEdit.text()
+
+    def selectF(self):
+        cmds.select(self.lineEdit.text(), r=True)
+
+    def showObjectF(self):
+        cmds.showHidden(self.lineEdit.text())
+
+    def hideObjectF(self):
+        cmds.hide(self.lineEdit.text())
+
+
+class ThUiLineBoxList(ThUiLineBox):
+    """列表部件"""
+
+    def __init__(
+        self, ifShowHideButton=True, ifEnabled=False, ifShowSelectButton=True, flatten=False):
+        super().__init__(
+            ifShowHideButton, ifEnabled, ifShowSelectButton)
+        self.flatten = flatten
+        self.inputButton.setText('<<')
+
+    @thDoUndoF
+    def setDataF(self, data=None):
+        appLs = {True: 'cmds.ls(sl=True, fl=True)', False: 'cmds.ls(sl=True)'}
+        dataList = eval(appLs[self.flatten]) if data is None else data
+        isRename = False
+        for n in dataList:
+            # 判斷重複名稱
+            if '|' in n:
+                isRename = True
+                break
+        # 重命名重複名稱
+        if isRename:
+            result = QtWidgets.QMessageBox.question(
+                self, 'Check',
+                tr('ui.main.line_box_list.the_selected_object_contains_a_duplicate_name_do'),
+                QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
+            if result == QtWidgets.QMessageBox.Yes:
+                trdnCls = ThRemoveDuplicateNames(dataList)
+                trdnCls.doRenameF()
+                dataList = trdnCls.newObjs
+            else:
+                cmds.select(dataList, r=True)
+                self.lineEdit.setText('')
+                return
+        # 設定 UI
+        self.dataList = dataList
+        self.lineEdit.setText(str(len(dataList)))
+
+    def getDataF(self):
+        return self.dataList
+
+    def selectF(self):
+        doList = []
+        errorList = []
+        for n in self.dataList:
+            if cmds.objExists(n):
+                doList.append(n)
+            else:
+                errorList.append(n)
+        cmds.select(doList, r=True)
+        if errorList:
+            cmds.warning(tr('ui.main.line_box_list.not_found_format', p0=errorList))
+
+    def showObjectF(self):
+        cmds.showHidden(self.dataList)
+
+    def hideObjectF(self):
+        cmds.hide(self.dataList)
+
+
+class ThUiLineBoxAttr(ThUiLineBox):
+    """屬性"""
+
+    def __init__(self, ifEnabled=True):
+        super().__init__(
+            ifShowHideButton=False, ifEnabled=ifEnabled, ifShowSelectButton=False)
+        self.inputButton.setText(':')
+
+    def setDataF(self, data=None):
+        if data is None:
+            attrs = thGetMainChannelBoxF()
+            data = attrs[0] if attrs else ''
+        self.lineEdit.setText(data)
+
+
+class ThUiLineBoxAttrList(ThUiLineBox):
+    """屬性列表"""
+
+    def __init__(self, ifEnabled=True):
+        super().__init__(
+            ifShowHideButton=False, ifEnabled=ifEnabled, ifShowSelectButton=False)
+        self.inputButton.setText('::')
+
+    def setDataF(self, data=None):
+        if data is None:
+            attrs = thGetMainChannelBoxF()
+            data = attrs if attrs else []
+        self.lineEdit.setText(', '.join(data) if data else '')
+
+    def getDataF(self):
+        text = self.lineEdit.text()
+        return text.split(', ') if text else []
+
+
+class ThUiLineBoxObjAttr(ThUiLineBox):
+    """控制器與屬性"""
+
+    def __init__(self, ifEnabled=False):
+        super().__init__(
+            ifShowHideButton=False, ifEnabled=ifEnabled)
+        self.inputButton.setText('<:')
+
+    def setDataF(self, data=None):
+        if data:
+            self.data = data
+        else:
+            selectList = cmds.ls(sl=True)
+            if selectList:
+                if '|' in selectList[0]:
+                    result = QtWidgets.QMessageBox.question(
+                        self, 'Check',
+                        tr('ui.main.line_box_obj_attr.the_selected_object_contains_a_duplicate_name_do'),
+                        QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
+                    if result == QtWidgets.QMessageBox.Yes:
+                        trdnCls = ThRemoveDuplicateNames([selectList[0]])
+                        trdnCls.doRenameF()
+                        obj = trdnCls.newObjs[0]
+                    else:
+                        cmds.select(selectList, r=True)
+                        self.lineEdit.setText('')
+                        return
+                else:
+                    obj = selectList[0]
+            else:
+                self.lineEdit.setText('')
+                return
+            #
+            attrs = thGetMainChannelBoxF()
+            if attrs:
+                self.data = f'{obj}.{attrs[0]}'
+            else:
+                self.data = ''
+        self.lineEdit.setText(self.data)
+
+    def selectF(self):
+        if self.data:
+            cmds.select(self.data.split('.')[0], r=True)

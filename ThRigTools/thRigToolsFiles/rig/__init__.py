@@ -16,7 +16,7 @@
 # === INDEX BEGIN ===
 # ——————————————————————————————————————————————————————————————————————
 # 【套件索引｜由 docs/tools/th_rig_index.py 自動產生，勿手改行號】
-#   原 rig.py 已改為 rig/ 套件；21 個檔案、32095 行、240 個類別、118 個頂層函數。
+#   原 rig.py 已改為 rig/ 套件；21 個檔案、32038 行、240 個類別、118 個頂層函數。
 #   不要整檔讀：先看下表定位檔案，再用 grep 或行號偏移讀那一段。
 #   完整索引（每個類別／函數的檔案:行號）：docs/RIG_PY_NAVIGATION.md
 #
@@ -27,13 +27,13 @@
 #   core.py                 4754    33   108   core    base：108 個頂層函數＋ThUiConfig＋孤兒類（i18n 在 thRigToolsFiles/i18n）
 #   core_anim.py            2244    18     0   anim    動畫／ARKit（階段 2 第 5 批，18 類）
 #   core_ctrl.py             445     3     0   ctrl    控制器（階段 2 第 1 批，3 類）
-#   core_data.py              59     0     2   data    .notes／.nts 共用讀寫層（ast.literal_eval＋repr）
+#   core_data.py               1     0     2   data    .notes／.nts 共用讀寫層（ast.literal_eval＋repr）
 #   core_deform.py          2201    18     0   deform  變形／blendShape（階段 2 第 4 批，18 類）
 #   core_naming.py          1653    18     0   naming  命名／權重（階段 2 第 2 批，18 類）
 #   core_rig.py             2517    20     0   rig     骨架／控制器（階段 2 第 6 批，20 類）
 #   core_skin.py             962    15     0   skin    蒙皮／權重（階段 2 第 3 批，15 類）
 #   ui/__init__.py            52     0     0   ui      子套件入口：依基底類別順序載入 widgets → toolboxes → main → progress
-#   ui/main.py               970    11     0   ui       ThUiMain 主視窗外殼（原「GUI (選擇性)」段開頭）
+#   ui/main.py               692     3     0   ui       ThUiMain 主視窗外殼（原「GUI (選擇性)」段開頭）
 #   ui/progress.py           114     1     0   ui       ThUiProgressBar（單獨成檔：方法內引用 ThUiMain）
 #   ui/toolboxes_1.py       2479     9     0   ui       工具箱分頁 1
 #   ui/toolboxes_2.py       2284    11     0   ui       工具箱分頁 2
@@ -41,9 +41,9 @@
 #   ui/toolboxes_4.py       2550    15     0   ui       工具箱分頁 4
 #   ui/toolboxes_5.py       2322    13     0   ui       工具箱分頁 5
 #   ui/toolboxes_6.py       2494    16     0   ui       工具箱分頁 6
-#   ui/widgets.py           1140    26     4   ui       GUI 通用性元件（原「GUI (通用性)」段）
+#   ui/widgets.py           1419    34     4   ui       GUI 通用性元件（原「GUI (通用性)」段）
 #
-#   關鍵入口：thGetResourcePathF:_boot.py:100   thGetSysMessageF:_boot.py:107   thDoUndoF:_boot.py:160   ThUiConfig:core.py:17   ThUiMain:ui/main.py:13   ThUiLogoShow:ui/main.py:485   ThInitUi:core.py:4728   ThUiProgressBar:ui/progress.py:11
+#   關鍵入口：thGetResourcePathF:_boot.py:100   thGetSysMessageF:_boot.py:107   thDoUndoF:_boot.py:160   ThUiConfig:core.py:17   ThUiMain:ui/main.py:13   ThUiLogoShow:ui/main.py:488   ThInitUi:core.py:4728   ThUiProgressBar:ui/progress.py:11
 #   命名統計：頂層函數 118 個，其中嚴格符合 th*F 的 107 個（例外 11 個）；類別 240 個（ThUi* 115、非 UI 125）。
 # ——————————————————————————————————————————————————————————————————————
 # === INDEX END ===
