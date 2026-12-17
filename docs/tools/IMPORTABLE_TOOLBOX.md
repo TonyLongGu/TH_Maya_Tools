@@ -19,7 +19,7 @@
 | 觸手跟隨模擬 | `thRigToolsFiles.thTentacleSpringUI` | `thShowTentacleSpringWindowF()` | `ThUiToolBoxTentacleSpring(layout, False)`（主工具「動畫」分頁，與 Wave 相鄰） | [thTentacleSpring.md](thTentacleSpring.md) |
 | 髮片轉曲線 | `thRigToolsFiles.thHairCard2CurveUI` | `thShowHairCard2CurveWindowF()` | `ThUiToolBoxHairCard2Curve(layout, False)`（主工具「通用」分頁） | [thHairCard2Curve.md](thHairCard2Curve.md) |
 | CV 點平滑 | `thRigToolsFiles.thCurveCVSmoothUI` | `thShowCurveCVSmoothWindowF()` | `ThUiToolBoxCurveCVSmooth(layout, False)`（主工具「通用」分頁，與髮片轉曲線相鄰） | [thCurveCVSmooth.md](thCurveCVSmooth.md) |
-| XGen 曲線一鍵校正 | `thRigToolsFiles.thXGenGuideFixUI` | `thShowXGenGuideFixWindowF()` | `ThUiToolBoxXGenGuideFix(layout, False)`（主工具「通用」分頁，與 CV 點平滑相鄰） | [thXGenGuideFix.md](thXGenGuideFix.md) |
+| XGen 曲線一鍵校正 | `thRigToolsFiles.thXGenGuideFixUI` | `thShowXGenGuideFixWindowF()` | `ThUiToolBoxXGenGuideFix(layout, False)`（主工具「通用」分頁，與 CV 點平滑相鄰；支援多選曲線批次） | [thXGenGuideFix.md](thXGenGuideFix.md) |
 
 UI 模組是唯一允許 import `rig` 的例外（它要用 `ThUiOther`／`ThUiToolBox`）；
 工具本體 `thTentacleWave.py`／`thTentacleSpring.py`／`thHairCard2Curve.py`／`thCurveCVSmooth.py`／`thXGenGuideFix.py`

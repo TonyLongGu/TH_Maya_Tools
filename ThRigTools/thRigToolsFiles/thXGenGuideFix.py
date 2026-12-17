@@ -31,6 +31,11 @@ Script Editor（Python 分頁）::
     # 指定 XGen 目錄（baseline／mask 備份位置）與頭皮 shape：
     xgf.thFixSelectedCurveF(xgen_dir=r"<xgen_dir>", scalp_shape="SCALP_growShape")
 
+    # 一次處理多條選取曲線（依序、同一個 undo chunk；失敗不中斷其他）：
+    batch = xgf.thFixSelectedCurvesF()          # 多曲線入口，亦相容單條
+    print(batch['report'])
+    xgf.thResolveSelectedCurvesF()              # 只解析選取，不動場景
+
     # 只做幾何校正（不碰工作組、guide 連線、mask 或 baseline）：
     xgf.thCorrectCurveF(shape="guide_curve|curveShape")
 
@@ -62,7 +67,7 @@ try:  # 以套件成員載入（建議）
 except ImportError:  # 以頂層模組載入（sys.path 指到 thRigToolsFiles）
     from thRigToolsFiles.i18n import tr
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 #: 原工具固定設定（UI 預設值也讀這裡）
 DEFAULT_SCALP_SHAPE = "SCALP_growShape"
@@ -82,9 +87,11 @@ MASK_BACKUP_DIRNAME = "mask_backups"
 
 __all__ = [
     "thFixSelectedCurveF",
+    "thFixSelectedCurvesF",
     "thCorrectCurveF",
     "thCurveStatsF",
     "thResolveSelectedCurveF",
+    "thResolveSelectedCurvesF",
     "thResolveTargetF",
     "thFindDescNodesF",
     "thUpdateMaskForRootF",
@@ -350,43 +357,90 @@ def thMakeBaselineKeyF(work_group, tr_name):
 
 # ------------------------------------------------------------------ 選取／目標／XGen 節點
 
-def _resolveSelectedCurveInnerF(selection):
-    trs = []
+def _scanSelectedCurvesF(selection):
+    """把選取清單分成唯一曲線與略過項目（重複選取／非曲線），保留順序。"""
+    curves = []
+    skipped = []
+    seen = set()
     for item in selection:
         for obj in (cmds.ls(item, objectsOnly=True, long=True) or []):
             node_type = cmds.nodeType(obj)
+            curve_tr = None
             if node_type == "nurbsCurve":
                 parents = cmds.listRelatives(obj, p=True, f=True) or []
                 if parents:
-                    trs.append(parents[0])
+                    curve_tr = parents[0]
             elif node_type == "transform":
                 if _curveShapeF(obj):
-                    trs.append(obj)
-    uniq = []
-    for item in trs:
-        long_name = _uniqueLongNodeF(
-            item, "ambiguous_curve",
-            "xgen_guide_fix.core.message.ambiguous_node_fmt")
-        if long_name not in uniq:
-            uniq.append(long_name)
-    if len(uniq) == 0:
+                    curve_tr = obj
+            if curve_tr is None:
+                skipped.append({
+                    "name": obj.split("|")[-1],
+                    "node": obj,
+                    "reason": "not_curve",
+                    "status": "skipped",
+                })
+                continue
+            long_name = _uniqueLongNodeF(
+                curve_tr, "ambiguous_curve",
+                "xgen_guide_fix.core.message.ambiguous_node_fmt")
+            if long_name in seen:
+                skipped.append({
+                    "name": long_name.split("|")[-1],
+                    "node": long_name,
+                    "reason": "duplicate",
+                    "status": "skipped",
+                })
+                continue
+            seen.add(long_name)
+            curves.append({"tr": long_name, "shape": _curveShapeF(long_name)})
+    return {"curves": curves, "skipped": skipped}
+
+
+def _selectionListF(selection):
+    if selection is None:
+        return list(cmds.ls(selection=True, long=True) or [])
+    if isinstance(selection, str):
+        return [selection]
+    return list(selection)
+
+
+def _resolveSelectedCurveInnerF(selection):
+    curves = _scanSelectedCurvesF(selection)["curves"]
+    if len(curves) == 0:
         raise _GuideFixError(
             "no_selection",
             tr("xgen_guide_fix.core.message.select_one_curve_first"))
-    if len(uniq) > 1:
+    if len(curves) > 1:
         raise _GuideFixError(
             "multiple_curves",
             tr("xgen_guide_fix.core.message.select_only_one_curve_fmt",
-               p0=len(uniq)))
-    curve_tr = uniq[0]
-    return {"tr": curve_tr, "shape": _curveShapeF(curve_tr)}
+               p0=len(curves)))
+    return curves[0]
 
 
 def thResolveSelectedCurveF(selection=None):
     """解析目前選取（或傳入的選取清單）成唯一一條 NURBS 曲線。"""
-    if selection is None:
-        selection = cmds.ls(selection=True, long=True) or []
-    return _resolveSelectedCurveInnerF(list(selection))
+    return _resolveSelectedCurveInnerF(_selectionListF(selection))
+
+
+def thResolveSelectedCurvesF(selection=None):
+    """解析目前選取（或傳入清單）成所有唯一 NURBS 曲線。
+
+    回傳 ``curves``（依選取順序去重，每項含長路徑 ``tr`` 與 ``shape``）、
+    ``skipped``（重複選取／非曲線，含 ``name``、``node``、``reason``）與
+    ``duplicate_count``／``ignored_count``；空選取不丟例外，由呼叫端決定。
+    """
+    scanned = _scanSelectedCurvesF(_selectionListF(selection))
+    skipped = scanned["skipped"]
+    return {
+        "curves": scanned["curves"],
+        "skipped": skipped,
+        "duplicate_count": sum(
+            1 for item in skipped if item["reason"] == "duplicate"),
+        "ignored_count": sum(
+            1 for item in skipped if item["reason"] == "not_curve"),
+    }
 
 
 def _parseShortFromNameF(tr_name):
@@ -892,20 +946,31 @@ def _verbosePrintF(text, verbose):
         print(text)
 
 
-def _fixImplF(base_data=None, snap_root=True,
-              root_clearance=ROOT_CLEARANCE,
-              curve_clearance=CURVE_CLEARANCE,
-              mask_root_radius=MASK_ROOT_RADIUS,
-              scalp_shape=DEFAULT_SCALP_SHAPE,
-              xgen_dir=None, baseline_path=None, backup_dir=None,
-              iterations=DEFAULT_ITERATIONS,
-              residual_iters=DEFAULT_RESIDUAL_ITERS,
-              preview=True):
-    sel = _resolveSelectedCurveInnerF(
-        cmds.ls(selection=True, long=True) or [])
-    curve_tr = sel["tr"]
+def _previewDescF(desc):
+    """對一個 description 重建 XGen preview 並刷新視窗（失敗不丟例外）。"""
+    try:
+        import maya.mel as mel
+        mel.eval('xgmPreview -progress {"%s"};' % desc)
+    except Exception:
+        pass
+    try:
+        cmds.refresh(force=True)
+    except Exception:
+        pass
+
+
+def _fixCurveImplF(curve_tr, shape=None, base_data=None, snap_root=True,
+                   root_clearance=ROOT_CLEARANCE,
+                   curve_clearance=CURVE_CLEARANCE,
+                   mask_root_radius=MASK_ROOT_RADIUS,
+                   scalp_shape=DEFAULT_SCALP_SHAPE,
+                   xgen_dir=None, baseline_path=None, backup_dir=None,
+                   iterations=DEFAULT_ITERATIONS,
+                   residual_iters=DEFAULT_RESIDUAL_ITERS,
+                   preview=True, select_new_guide=True):
     tr_name = curve_tr.split("|")[-1]
-    shape = sel["shape"]
+    if shape is None:
+        shape = _curveShapeF(curve_tr)
     target = _resolveTargetInnerF(curve_tr)
     desc = target["desc"]
     work_group = target["work_group"]
@@ -983,7 +1048,8 @@ def _fixImplF(base_data=None, snap_root=True,
         lines.append(tr(
             "xgen_guide_fix.core.message.report_added_guide_fmt",
             p0=cs, p1=next_i))
-        cmds.select(curve_tr, r=True)
+        if select_new_guide:
+            cmds.select(curve_tr, r=True)
         key = thMakeBaselineKeyF(work_group, curve_tr)
     else:
         if not _isInWorkgroupF(curve_tr, work_group):
@@ -1015,15 +1081,7 @@ def _fixImplF(base_data=None, snap_root=True,
             p0=mask_res.get("reason",
                             tr("xgen_guide_fix.core.message.mask_not_modified"))))
     if preview:
-        try:
-            import maya.mel as mel
-            mel.eval('xgmPreview -progress {"%s"};' % desc)
-        except Exception:
-            pass
-        try:
-            cmds.refresh(force=True)
-        except Exception:
-            pass
+        _previewDescF(desc)
     try:
         has_guide = bool(cmds.xgmMakeGuideDynamic(
             nodes["guide"], query=True, hasGuide=True))
@@ -1057,6 +1115,28 @@ def _fixImplF(base_data=None, snap_root=True,
         "baseline_saved": saved,
         "preview": bool(preview),
     }
+
+
+def _fixImplF(base_data=None, snap_root=True,
+              root_clearance=ROOT_CLEARANCE,
+              curve_clearance=CURVE_CLEARANCE,
+              mask_root_radius=MASK_ROOT_RADIUS,
+              scalp_shape=DEFAULT_SCALP_SHAPE,
+              xgen_dir=None, baseline_path=None, backup_dir=None,
+              iterations=DEFAULT_ITERATIONS,
+              residual_iters=DEFAULT_RESIDUAL_ITERS,
+              preview=True):
+    sel = _resolveSelectedCurveInnerF(
+        cmds.ls(selection=True, long=True) or [])
+    return _fixCurveImplF(
+        sel["tr"], sel["shape"], base_data=base_data,
+        snap_root=snap_root, root_clearance=root_clearance,
+        curve_clearance=curve_clearance,
+        mask_root_radius=mask_root_radius, scalp_shape=scalp_shape,
+        xgen_dir=xgen_dir, baseline_path=baseline_path,
+        backup_dir=backup_dir, iterations=iterations,
+        residual_iters=residual_iters, preview=preview,
+        select_new_guide=True)
 
 
 def thFixSelectedCurveF(base_data=None, snap_root=True,
@@ -1101,4 +1181,188 @@ def thFixSelectedCurveF(base_data=None, snap_root=True,
             "lines": [exc.message],
         }
     _verbosePrintF(result["report"], verbose)
+    return result
+
+
+def _skippedLineF(skip):
+    if skip.get("reason") == "duplicate":
+        return tr(
+            "xgen_guide_fix.core.message.report_skipped_duplicate_fmt",
+            p0=skip.get("name", ""))
+    return tr(
+        "xgen_guide_fix.core.message.report_skipped_not_curve_fmt",
+        p0=skip.get("name", ""))
+
+
+def thFixSelectedCurvesF(base_data=None, snap_root=True,
+                         root_clearance=ROOT_CLEARANCE,
+                         curve_clearance=CURVE_CLEARANCE,
+                         mask_root_radius=MASK_ROOT_RADIUS,
+                         scalp_shape=DEFAULT_SCALP_SHAPE,
+                         xgen_dir=None, baseline_path=None, backup_dir=None,
+                         iterations=DEFAULT_ITERATIONS,
+                         residual_iters=DEFAULT_RESIDUAL_ITERS,
+                         preview=True, verbose=True, selection=None):
+    """一鍵依序校正目前選取（或 ``selection``）的所有唯一曲線。
+
+    與 ``thFixSelectedCurveF`` 相同的單根參數與流程，但整個批次共用一次 undo
+    chunk：重複選取會合併、非曲線物件略過；單根失敗（可預期或未預期）只記在
+    ``results`` 與報告中，不中斷其他曲線。preview 依 description 去重，在批次
+    結束後每個有成功曲線的 description 各重建一次。
+
+    回傳 dict：``status`` 為 ``'ok'``（有成功且無失敗）、``'partial'``（部分
+    失敗）、``'failed'``（全部失敗）或 ``'no_selection'``（沒有曲線）；``ok``
+    僅在 ``status='ok'`` 為 True。另有 ``report``／``lines``、計數
+    ``succeeded``／``skipped``／``failed``／``total``、``results``（每根曲線的
+    成功結果或失敗 dict）、``skipped_items``（重複選取／非曲線與原因）及
+    ``previewed_descs``。mask PNG、備份與 baseline JSON 的檔案寫入不在 undo 範圍。
+    """
+    try:
+        resolved = thResolveSelectedCurvesF(selection)
+    except _GuideFixError as exc:
+        _verbosePrintF(exc.message, verbose)
+        return {
+            "status": exc.status,
+            "ok": False,
+            "message": exc.message,
+            "report": exc.message,
+            "lines": [exc.message],
+            "total": 0,
+            "succeeded": 0,
+            "skipped": 0,
+            "failed": 0,
+            "duplicate_count": 0,
+            "ignored_count": 0,
+            "results": [],
+            "skipped_items": [],
+            "preview": bool(preview),
+            "previewed_descs": [],
+        }
+    curves = resolved["curves"]
+    skipped = resolved["skipped"]
+    if not curves:
+        lines = [tr("xgen_guide_fix.core.message.select_one_curve_first")]
+        for skip in skipped:
+            lines.append(_skippedLineF(skip))
+        report = "\n".join(lines)
+        result = {
+            "status": "no_selection",
+            "ok": False,
+            "message": lines[0],
+            "report": report,
+            "lines": lines,
+            "total": len(skipped),
+            "succeeded": 0,
+            "skipped": len(skipped),
+            "failed": 0,
+            "duplicate_count": resolved["duplicate_count"],
+            "ignored_count": resolved["ignored_count"],
+            "results": [],
+            "skipped_items": skipped,
+            "preview": bool(preview),
+            "previewed_descs": [],
+        }
+        _verbosePrintF(report, verbose)
+        return result
+
+    baseline = (base_data if base_data is not None
+                else thLoadBaselineF(xgen_dir=xgen_dir,
+                                     baseline_path=baseline_path))
+    results = []
+    cmds.undoInfo(openChunk=True, chunkName=CHUNK_NAME)
+    try:
+        for entry in curves:
+            try:
+                item = _fixCurveImplF(
+                    entry["tr"], entry["shape"], base_data=baseline,
+                    snap_root=snap_root,
+                    root_clearance=root_clearance,
+                    curve_clearance=curve_clearance,
+                    mask_root_radius=mask_root_radius,
+                    scalp_shape=scalp_shape, xgen_dir=xgen_dir,
+                    baseline_path=baseline_path, backup_dir=backup_dir,
+                    iterations=iterations, residual_iters=residual_iters,
+                    preview=False, select_new_guide=False)
+            except _GuideFixError as exc:
+                item = {
+                    "status": exc.status,
+                    "ok": False,
+                    "message": exc.message,
+                    "report": exc.message,
+                    "lines": [exc.message],
+                    "curve": entry["tr"],
+                    "curve_name": entry["tr"].split("|")[-1],
+                }
+            except Exception as exc:
+                message = tr(
+                    "xgen_guide_fix.core.message.unexpected_error_fmt",
+                    p0=exc)
+                item = {
+                    "status": "unexpected_error",
+                    "ok": False,
+                    "message": message,
+                    "report": message,
+                    "lines": [message],
+                    "curve": entry["tr"],
+                    "curve_name": entry["tr"].split("|")[-1],
+                }
+            results.append(item)
+    finally:
+        cmds.undoInfo(closeChunk=True)
+
+    preview_descs = []
+    if preview:
+        for item in results:
+            if item.get("ok") and item.get("desc") not in preview_descs:
+                preview_descs.append(item["desc"])
+        for desc in preview_descs:
+            _previewDescF(desc)
+        for item in results:
+            if item.get("ok"):
+                item["preview"] = True
+
+    lines = []
+    succeeded = 0
+    failed = 0
+    for item in results:
+        if item.get("ok"):
+            succeeded += 1
+            lines.extend(item.get("lines") or [])
+        else:
+            failed += 1
+            lines.append(tr(
+                "xgen_guide_fix.core.message.report_curve_failed_fmt",
+                p0=item.get("curve_name", ""),
+                p1=item.get("message", "")))
+    for skip in skipped:
+        lines.append(_skippedLineF(skip))
+    total = len(curves) + len(skipped)
+    lines.append(tr(
+        "xgen_guide_fix.core.message.report_multi_summary_fmt",
+        succeeded=succeeded, skipped=len(skipped),
+        failed=failed, total=total))
+    if failed == 0:
+        status = "ok"
+    elif succeeded > 0:
+        status = "partial"
+    else:
+        status = "failed"
+    report = "\n".join(lines)
+    result = {
+        "status": status,
+        "ok": status == "ok",
+        "report": report,
+        "lines": lines,
+        "total": total,
+        "succeeded": succeeded,
+        "skipped": len(skipped),
+        "failed": failed,
+        "duplicate_count": resolved["duplicate_count"],
+        "ignored_count": resolved["ignored_count"],
+        "results": results,
+        "skipped_items": skipped,
+        "preview": bool(preview),
+        "previewed_descs": preview_descs,
+    }
+    _verbosePrintF(report, verbose)
     return result

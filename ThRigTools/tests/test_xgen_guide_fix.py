@@ -31,6 +31,7 @@ if TH_TOOLS_DIR not in sys.path:
     sys.path.insert(0, TH_TOOLS_DIR)
 
 import thRigToolsFiles.thXGenGuideFix as xgf  # noqa: E402
+from thRigToolsFiles.i18n import tr  # noqa: E402
 
 
 # ---------------------------------------------------------------- 測試場景工具
@@ -513,6 +514,288 @@ class XGenGuideFixMaskTest(unittest.TestCase):
         self.assertEqual(result3['status'], 'multiple_curves')
 
 
+# ---------------------------------------------------------------- 核心：多曲線
+
+class XGenGuideFixMultiCurveTest(unittest.TestCase):
+
+    def setUp(self):
+        cmds.file(new=True, force=True)
+        cmds.select(clear=True)
+        self.tmp = tempfile.mkdtemp(prefix='xgenfix_multi_')
+        ensureXGenPluginF()
+        self.scalp = buildScalpF(sx=64, sy=48)
+
+    def tearDown(self):
+        cmds.file(new=True, force=True)
+        import shutil
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _buildDescF(self, desc='Bangs01_test',
+                    group='XGEN_Bangs01_guides_grp'):
+        cmds.group(em=True, name=group)
+        cmds.createNode('transform', name=desc)
+        mask_path = writeBlankPngF(
+            os.path.join(self.tmp, desc + '_densityMask.png'))
+        chain = buildDescChainF(desc, mask_path=mask_path)
+        return {'desc': desc, 'group': group,
+                'mask_path': mask_path, 'chain': chain}
+
+    def _newCurveF(self, name, dx=0.0):
+        return makeGuideCurveF(name, points=[
+            (dx, 10.3, 0.0), (dx, 9.7, 0.0), (dx + 0.5, 9.2, 0.0),
+            (dx + 1.0, 8.8, 0.0), (dx + 1.5, 8.4, 0.0)])
+
+    def _isInGroupF(self, curve, group):
+        matches = cmds.ls(curve.split('|')[-1], long=True) or []
+        if not matches:
+            return False
+        parent = cmds.listRelatives(matches[0], p=True, f=True) or []
+        return bool(parent and parent[0].split('|')[-1] == group)
+
+    def test_resolve_selected_curves_dedupes_and_ignores_non_curves(self):
+        c1, s1 = buildCurveF('XG_Bangs01_guide_01', [
+            (0, 0, 0), (0, 1, 0), (0, 2, 0), (0, 3, 0)])
+        c2, _s2 = buildCurveF('XG_Bangs01_guide_02', [
+            (1, 0, 0), (1, 1, 0), (1, 2, 0), (1, 3, 0)])
+        cube = cmds.polyCube(name='cube_multi')[0]
+        resolved = xgf.thResolveSelectedCurvesF([c1, c2])
+        self.assertEqual([c['tr'].split('|')[-1] for c in resolved['curves']],
+                         ['XG_Bangs01_guide_01', 'XG_Bangs01_guide_02'])
+        self.assertEqual(resolved['skipped'], [])
+        mixed = xgf.thResolveSelectedCurvesF([c1, cube, c1, s1, c2])
+        self.assertEqual([c['tr'].split('|')[-1] for c in mixed['curves']],
+                         ['XG_Bangs01_guide_01', 'XG_Bangs01_guide_02'])
+        self.assertEqual(mixed['duplicate_count'], 2)
+        self.assertEqual(mixed['ignored_count'], 1)
+        reasons = [item['reason'] for item in mixed['skipped']]
+        self.assertEqual(reasons, ['not_curve', 'duplicate', 'duplicate'])
+        empty = xgf.thResolveSelectedCurvesF([])
+        self.assertEqual(empty['curves'], [])
+        self.assertEqual(empty['skipped'], [])
+        # 單根解析器維持原契約：選取多條仍丟 multiple_curves
+        with self.assertRaises(RuntimeError) as ctx:
+            xgf.thResolveSelectedCurveF([c1, c2])
+        self.assertEqual(ctx.exception.status, 'multiple_curves')
+
+    def test_multi_new_guides_same_desc_one_undo_and_summary(self):
+        scene = self._buildDescF()
+        c1, s1 = self._newCurveF('XG_Bangs01_guide_01')
+        c2, s2 = self._newCurveF('XG_Bangs01_guide_02', dx=0.8)
+        before1 = readCurvePointsF(s1)
+        before2 = readCurvePointsF(s2)
+        cmds.select([c1, c2], replace=True)
+        result = xgf.thFixSelectedCurvesF(
+            xgen_dir=self.tmp, preview=False, verbose=False)
+        self.assertEqual(result['status'], 'ok', result)
+        self.assertTrue(result['ok'])
+        self.assertEqual((result['succeeded'], result['skipped'],
+                          result['failed'], result['total']), (2, 0, 0, 2))
+        self.assertEqual(len(result['results']), 2)
+        self.assertTrue(all(item['ok'] and item['is_new_guide']
+                            for item in result['results']))
+        for curve in (c1, c2):
+            self.assertTrue(self._isInGroupF(curve, scene['group']))
+        cs = scene['chain']['curve_to_spline']
+        conns0 = cmds.listConnections(
+            cs + '.inputCurves[0]', p=True, s=True, d=False) or []
+        conns1 = cmds.listConnections(
+            cs + '.inputCurves[1]', p=True, s=True, d=False) or []
+        self.assertTrue(any(x.startswith(s1.split('|')[-1] + '.worldSpace')
+                            for x in conns0), conns0)
+        self.assertTrue(any(x.startswith(s2.split('|')[-1] + '.worldSpace')
+                            for x in conns1), conns1)
+        self.assertIn('XG_Bangs01_guide_01', result['report'])
+        self.assertIn('XG_Bangs01_guide_02', result['report'])
+        self.assertIn(tr(
+            'xgen_guide_fix.core.message.report_multi_summary_fmt',
+            succeeded=2, skipped=0, failed=0, total=2), result['report'])
+        baseline_path = os.path.join(
+            self.tmp, 'tools', 'xgen_guide_roots_baseline.json')
+        with open(baseline_path, encoding='utf-8') as handle:
+            saved = json.load(handle)
+        self.assertEqual(len(saved['roots']), 2)
+        # 一次 undo 還原整批曲線座標、parent 與 inputCurves 連線
+        cmds.undo()
+        self.assertFalse(self._isInGroupF(c1, scene['group']))
+        self.assertFalse(self._isInGroupF(c2, scene['group']))
+        self.assertEqual(cmds.listConnections(
+            cs + '.inputCurves[0]', p=True, s=True, d=False) or [], [])
+        self.assertEqual(cmds.listConnections(
+            cs + '.inputCurves[1]', p=True, s=True, d=False) or [], [])
+        for shape, before in ((s1, before1), (s2, before2)):
+            restored = readCurvePointsF(shape)
+            self.assertEqual(len(restored), len(before))
+            for got, want in zip(restored, before):
+                for axis in range(3):
+                    self.assertAlmostEqual(
+                        got[axis], want[axis], places=5)
+
+    def test_multi_partial_failure_continues_other_curves(self):
+        scene = self._buildDescF()
+        c1, s1 = self._newCurveF('XG_Bangs01_guide_01')
+        bad, bad_shape = buildCurveF('XG_NoSuch_guide_01', [
+            (4.0, 10.3, 0.0), (4.0, 9.7, 0.0), (4.5, 9.2, 0.0),
+            (5.0, 8.8, 0.0), (5.5, 8.4, 0.0)])
+        c2, s2 = self._newCurveF('XG_Bangs01_guide_02', dx=0.8)
+        before1 = readCurvePointsF(s1)
+        before2 = readCurvePointsF(s2)
+        cmds.select([c1, bad, c2], replace=True)
+        result = xgf.thFixSelectedCurvesF(
+            xgen_dir=self.tmp, preview=False, verbose=False)
+        self.assertEqual(result['status'], 'partial', result)
+        self.assertFalse(result['ok'])
+        self.assertEqual((result['succeeded'], result['skipped'],
+                          result['failed'], result['total']), (2, 0, 1, 3))
+        self.assertEqual(len(result['results']), 3)
+        failed = result['results'][1]
+        self.assertFalse(failed['ok'])
+        self.assertEqual(failed['status'], 'missing_work_group')
+        self.assertEqual(failed['curve_name'], 'XG_NoSuch_guide_01')
+        self.assertTrue(failed['message'])
+        self.assertIn(failed['message'], result['report'])
+        self.assertIn(tr(
+            'xgen_guide_fix.core.message.report_multi_summary_fmt',
+            succeeded=2, skipped=0, failed=1, total=3), result['report'])
+        # 失敗曲線未被改動；其他兩條仍完整處理
+        self.assertEqual(readCurvePointsF(bad_shape)[0][0], 4.0)
+        self.assertTrue(self._isInGroupF(c1, scene['group']))
+        self.assertTrue(self._isInGroupF(c2, scene['group']))
+        cs = scene['chain']['curve_to_spline']
+        self.assertEqual(len(cmds.getAttr(
+            cs + '.inputCurves', multiIndices=True) or []), 2)
+        cmds.undo()
+        for curve in (c1, c2):
+            self.assertFalse(self._isInGroupF(curve, scene['group']))
+        for shape, before in ((s1, before1), (s2, before2)):
+            restored = readCurvePointsF(shape)
+            for got, want in zip(restored, before):
+                for axis in range(3):
+                    self.assertAlmostEqual(
+                        got[axis], want[axis], places=5)
+
+    def test_multi_all_fail_reports_failed_status(self):
+        bad, _shape = buildCurveF('XG_NoSuch_guide_01', [
+            (0.0, 10.3, 0.0), (0.0, 9.7, 0.0), (0.5, 9.2, 0.0),
+            (1.0, 8.8, 0.0), (1.5, 8.4, 0.0)])
+        cmds.select(bad, replace=True)
+        result = xgf.thFixSelectedCurvesF(
+            xgen_dir=self.tmp, preview=False, verbose=False)
+        self.assertEqual(result['status'], 'failed', result)
+        self.assertFalse(result['ok'])
+        self.assertEqual((result['succeeded'], result['failed']), (0, 1))
+        self.assertIn('XG_NoSuch_guide_01', result['report'])
+        self.assertTrue(result['results'][0]['message'])
+
+    def test_multi_empty_non_curve_and_duplicate_selection(self):
+        scene = self._buildDescF()
+        c1, s1 = self._newCurveF('XG_Bangs01_guide_01')
+        cube = cmds.polyCube(name='cube_multi')[0]
+        empty = xgf.thFixSelectedCurvesF(
+            selection=[], preview=False, verbose=False)
+        self.assertEqual(empty['status'], 'no_selection')
+        self.assertFalse(empty['ok'])
+        self.assertEqual((empty['succeeded'], empty['skipped'],
+                          empty['failed'], empty['total']), (0, 0, 0, 0))
+        self.assertIn(tr('xgen_guide_fix.core.message.select_one_curve_first'),
+                      empty['report'])
+        only_non_curve = xgf.thFixSelectedCurvesF(
+            selection=[cube], preview=False, verbose=False)
+        self.assertEqual(only_non_curve['status'], 'no_selection')
+        self.assertEqual((only_non_curve['skipped'],
+                          only_non_curve['ignored_count']), (1, 1))
+        self.assertIn('cube_multi', only_non_curve['report'])
+        # 同一條曲線重複選取（transform＋shape）＋非曲線：只處理一次
+        result = xgf.thFixSelectedCurvesF(
+            selection=[c1, s1, cube, c1],
+            xgen_dir=self.tmp, preview=False, verbose=False)
+        self.assertEqual(result['status'], 'ok', result)
+        self.assertEqual((result['succeeded'], result['skipped'],
+                          result['failed'], result['total']), (1, 3, 0, 4))
+        self.assertEqual((result['duplicate_count'],
+                          result['ignored_count']), (2, 1))
+        self.assertEqual(len(result['results']), 1)
+        self.assertTrue(self._isInGroupF(c1, scene['group']))
+        cs = scene['chain']['curve_to_spline']
+        idxs = cmds.getAttr(cs + '.inputCurves', multiIndices=True) or []
+        self.assertEqual(len(idxs), 1)
+        self.assertIn('cube_multi', result['report'])
+        self.assertIn(tr(
+            'xgen_guide_fix.core.message.report_skipped_duplicate_fmt',
+            p0='XG_Bangs01_guide_01'), result['report'])
+        self.assertIn(tr(
+            'xgen_guide_fix.core.message.report_skipped_not_curve_fmt',
+            p0='cube_multi'), result['report'])
+        self.assertIn(tr(
+            'xgen_guide_fix.core.message.report_multi_summary_fmt',
+            succeeded=1, skipped=3, failed=0, total=4), result['report'])
+        baseline_path = os.path.join(
+            self.tmp, 'tools', 'xgen_guide_roots_baseline.json')
+        with open(baseline_path, encoding='utf-8') as handle:
+            self.assertEqual(len(json.load(handle)['roots']), 1)
+        cmds.undo()
+        self.assertFalse(self._isInGroupF(c1, scene['group']))
+
+    def test_multi_across_descriptions_and_preview_dedupes(self):
+        scene1 = self._buildDescF('Bangs01_test', 'XGEN_Bangs01_guides_grp')
+        scene2 = self._buildDescF('Eyes02_test', 'XGEN_Eyes02_guides_grp')
+        c1, s1 = self._newCurveF('XG_Bangs01_guide_01')
+        c2, s2 = self._newCurveF('XG_Eyes02_guide_01', dx=0.5)
+        cmds.select([c1, c2], replace=True)
+        with mock.patch.object(xgf, '_previewDescF') as preview:
+            result = xgf.thFixSelectedCurvesF(
+                xgen_dir=self.tmp, preview=True, verbose=False)
+        self.assertEqual(result['status'], 'ok', result)
+        self.assertEqual(result['previewed_descs'],
+                         ['Bangs01_test', 'Eyes02_test'])
+        self.assertEqual([call.args[0] for call in preview.call_args_list],
+                         ['Bangs01_test', 'Eyes02_test'])
+        self.assertTrue(all(item['preview'] for item in result['results']))
+        self.assertEqual(result['results'][0]['desc'], 'Bangs01_test')
+        self.assertEqual(result['results'][1]['desc'], 'Eyes02_test')
+        self.assertTrue(self._isInGroupF(c1, scene1['group']))
+        self.assertTrue(self._isInGroupF(c2, scene2['group']))
+        for scene, shape in ((scene1, s1), (scene2, s2)):
+            conns = cmds.listConnections(
+                scene['chain']['curve_to_spline'] + '.inputCurves[0]',
+                p=True, s=True, d=False) or []
+            self.assertTrue(any(
+                x.startswith(shape.split('|')[-1] + '.worldSpace')
+                for x in conns), conns)
+        cmds.undo()
+        self.assertFalse(self._isInGroupF(c1, scene1['group']))
+        self.assertFalse(self._isInGroupF(c2, scene2['group']))
+
+    def test_multi_existing_guide_moves_mask_and_shares_one_undo(self):
+        # 既有 guide：先建立曲線並接上 inputCurves[0]，再用 baseline 舊 root
+        group = cmds.group(em=True, name='XGEN_Bangs01_guides_grp')
+        cmds.createNode('transform', name='Bangs01_test')
+        mask_path = writeBlankPngF(
+            os.path.join(self.tmp, 'Bangs01_test_densityMask.png'))
+        curve, shape = makeGuideCurveF(
+            'XG_Bangs01_guide_existing', parent_group=group,
+            points=[(0.0, 10.3, 0.0), (0.0, 9.9, 0.0), (0.4, 9.7, 0.0),
+                    (0.8, 9.5, 0.0), (1.2, 9.3, 0.0)])
+        buildDescChainF('Bangs01_test', mask_path=mask_path,
+                        curve_shape=shape, connect_curve=True)
+        key = xgf.thMakeBaselineKeyF('XGEN_Bangs01_guides_grp', curve)
+        base_data = {'version': 1, 'roots': {key: [0.0, 10.3, 0.0]}}
+        before = readCurvePointsF(shape)
+        cmds.select(curve, replace=True)
+        result = xgf.thFixSelectedCurvesF(
+            base_data=base_data, xgen_dir=self.tmp, preview=False,
+            verbose=False)
+        self.assertEqual(result['status'], 'ok', result)
+        self.assertFalse(result['results'][0]['is_new_guide'])
+        self.assertTrue(result['results'][0]['mask']['changed'])
+        self.assertIn(key, base_data['roots'])
+        self.assertNotEqual(base_data['roots'][key], [0.0, 10.3, 0.0])
+        cmds.undo()
+        restored = readCurvePointsF(shape)
+        for got, want in zip(restored, before):
+            for axis in range(3):
+                self.assertAlmostEqual(got[axis], want[axis], places=5)
+
+
 # ---------------------------------------------------------------- UI 契約
 
 def _qtWidgetsF():
@@ -769,6 +1052,7 @@ class XGenGuideFixUiTest(unittest.TestCase):
         self.assertIn('NURBS', text)
 
     def test_run_forwards_panel_values_and_prints_report(self):
+        cmds.select(clear=True)
         box = self.box
         box.scalpEdit.setText('MyScalpShape')
         box.rootClearanceSpin.setValue(0.12)
@@ -794,6 +1078,7 @@ class XGenGuideFixUiTest(unittest.TestCase):
                                  self.ui.TOOL_LOG_PREFIX + ' line two'])
 
     def test_run_exception_prints_failure_with_prefix(self):
+        cmds.select(clear=True)
         output = io.StringIO()
         with mock.patch.object(self.ui.xg, 'thFixSelectedCurveF',
                                side_effect=RuntimeError('boom')):
@@ -801,6 +1086,58 @@ class XGenGuideFixUiTest(unittest.TestCase):
                 self.box._runF()
         self.assertIn(self.ui.TOOL_LOG_PREFIX, output.getvalue())
         self.assertIn('boom', output.getvalue())
+
+    def test_run_single_curve_keeps_single_api(self):
+        cmds.select(clear=True)
+        box = self.box
+        fake_result = {'status': 'ok', 'ok': True, 'report': 'single report'}
+        output = io.StringIO()
+        with mock.patch.object(
+                self.ui.xg, 'thResolveSelectedCurvesF',
+                return_value={'curves': [{'tr': '|a'}]}), \
+             mock.patch.object(self.ui.xg, 'thFixSelectedCurveF',
+                               return_value=fake_result) as single, \
+             mock.patch.object(self.ui.xg, 'thFixSelectedCurvesF') as multi:
+            with redirect_stdout(output):
+                box._runF()
+        self.assertEqual(single.call_count, 1)
+        multi.assert_not_called()
+        self.assertEqual(
+            output.getvalue().splitlines(),
+            [self.ui.TOOL_LOG_PREFIX + ' single report'])
+
+    def test_run_multiple_curves_uses_multi_api_and_prints_summary(self):
+        box = self.box
+        box.scalpEdit.setText('MyScalpShape')
+        box.rootClearanceSpin.setValue(0.2)
+        box.curveClearanceSpin.setValue(0.3)
+        box.maskRadiusSpin.setValue(1.5)
+        box.xgenDirEdit.setText('C:/tmp/xgen_dir')
+        fake_result = {'status': 'partial', 'ok': False,
+                       'report': 'curve one\ncurve two\nsummary'}
+        output = io.StringIO()
+        with mock.patch.object(
+                self.ui.xg, 'thResolveSelectedCurvesF',
+                return_value={'curves': [{'tr': '|a'}, {'tr': '|b'}]}), \
+             mock.patch.object(self.ui.xg, 'thFixSelectedCurvesF',
+                               return_value=fake_result) as multi, \
+             mock.patch.object(self.ui.xg, 'thFixSelectedCurveF') as single:
+            with redirect_stdout(output):
+                box._runF()
+        self.assertEqual(multi.call_count, 1)
+        single.assert_not_called()
+        kwargs = multi.call_args.kwargs
+        self.assertEqual(kwargs['scalp_shape'], 'MyScalpShape')
+        self.assertAlmostEqual(kwargs['root_clearance'], 0.2)
+        self.assertAlmostEqual(kwargs['curve_clearance'], 0.3)
+        self.assertAlmostEqual(kwargs['mask_root_radius'], 1.5)
+        self.assertEqual(kwargs['xgen_dir'], 'C:/tmp/xgen_dir')
+        self.assertFalse(kwargs['verbose'])
+        self.assertEqual(
+            output.getvalue().splitlines(),
+            [self.ui.TOOL_LOG_PREFIX + ' curve one',
+             self.ui.TOOL_LOG_PREFIX + ' curve two',
+             self.ui.TOOL_LOG_PREFIX + ' summary'])
 
     def test_window_reuse_close_and_embedded_not_closed(self):
         ui = self.ui

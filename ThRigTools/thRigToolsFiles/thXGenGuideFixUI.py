@@ -31,7 +31,9 @@ B) 併進主工具列::
   說明文字 ``ThUiLabelAnnotation`` 在框外。
 * 尺寸一律 ``ThUiConfig.pxF()``／``* ThUiConfig.pxSize``，不寫死 px。
 * 操作回饋：一次性工具不設狀態列／結果框，訊息用 ``print`` 輸出到 Maya Script
-  Editor（stdout），加 ``[thXGenGuideFix]`` 前綴。框架的 ``thGetSysMessageF``
+  Editor（stdout），加 ``[thXGenGuideFix]`` 前綴。選取多條曲線時呼叫核心
+  ``thFixSelectedCurvesF``（依序、同一次 undo、失敗不中斷其他）；單條維持原
+  ``thFixSelectedCurveF`` 流程與報告。框架的 ``thGetSysMessageF``
   只適用舊 ``rig/ui/toolboxes_*`` 且需 ``ThUiMain`` 日誌視窗存在，不適用本工具
   或 ``ThUiOther``（詳見 docs/NEW_TOOL_GUIDE.md §5）。
 * 所有文字走語意 key ``xgen_guide_fix.ui.*``，三語 JSON catalog 同步加 key。
@@ -297,7 +299,11 @@ class ThUiToolBoxXGenGuideFix(ThUiToolBox):
             except Exception:
                 cursor = None
         try:
-            result = xg.thFixSelectedCurveF(**kwargs)
+            resolved = xg.thResolveSelectedCurvesF()
+            if len(resolved.get('curves') or []) > 1:
+                result = xg.thFixSelectedCurvesF(**kwargs)
+            else:
+                result = xg.thFixSelectedCurveF(**kwargs)
         except Exception as exc:  # pragma: no cover - 失敗要講清楚原因
             self._printF(tr(
                 'xgen_guide_fix.ui.xgen_guide_fix.failed_fmt', p0=exc))

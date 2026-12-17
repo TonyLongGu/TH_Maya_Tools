@@ -22,7 +22,7 @@ Maya 綁定（rig）與臉部工具集。整包是純 Python，不需要編譯�
 | **Tentacle Wave** | 主工具「動畫」分頁 | 觸手波動：用表達式驅動整條鏈的擺動，可指定軸、振幅、相位，可 bake（獨立視窗：`thShowTentacleWaveWindowF()`）。 |
 | **髮片轉曲線 Hair Card 2 Curve** | 主工具「通用」分頁 | 把選取的髮片 mesh 一張卡片抽一條置中 NURBS 曲線（`<mesh>_NURBS_grp`／`<prefix>_guide_##`），可直接餵 XGen Interactive Groom 的 Guide；面板在「轉換選項」框內集中參數與「轉換選取／重置」按鈕，「曲線頂點選取」為獨立框（獨立視窗：`thShowHairCard2CurveWindowF()`）。 |
 | **CV 點平滑 Curve CV Smooth** | 主工具「通用」分頁 | 對選取的 NURBS 曲線 CV 做 Laplacian 平滑：λ 可調（預設 0.5）、預設固定根端／尾端 CV，每按一次一步、可重複累積，適合微調 XGen guide 曲線；面板在「平滑選項」框內集中參數與「平滑選取／重置」按鈕（獨立視窗：`thShowCurveCVSmoothWindowF()`）。 |
-| **XGen Guide 校正 XGenGuideFix** | 主工具「通用」分頁 | 一鍵校正選取的 XGen guide／work curve：root 吸附頭皮 0.08 cm、穿入修正、新曲線加入 dynamic guide、更新 Density Mask（修改前備份）、更新 baseline 與 preview；面板在「校正選項」框內集中參數與「校正並同步髮絲／重置」按鈕（獨立視窗：`thShowXGenGuideFixWindowF()`）。 |
+| **XGen Guide 校正 XGenGuideFix** | 主工具「通用」分頁 | 一鍵校正選取的一或多條 XGen guide／work curve（多條依序處理、共用一次 undo，個別失敗不中斷其他）：root 吸附頭皮 0.08 cm、穿入修正、新曲線加入 dynamic guide、更新 Density Mask（修改前備份）、更新 baseline 與 preview；面板在「校正選項」框內集中參數與「校正並同步髮絲／重置」按鈕（獨立視窗：`thShowXGenGuideFixWindowF()`）。 |
 | **_other 小工具** | 單檔執行 | `thCopyToDesktopF`（複製工具到桌面）、`removeScriptNodeF`（清 scene 內的 scriptNode）、`startMcp`、`ThQtTranslationManager`（UI 翻譯）。 |
 
 ## 環境需求
