@@ -528,9 +528,9 @@ def thReAnimAttrAppF():
 
 
 def thTimeToFrameF(hour=0, minute=0, second=0, frame=0, fps=30, addFrame=0):
-    """時間換算影格"""
-    from .core_anim import ThFrameToTime
-    sys.stdout.write(str(ThFrameToTime.timeToFrameF(
+    """時間換算影格（相容 facade：維護原簽名與 stdout 行為，計算委派新核心）"""
+    from thRigToolsFiles.thTimeFrameConvert import _timeToFrameValueF
+    sys.stdout.write(str(_timeToFrameValueF(
         hour, minute, second, frame, fps, addFrame)))
 
 

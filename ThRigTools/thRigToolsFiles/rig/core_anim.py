@@ -2032,41 +2032,30 @@ class ThClearChShapeNode:
 
 
 class ThFrameToTime:
+    """時間／影格換算 facade；實際算式在 thRigToolsFiles/thTimeFrameConvert.py。"""
+
     @staticmethod
     def timeToFrameF(hour=0, minute=0, second=0, frame=0, fps=30, addFrame=0):
         """時／分／秒／格換算成影格（純計算，不輸出）。"""
-        minute = (hour * 60) + minute
-        second = (minute * 60) + second
-        frame = (second * fps) + frame
-        return frame + addFrame
+        from thRigToolsFiles.thTimeFrameConvert import _timeToFrameValueF
+        return _timeToFrameValueF(hour, minute, second, frame, fps, addFrame)
 
     @staticmethod
     def frameToPartsF(frame, fps=30):
         """影格換算成 [時, 分, 秒, 餘格]（純計算，不輸出）。"""
-        # 餘
-        key = frame % fps
-        # 秒
-        second = int(frame / fps)
-        # 分
-        minute = 0
-        if second >= 60:
-            minute = int(second / 60)
-            second = second % 60
-        # 時
-        hour = 0
-        if minute >= 60:
-            hour = int(minute / 60)
-            minute = minute % 60
-        return [hour, minute, second, key]
+        from thRigToolsFiles.thTimeFrameConvert import _framePartsValueF
+        return _framePartsValueF(frame, fps)
 
     @staticmethod
     def formatFrameTimeF(frame, fps=30):
         """影格換算成「時:分:秒:餘格」字串（不含換行）。"""
-        return '{}:{}:{}:{}'.format(*ThFrameToTime.frameToPartsF(frame, fps))
+        from thRigToolsFiles.thTimeFrameConvert import _formatFrameTimeValueF
+        return _formatFrameTimeValueF(frame, fps)
 
     def toTimeF(self, frame, fps=30):
-        """影格換算時間"""
-        sys.stdout.write(ThFrameToTime.formatFrameTimeF(frame, fps) + '\n')
+        """影格換算時間（相容 facade：維持 stdout + 換行、回傳 None）"""
+        from thRigToolsFiles.thTimeFrameConvert import _formatFrameTimeValueF
+        sys.stdout.write(_formatFrameTimeValueF(frame, fps) + '\n')
 
     def toFrameF(self, Time, fps=30):
         """時間換算影格"""
