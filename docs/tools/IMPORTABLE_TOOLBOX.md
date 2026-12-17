@@ -19,16 +19,18 @@
 | 觸手跟隨模擬 | `thRigToolsFiles.thTentacleSpringUI` | `thShowTentacleSpringWindowF()` | `ThUiToolBoxTentacleSpring(layout, False)`（主工具「動畫」分頁，與 Wave 相鄰） | [thTentacleSpring.md](thTentacleSpring.md) |
 | 髮片轉曲線 | `thRigToolsFiles.thHairCard2CurveUI` | `thShowHairCard2CurveWindowF()` | `ThUiToolBoxHairCard2Curve(layout, False)`（主工具「通用」分頁） | [thHairCard2Curve.md](thHairCard2Curve.md) |
 | CV 點平滑 | `thRigToolsFiles.thCurveCVSmoothUI` | `thShowCurveCVSmoothWindowF()` | `ThUiToolBoxCurveCVSmooth(layout, False)`（主工具「通用」分頁，與髮片轉曲線相鄰） | [thCurveCVSmooth.md](thCurveCVSmooth.md) |
+| XGen 曲線一鍵校正 | `thRigToolsFiles.thXGenGuideFixUI` | `thShowXGenGuideFixWindowF()` | `ThUiToolBoxXGenGuideFix(layout, False)`（主工具「通用」分頁，與 CV 點平滑相鄰） | [thXGenGuideFix.md](thXGenGuideFix.md) |
 
 UI 模組是唯一允許 import `rig` 的例外（它要用 `ThUiOther`／`ThUiToolBox`）；
-工具本體 `thTentacleWave.py`／`thTentacleSpring.py`／`thHairCard2Curve.py`／`thCurveCVSmooth.py`
+工具本體 `thTentacleWave.py`／`thTentacleSpring.py`／`thHairCard2Curve.py`／`thCurveCVSmooth.py`／`thXGenGuideFix.py`
 仍然只依賴 `maya.cmds`。
 
-四支工具都由主工具 `install.py` 的 shelf 按鈕直接載入（包含在 `ThUiMain` 的
-「通用」／「動畫」分頁，右上角 `+` 仍可另開小視窗）；四支 UI 仍可用
+五支工具都由主工具 `install.py` 的 shelf 按鈕直接載入（包含在 `ThUiMain` 的
+「通用」／「動畫」分頁，右上角 `+` 仍可另開小視窗）；五支 UI 仍可用
 `thShowTentacleWaveWindowF()`／`thShowTentacleSpringWindowF()`／
-`thShowHairCard2CurveWindowF()`／`thShowCurveCVSmoothWindowF()` 開各自的獨立視窗。
-`install.py` 按主按鈕時會一併清掉 `thRigToolsFiles.rig*` 與這四支工具的 UI／核心模組快取
+`thShowHairCard2CurveWindowF()`／`thShowCurveCVSmoothWindowF()`／
+`thShowXGenGuideFixWindowF()` 開各自的獨立視窗。
+`install.py` 按主按鈕時會一併清掉 `thRigToolsFiles.rig*` 與這五支工具的 UI／核心模組快取
 （含父套件屬性）並關閉舊獨立視窗，所以改過程式、UI Size 或語系後按主按鈕就是最新版。
 
 ## 載入方式（共通）
@@ -42,7 +44,7 @@ import thRigToolsFiles.fk_select as fk      # 換成上表的模組
 同一個 Maya session 內改過檔案要 `importlib.reload(模組)`。
 
 主工具安裝檔 `install.py` **可以重複執行**：會先刪掉主工具的舊 shelf 按鈕再加，不會疊，
-並立刻執行同一套重新載入流程（關舊視窗、清翻譯與四支內建工具的核心／UI 模組快取含父套件屬性、
+並立刻執行同一套重新載入流程（關舊視窗、清翻譯與五支內建工具的核心／UI 模組快取含父套件屬性、
 從磁碟重載最新程式、開新的主工具與 logo 視窗），所以拖一次 `install.py`（或 Script Editor 執行）
 就等於更新按鈕＋重載＋開新視窗，不必再按第二次。
 之後只改 repo 內容時，直接再拖一次 `install.py` 或按 shelf 上的 `TH RIG TOOLS` 按鈕都能載到最新版；

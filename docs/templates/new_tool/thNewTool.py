@@ -18,6 +18,9 @@ Script Editor（Python）::
 不做的事
 --------
 * 不建立 UI、不讀寫 Qt 元件、不 import ``rig`` 或 PySide（UI 才能碰 Qt）。
+* 不自己接 UI 日誌或套舊工具箱的 ``@thGetSysMessageF``：核心與新工具 UI 的
+  ``print`` 只到 Maya Script Editor，操作回饋規則與 decorator 邊界見
+  ``docs/NEW_TOOL_GUIDE.md`` §5。
 * 不改歷史、不改節點名稱、不刪除任何節點；只做入口函式宣告的操作。
 * 不在模組 import 時操作場景；所有場景動作都在公開 ``th...F`` 函式內發生。
 * 不硬寫使用者可見文字：訊息 key ``newtool.core.*`` 要同步加進三語 catalog。

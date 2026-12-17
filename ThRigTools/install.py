@@ -8,13 +8,15 @@ import maya.mel as mel
 # ————————————————————————————————————————————————————————————————————————————————
 # global
 
-# 主工具 + 四支內建工具的核心／UI 模組（清除 sys.modules 與父套件屬性用）
+# 主工具 + 五支內建工具的核心／UI 模組（清除 sys.modules 與父套件屬性用）
 _TH_INTERNAL_TOOLS = (
     'thRigToolsFiles.i18n',
     'thRigToolsFiles.thHairCard2Curve',
     'thRigToolsFiles.thHairCard2CurveUI',
     'thRigToolsFiles.thCurveCVSmooth',
     'thRigToolsFiles.thCurveCVSmoothUI',
+    'thRigToolsFiles.thXGenGuideFix',
+    'thRigToolsFiles.thXGenGuideFixUI',
     'thRigToolsFiles.thTentacleSpring',
     'thRigToolsFiles.thTentacleSpringUI',
     'thRigToolsFiles.thTentacleWave',
@@ -72,7 +74,7 @@ def _closeOldWindowsF():
                 instance.deleteLater()
             except Exception:
                 pass
-    # 主工具現在內嵌四支工具：先關掉舊獨立視窗（不動 shelf 按鈕）
+    # 主工具現在內嵌五支工具：先關掉舊獨立視窗（不動 shelf 按鈕）
     try:
         from PySide6 import QtWidgets as _qt
     except ImportError:
@@ -87,7 +89,8 @@ def _closeOldWindowsF():
                 try:
                     _title = _w.windowTitle() or ''
                     if (_title.startswith(('Tentacle Wave', 'Tentacle Spring',
-                                           'Hair Card 2 Curve', 'Curve CV Smooth'))):
+                                           'Hair Card 2 Curve', 'Curve CV Smooth',
+                                           'XGen Guide Fix'))):
                         # 觸手波動正在預覽時先停掉，避免關掉後計時器還在寫場景
                         try:
                             if hasattr(_w, 'toolBox') and hasattr(_w.toolBox, '_stopPreviewF'):
@@ -114,7 +117,7 @@ def _clearTranslationsF():
 
 
 def _clearModuleCacheF():
-    """強制清除主工具與四支內建工具的核心／UI 模組與父套件殘留屬性。"""
+    """強制清除主工具與五支內建工具的核心／UI 模組與父套件殘留屬性。"""
     for mod in list(sys.modules.keys()):
         if mod.startswith('thRigToolsFiles.rig'):
             sys.modules.pop(mod, None)

@@ -17,6 +17,8 @@ INTEGRATED_MODULES = (
     "thHairCard2CurveUI",
     "thCurveCVSmooth",
     "thCurveCVSmoothUI",
+    "thXGenGuideFix",
+    "thXGenGuideFixUI",
     "thTentacleSpring",
     "thTentacleSpringUI",
     "thTentacleWave",
@@ -77,7 +79,7 @@ class TestInstallers(unittest.TestCase):
         """主工具按鈕要先關掉三支工具可能還開著的舊獨立視窗。"""
         source = _readF(INSTALLER)
         for title in ("Tentacle Wave", "Tentacle Spring", "Hair Card 2 Curve",
-                      "Curve CV Smooth"):
+                      "Curve CV Smooth", "XGen Guide Fix"):
             self.assertIn(title, source)
         self.assertIn("windowTitle()", source)
         self.assertIn("topLevelWidgets()", source)

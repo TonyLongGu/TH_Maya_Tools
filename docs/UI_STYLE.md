@@ -97,6 +97,38 @@ def _alignFieldLabelsF(self):
   `驅動來源：沒有動作來源（不寫 key、不能烘焙）`。不要做成「奶油色標籤＋綠色內容」
   的兩欄，右對齊的標籤會跟下面整行左對齊的狀態訊息錯開，兩種顏色也難讀。
 
+### 操作回饋：print 與 `thGetSysMessageF` 的邊界（2026-12-17 查證）
+
+一次性工具（按一下對目前選取做一次操作，例如髮片轉曲線、CV 點平滑、XGen guide
+校正）**不建立狀態列、結果框或日誌控件**，一律用 `_printF` 把訊息 `print` 到
+Maya Script Editor，固定加工具前綴 `[th<Name>]`；成功／失敗／空選取都要印出可讀
+訊息（key 來自三語 catalog）。場景安裝型（Spring／Wave）才使用狀態列，規則見下方
+「狀態訊息顏色」。
+
+```python
+TOOL_LOG_PREFIX = '[thNewTool]'
+
+def _printF(self, text):
+    """一次性工具的回饋一律 print 到 Maya Script Editor，加工具前綴。"""
+    lines = str(text or '').splitlines() or ['']
+    for line in lines:
+        print('%s %s' % (TOOL_LOG_PREFIX, line) if line else TOOL_LOG_PREFIX)
+```
+
+框架確實有 decorator `thGetSysMessageF`（`rig/_boot.py:107`），但它是舊
+`ThUiMain` 工具箱方法專用，**不是新工具 UI 的回饋層**：
+
+| 情境 | 是否有效 | 說明 |
+|---|---|---|
+| 舊 `rig/ui/toolboxes_*` 方法（`@thGetSysMessageF`） | 有效 | 捕捉 print／stdout，寫進 `ThUiMain.instanceCls.log`（主視窗底部日誌框）；例外被吞掉並把 traceback 寫進日誌 |
+| 新工具 `th<Name>UI.py`（含嵌入 `ThUiMain`） | 不適用 | UI 模組 globals 沒有 `ThUiMain`，decorator 找不到目標 UI；新工具維持 print 到 Script Editor |
+| `ThUiOther` 獨立視窗 | 不適用 | 沒有 `.log` 控件，訊息無處可寫 |
+| 背景執行緒／計時器 | 不適用 | `redirect_stdout` 是 process-global，只適合同步單執行緒操作 |
+
+因此新工具**不要套 `@thGetSysMessageF`，也不要自己加日誌框／狀態列假裝接到 UI**；
+若主人要讓新工具輸出進主視窗或獨立視窗日誌，需先擴充框架 decorator 並經主人確認。
+完整調查與正確用法示例見 [NEW_TOOL_GUIDE.md](NEW_TOOL_GUIDE.md) §5。
+
 ### 停用時要整列停用（標籤才會變灰）
 
 `ThUiFieldLabel` 的灰色靠 QSS `QLabel#fieldLabel:disabled`，只有**標籤自己**
@@ -321,6 +353,7 @@ python ThRigTools/tests/test_i18n.py        # 純 Python service／binding／cat
 - [ ] 新元件的寬高、內距走 `ThUiConfig.pxF()`（`UI Size = 2` 會跟著放大）
 - [ ] 列被停用時看得出變灰（整列 `setEnabled(False)`，不是只停用欄位）
 - [ ] 清單高度滑桿放在清單下方；點清單一節＝在場景選取
+- [ ] 一次性工具不新增狀態列／結果框／日誌控件，操作回饋用 `print`＋`[th<Name>]` 前綴（`@thGetSysMessageF` 只限舊 `ThUiMain` 工具箱方法，見 §3）
 - [ ] 動到翻譯字串後跑 `mayapy docs/tools/ui_i18n_check.py`
 
 ## 7. 變更紀錄
@@ -398,6 +431,14 @@ python ThRigTools/tests/test_i18n.py        # 純 Python service／binding／cat
   的行為。測試：`test_tentacle_spring_ui.py`、`test_ui_layout.py`、
   `test_ui_panel_widths.py`。
 
+* 2026-12-17 新增 XGen 曲線一鍵校正（`thXGenGuideFixUI.py`）：主工具「通用」分頁；
+  「校正選項」框內表單＋手排 `ThUiFieldLabel`＋分隔線＋「校正並同步髮絲／重置」按鈕列，
+  框外說明文字，print `[thXGenGuideFix]` 回饋（無狀態列）；補三語 catalog、
+  `docs/tools/thXGenGuideFix.md`、寬度／installer／核心與 UI 契約測試。
+* 2026-12-17 操作回饋規則補查證：確認 `thGetSysMessageF`（`rig/_boot.py:107`）
+  存在但只適用舊 `ThUiMain` 工具箱方法的日誌框，`ThUiOther`／新工具 UI 無效；
+  新工具維持 `print`＋`[th<Name>]` 到 Script Editor、不自建狀態列／日誌控件，
+  邊界寫入 `NEW_TOOL_GUIDE.md` §5 與本檔 §3。
 * 2026-12-17 i18n 全量遷移：移除 `.ts/.qm`、`ThLanguage`、`QTranslator` 與
   `ThQtTranslationManager`，改為 `thRigToolsFiles/i18n/` 集中式 `ThI18n` service、
   三語 `files/languages/*.json` 語意 key catalog、`bindText/setKeyText/bindCallback`

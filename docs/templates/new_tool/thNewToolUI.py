@@ -32,7 +32,11 @@ B) 確認後升格主工具列（在 rig/ui/main.py 對應的 ModeF 函式內加
   ``ThUiFieldLabel``，多個手排標籤在 showEvent 量測欄寬（``_alignFieldLabelsF``）。
 * 分隔線 ``ThUiSeparationLine('H')`` 在表單與按鈕列之間；按鈕列用 ``thUiButtonRowF``。
 * 尺寸一律 ``ThUiConfig.pxF()``／``* ThUiConfig.pxSize``，不寫死 px。
-* 一次性工具的回饋走 ``print`` 加 ``[th<Name>]`` 前綴（場景安裝型才做狀態列）。
+* 一次性工具的回饋走 ``print`` 加 ``[th<Name>]`` 前綴（場景安裝型才做狀態列）；
+  不自行新增狀態列／結果框／日誌控件。``rig/_boot.py`` 的 ``thGetSysMessageF``
+  只適用舊 ``rig/ui/toolboxes_*`` 的方法且需要 ``ThUiMain`` 日誌視窗存在，
+  不要套在本 UI 或 ``ThUiOther``（邊界見 docs/NEW_TOOL_GUIDE.md §5）。
+  ``_printF`` 的輸出在 Maya Script Editor 顯示，不會自動進主視窗日誌框。
 * 所有文字走語意 key ``newtool.ui.*``，三語 JSON catalog 同步加 key；不硬寫中文。
 """
 
@@ -255,7 +259,11 @@ class ThUiToolBoxNewTool(ThUiToolBox):
         ))
 
     def _printF(self, text):
-        """一次性工具的回饋一律 print 到 Script Editor，加工具前綴。"""
+        """一次性工具的回饋一律 print 到 Script Editor，加工具前綴。
+
+        不要改成 ``@thGetSysMessageF``：那個 decorator 只接到舊 ``ThUiMain``
+        工具箱方法的日誌框，在 ``ThUiOther``／新工具 UI 沒有作用。
+        """
         lines = str(text or '').splitlines() or ['']
         for line in lines:
             if line:

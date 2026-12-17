@@ -22,9 +22,10 @@
 | `ThRigTools/tests/test_<name>.py` 等 | 測試 | 核心行為、UI 版面契約、i18n 掃描；升格後再更新 `test_installers.py`、`test_ui_panel_widths.py`、`ui_snapshot.json` 等（§3）。 |
 | `docs/tools/<name>.md`、`docs/tools/IMPORTABLE_TOOLBOX.md`、`README.md` | 文件 | 每個工具一頁說明；可 import／有 UI 的表各加一列；README 工具表加一列。 |
 
-四支已整合的新工具可直接當成參考實作：
+五支已整合的新工具可直接當成參考實作：
 `thCurveCVSmooth.py`／`thCurveCVSmoothUI.py`、`thHairCard2Curve.py`／`thHairCard2CurveUI.py`、
-`thTentacleSpring.py`／`thTentacleSpringUI.py`、`thTentacleWave.py`／`thTentacleWaveUI.py`。
+`thTentacleSpring.py`／`thTentacleSpringUI.py`、`thTentacleWave.py`／`thTentacleWaveUI.py`、
+`thXGenGuideFix.py`／`thXGenGuideFixUI.py`。
 舊工具箱（`rig/ui/toolboxes_1..6.py` 內的 `ThUiToolBox*`）是歷史寫法，**不要**把新工具
 類別塞進 `rig/`：`test_contract.py` 鎖定 `rig/` 的類別／函式數與 `RIG_PY_NAVIGATION.md`
 列數，新增工具請放 `thRigToolsFiles/` 根目錄。
@@ -96,8 +97,10 @@ ui.thShowNewToolWindowF()      # 關閉用 ui.thCloseNewToolWindowF()
    `ThUiSeparationLine('H')` 隔開，按鈕用 `thUiButtonRowF`。說明用 `ThUiLabelAnnotation`。
 3. 所有尺寸（寬高、內距、間距、spin 固定寬）一律 `ThUiConfig.pxF(...)`；有 `pxSize`
    的地方用 `ThUiConfig.pxSize` 相乘，禁止寫死像素或直接改 `ThUiConfig.pxSize = ...`。
-4. 回饋慣例（見 §5）：一次性工具用 `print`＋`[th<Name>]` 前綴到 Script Editor；
-   場景安裝型（像 Spring／Wave）才做狀態列。
+4. 回饋慣例（見 §5）：一次性工具用 `print`＋`[th<Name>]` 前綴到 Script Editor，
+   不自行新增狀態列／結果框／反饋文字控件；場景安裝型（像 Spring／Wave）才做狀態列。
+   舊 `@thGetSysMessageF` 只把輸出接到 `ThUiMain` 日誌，不適用新工具 UI 或
+   `ThUiOther`，邊界見 §5。
 5. 在 Script Editor 用 `thShow<Name>WindowF()` 開獨立 `ThUiOther` 視窗試操作；
    不新增 temporary shelf、不改 `main.py`。UI 測試可用 offscreen Qt（見 §3 測試）。
 
@@ -260,25 +263,54 @@ ui.thShowNewToolWindowF()      # 關閉用 ui.thCloseNewToolWindowF()
   toolbox；標題含版本、property 記版本、重用／重建、`topLevelWidgets()` 清理，
   只關 `ThUiOther` 不關內嵌實例；隱藏 `+`／`...`／`?` 或用不到時隱藏 top 列。
 
-### 回饋慣例
+### 回饋慣例（print 與框架 `thGetSysMessageF` 的實際邊界）
 
-- **一次性工具**（按一下對目前選取做一次操作，例如髮片轉曲線、CV 點平滑）：不建立
-  狀態列／結果框，操作結果用 `print` 到 Maya Script Editor，固定加工具前綴：
+- **新工具規則（現行）**：一次性工具（按一下對目前選取做一次操作，例如髮片轉曲線、
+  CV 點平滑、XGen guide 校正）**不要建立狀態列／結果框／日誌控件**，操作結果用
+  `print` 輸出到 Maya Script Editor，固定加工具前綴：
 
   ```python
   TOOL_LOG_PREFIX = '[thNewTool]'
 
   def _printF(self, text):
-      for line in str(text or '').splitlines() or ['']:
+      """一次性工具的回饋一律 print 到 Maya Script Editor，加工具前綴。"""
+      lines = str(text or '').splitlines() or ['']
+      for line in lines:
           print('%s %s' % (TOOL_LOG_PREFIX, line) if line else TOOL_LOG_PREFIX)
   ```
 
   成功／失敗／空選取都印出可讀訊息（從 `tr('key', p0=...)` 取字），不要靜默失敗。
+  這條規則**不代表 print 會自動出現在 ThRigTools 主視窗的日誌框**；新工具 UI 與
+  `ThUiOther` 的 print 只會到 Script Editor（見下方 decorator 邊界）。
 - **場景安裝型**（會在場景掛節點／表達式／參數，例如 Spring／Wave）：才做狀態列；
   狀態列用 `ThUiLabelAnnotation`、放在相關 group box 之外（依 `UI_STYLE.md` 狀態區
   規則），狀態存 `('key', key, params)` 或 provider callback，`_renderStatusF()` 用
   `STATUS_COLOR_OK`／`STATUS_COLOR_ERROR` 著色並在 `_onLanguageChangedF()` 重算；
   驅動來源／唯讀狀態行用「標籤：內容」單行左對齊同色。版本提示屬一般提示，不要整行轉紅。
+
+#### 框架 decorator 查證結果（2026-12-17）
+
+主人記憶的「可以接收反饋到 UI 的裝飾器」確實存在，名稱是 `thGetSysMessageF`
+（`ThRigTools/thRigToolsFiles/rig/_boot.py:107`），但它**只屬於舊 `rig/ui/toolboxes_*`
+方法在 `ThUiMain` 主視窗內使用的機制**，不是新工具 UI 的通用回饋層：
+
+- **正確用法（僅舊 rig 工具箱方法）**：`@thGetSysMessageF` 或
+  `@thGetSysMessageF(uiName='ThUiMain')`（例：`rig/ui/toolboxes_1.py:188`）。
+  它把被裝飾函式執行期間的 `stdout`／`stderr`（含 `print`）用 `redirect_stdout`
+  收集，成功時以綠字 append HTML 到 `ThUiMain.instanceCls.log`
+  （`rig/ui/main.py:88` 的日誌框）；沒有輸出時補 `rig.boot.message.execution_complete`；
+  發生例外時把 traceback 以紅字 append 到同一個日誌框，且**吞掉例外**、回傳值照舊。
+- **Host 邊界**：只對 `ThUiMain` 有效。`ThUiOther` 獨立視窗與新工具面板沒有
+  `.log` 控件；decorator 用 `func.__globals__.get(uiName)`／模組屬性找 `ThUiMain`，
+  新工具 UI 模組的 globals 沒有它，硬套會找不到 UI 而把錯誤 print 到 stdout；
+  即使手動 import，主視窗沒開時 `instanceCls` 為 `None`，訊息會被直接丟掉。
+- **作用域／執行緒限制**：`redirect_stdout` 是 process-global，只適合同步、單執行緒
+  的短操作；不可用在背景執行緒、計時器回呼或非同步工作。輸出以未 escape 的 HTML
+  插入，訊息含 `<`／`>` 時可能破壞日誌格式；它會吞例外，也不適合新的場景修改入口。
+- **新工具不要做的事**：不要在 `th<Name>UI.py` 套 `@thGetSysMessageF` 或自建
+  日誌框／狀態列「假裝接到 UI」；維持 `_printF`＋`[th<Name>]` 到 Script Editor。
+  若主人要讓新工具輸出也顯示在 `ThUiMain`／`ThUiOther` 的日誌，需要先擴充框架
+  decorator（支援指定 `ThUiOther` 的 log 或統一 log router）並經主人確認。
 
 ## 6. 禁止複製清單
 
@@ -321,6 +353,9 @@ ui.thShowNewToolWindowF()      # 關閉用 ui.thCloseNewToolWindowF()
   或 placeholder 三語不一致；先跑 `ui_i18n_check.py` 再跑 `new_tool_check.py`。
 - **把測試 skip 當 PASS**：無 Maya／batch 模式下 GUI snapshot、寬度測試會 skip；
   要在 Maya GUI 或依測試檔指示開 offscreen QApplication 實跑，並把實際輸出貼進交付。
+- **誤以為 print 會自動進主視窗日誌**：`thGetSysMessageF` 只作用於舊 `ThUiMain`
+  工具箱方法；新工具 UI 的 `print` 只到 Script Editor，別套 decorator 也別自建
+  日誌控件（邊界見 §5）。
 - **快照漏更新**：新面板加進 `ThUiMain` 但 `ui_snapshot.json` 沒有它，舊測試仍會綠；
   升格時一併更新快照並跑 live-switch，確認新面板的所有綁定跟著三語切換。
 - **文件漂移**：改了安裝方式或 i18n 流程要順手修 `docs/UI_STYLE.md`、`docs/tools/<name>.md`、
