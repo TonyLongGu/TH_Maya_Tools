@@ -33,7 +33,7 @@
 
 - 測試全過：L3 12 張、`tests/` 單元測試；**兩者都需要 Maya**——本機沒有 Maya 時標 `NOT RUN`（見 §0），不得算通過
 - 版本由 `docs\tools\maya_env.py` 決定（見 §0），不要在指令裡寫死 mayapy 路徑
-- CI 語法檢查用 **Python 3.11**（`compileall` 範圍：`ThRigTools`、`_other`、`docs`）：f-string 不可有 PEP 701-only 寫法（例如內層字串與外層同引號、運算式內註解／反斜線）；本機可先跑 `python docs/tools/repo_guard.py`
+- CI 語法檢查最低 **Python 3.10**（matrix 3.10／3.11；`compileall` 範圍：`ThRigTools`、`_other`、`docs`）：不可以用 3.11+ 才有的語法或 PEP 701-only f-string 寫法（例如內層字串與外層同引號、運算式內註解／反斜線）；本機可先跑 `python docs/tools/repo_guard.py`
 - `dir()`／`__all__`／函式簽章不變
 - diff 範圍合理：沒動到無關檔案
 - 改到的 `.py` 檔，在 `mayapy docs/tools/scan_names.py ThRigTools --csv <存到 .smoke-evidence>` 的 `broken` 為 0；存量不清，只清你碰過的檔

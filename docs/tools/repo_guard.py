@@ -13,7 +13,7 @@
      ``Program Files\\Autodesk``。白名單明列在下方常數，不從檔案讀取。
   3. 根目錄有 ``LICENSE`` 且含 MIT 關鍵字。
   4. 文字檔沒有明顯的密碼／金鑰字樣。
-  5. ``ThRigTools/``、``_other/``、``docs/`` 的 .py 可用 Python 3.11 解析
+  5. ``ThRigTools/``、``_other/``、``docs/`` 的 .py 可用 Python 3.10 解析
      （與 CI 的 compileall 同範圍；含 PEP 701-only f-string 檢查）。
 
 白名單（故意寫死，改動需要 code review）：
@@ -187,15 +187,15 @@ def _check_fstring_expr(
     raw = _slice_source(lines, field['start'], end_pos)
     line = field['line']
     if '\\' in raw:
-        errors.append(f"{rel}:{line}: Python 3.11 不支援 f-string 運算式內含反斜線")
+        errors.append(f"{rel}:{line}: Python 3.10 不支援 f-string 運算式內含反斜線")
     depth = field['fs_depth']
     if any(not triple for _, triple in frames[:depth]):
         if '\n' in raw or '\r' in raw:
-            errors.append(f"{rel}:{line}: Python 3.11 不支援單引號 f-string 運算式跨行")
+            errors.append(f"{rel}:{line}: Python 3.10 不支援單引號 f-string 運算式跨行")
 
 
 def _pep701_errors(rel: str, source: str) -> list[str]:
-    """Python 3.12+ 的 parser 會放行 PEP 701-only 語法，這裡補做 3.11 相容檢查。"""
+    """Python 3.12+ 的 parser 會放行 PEP 701-only 語法，這裡補做 3.10 相容檢查。"""
     if sys.version_info < (3, 12):
         return []
     fstring_start = getattr(tokenize, 'FSTRING_START', None)
@@ -211,7 +211,7 @@ def _pep701_errors(rel: str, source: str) -> list[str]:
 
     def quote_error(lineno: int, token_text: str) -> None:
         errors.append(
-            f"{rel}:{lineno}: Python 3.11 不支援 f-string 內使用與外層相同引號或巢狀衝突（{token_text}）"
+            f"{rel}:{lineno}: Python 3.10 不支援 f-string 內使用與外層相同引號或巢狀衝突（{token_text}）"
         )
 
     def open_field(end_pos: tuple[int, int], lineno: int) -> None:
@@ -261,7 +261,7 @@ def _pep701_errors(rel: str, source: str) -> list[str]:
                 continue
             if ttype == tokenize.COMMENT:
                 errors.append(
-                    f"{rel}:{tok.start[0]}: Python 3.11 不支援 f-string 運算式內含註解"
+                    f"{rel}:{tok.start[0]}: Python 3.10 不支援 f-string 運算式內含註解"
                 )
                 continue
             if ttype == tokenize.STRING:
@@ -299,7 +299,7 @@ def _pep701_errors(rel: str, source: str) -> list[str]:
     return errors
 
 
-def check_py311_syntax(root: str, files: list[str], errors: list[str]) -> None:
+def check_py310_syntax(root: str, files: list[str], errors: list[str]) -> None:
     for rel in files:
         if not rel.endswith('.py') or not rel.startswith(PY_SYNTAX_ROOTS):
             continue
@@ -310,13 +310,13 @@ def check_py311_syntax(root: str, files: list[str], errors: list[str]) -> None:
             errors.append(f'{rel}: 無法讀取')
             continue
         parse_kwargs = {'filename': rel}
-        if sys.version_info >= (3, 11):
-            parse_kwargs['feature_version'] = (3, 11)
+        if sys.version_info >= (3, 10):
+            parse_kwargs['feature_version'] = (3, 10)
         try:
             ast.parse(raw, **parse_kwargs)
         except SyntaxError as exc:
             lineno = exc.lineno or 1
-            errors.append(f'{rel}:{lineno}: Python 3.11 語法不相容：{exc.msg}')
+            errors.append(f'{rel}:{lineno}: Python 3.10 語法不相容：{exc.msg}')
             continue
         if sys.version_info >= (3, 12):
             try:
@@ -342,7 +342,7 @@ def main() -> int:
     check_tracked_paths(files, errors)
     check_text_files(root, files, errors)
     check_license(root, errors)
-    check_py311_syntax(root, files, errors)
+    check_py310_syntax(root, files, errors)
 
     if errors:
         print(f'[guard] FAIL：{len(errors)} 項違規')
