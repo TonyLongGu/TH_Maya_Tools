@@ -2257,9 +2257,9 @@ class ThUiToolBoxWeightSpecification(ThUiToolBox):
                 continue
             #
             print('')
-            print(f'{tr('ui.toolboxes_2.message.model')}{_m}):')
+            print(f"{tr('ui.toolboxes_2.message.model')}{_m}):")
             for _inf, _idData in _infData:
-                print(f'{tr('ui.toolboxes_2.message.joint_count')}{_inf}: {_idData}')
+                print(f"{tr('ui.toolboxes_2.message.joint_count')}{_inf}: {_idData}")
 
     @thDoUndoF
     @thGetSysMessageF

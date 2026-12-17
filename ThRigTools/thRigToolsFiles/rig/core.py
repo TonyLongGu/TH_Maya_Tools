@@ -3677,24 +3677,24 @@ def thCreateVlScaleClusterF(vls=None, scaleValue=1.0, parentGrp='vl_grp', ifReor
     for obj in objs:
         shape = obj if cmds.nodeType(obj) == 'mesh' else _thVlScaleLiveShapeF(obj)
         if not shape:
-            cmds.warning(f'{obj}: {tr('rig.core.th_create_vl_scale_cluster_f.live_mesh_not_found')}')
+            cmds.warning(f"{obj}: {tr('rig.core.th_create_vl_scale_cluster_f.live_mesh_not_found')}")
             continue
         vl = (cmds.listRelatives(shape, p=True, f=True) or [shape])[0]
         vlName = vl.split('|')[-1]
         # 避免重複建立（不刪除既有節點）
         exists = cmds.ls(f'{vlName}_vlCluster*') or []
         if exists:
-            cmds.warning(f'{vlName}: {tr('rig.core.th_create_vl_scale_cluster_f.vlcluster_already_exists_please_confirm_first')} -> {exists}')
+            cmds.warning(f"{vlName}: {tr('rig.core.th_create_vl_scale_cluster_f.vlcluster_already_exists_please_confirm_first')} -> {exists}")
             continue
         # 每 3 個頂點一組
         vtxSets = _thVlScaleVtxSetsF(shape)
         leftover = cmds.polyEvaluate(shape, v=True) % 3
         if not vtxSets:
-            cmds.warning(f'{vlName}: {tr('rig.core.th_create_vl_scale_cluster_f.not_enough_vertices_to_create_cluster')}')
+            cmds.warning(f"{vlName}: {tr('rig.core.th_create_vl_scale_cluster_f.not_enough_vertices_to_create_cluster')}")
             continue
         if leftover:
             cmds.warning(
-                f'{vlName}: {tr('rig.core.th_create_vl_scale_cluster_f.vertex_count_is_not_a_multiple_of_3_ignored_the_format', p0=leftover)}')
+                f"{vlName}: {tr('rig.core.th_create_vl_scale_cluster_f.vertex_count_is_not_a_multiple_of_3_ignored_the_format', p0=leftover)}")
         # 建立 cluster
         handles, nodes = [], []
         for ids in vtxSets:
@@ -3745,7 +3745,7 @@ def thCreateVlScaleClusterF(vls=None, scaleValue=1.0, parentGrp='vl_grp', ifReor
             restFollicles = [x for x in restFollicles if x[0] != nearest]
         if len(usedGroups) != len(handles):
             cmds.warning(
-                f'{vlName}: {tr('rig.core.th_create_vl_scale_cluster_f.only_matched_clusters_to_follicles_format', p0=len(usedGroups), p1=len(handles))}')
+                f"{vlName}: {tr('rig.core.th_create_vl_scale_cluster_f.only_matched_clusters_to_follicles_format', p0=len(usedGroups), p1=len(handles))}")
         # 群組
         grp = cmds.group(handles, n=f'{vlName}_scaleCluster_grp')
         if parentGrp and cmds.objExists(parentGrp):
@@ -3760,7 +3760,7 @@ def thCreateVlScaleClusterF(vls=None, scaleValue=1.0, parentGrp='vl_grp', ifReor
         # 排序變形器
         if ifReorder:
             _thVlScaleReorderF(vl, nodes)
-        print(f'{vlName}: {tr('rig.core.th_create_vl_scale_cluster_f.cluster_created_total')} {len(handles)}')
+        print(f"{vlName}: {tr('rig.core.th_create_vl_scale_cluster_f.cluster_created_total')} {len(handles)}")
         clusterList.extend(handles)
     if clusterList:
         cmds.select(clusterList, r=True)
