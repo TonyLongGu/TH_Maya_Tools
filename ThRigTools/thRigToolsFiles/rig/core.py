@@ -3250,10 +3250,12 @@ class ThDefToBlendShape:
         """輸出結果摘要"""
         for r in self.resultList:
             if r['status'] == 'done':
-                print(tr('rig.core.message.done_target_maxvtxdelta').format(
-                    r['mesh'], r.get('targetList'), r.get('maxVtxDelta')))
+                print(tr('rig.core.message.done_target_maxvtxdelta',
+                          p0=r['mesh'], p1=r.get('targetList'),
+                          p2=r.get('maxVtxDelta')))
             elif r['status'] == 'skip':
-                print(tr('rig.core.message.skipped').format(r['mesh'], r.get('reason')))
+                print(tr('rig.core.message.skipped',
+                          p0=r['mesh'], p1=r.get('reason')))
             else:
                 print('{}：{}'.format(r['mesh'], r['status']))
                 if r.get('error'):
@@ -4374,7 +4376,8 @@ class ThSaveObjsAttrData:
                 except RuntimeError as err:
                     errorList.append([obj, attr, str(err)])
         if errorList:
-            cmds.warning(tr('rig.core.message.unable_to_restore_the_following_attribut').format(errorList))
+            cmds.warning(tr('rig.core.message.unable_to_restore_the_following_attribut',
+                            p0=errorList))
         return errorList
 
     @staticmethod

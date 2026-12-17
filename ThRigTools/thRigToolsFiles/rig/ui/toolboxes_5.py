@@ -633,12 +633,7 @@ class ThUiToolBoxWrapBs(ThUiToolBox, ThUiBsFunc):
         layout1_1.setSpacing(2 * ThUiConfig.pxSize)
         self.proximityWrapW.setLayout(layout1_1)
         #
-        label = ThUiLabelAnnotation('')
-        bindCallback(label, lambda _label=label: _label.setText(
-            tr('ui.toolboxes_5.wrap_bs.the_output_model_must_have_the_freeze_transforma')
-            + '\n'
-            + tr('ui.toolboxes_5.wrap_bs.the_correct_input_model_shape_function_standardi')),
-            run_now=True)
+        label = ThUiLabelAnnotation(tr_key='ui.toolboxes_5.wrap_bs.help_full')
         self.topBotton.addHelpTextF(label)
         layout1_1.addWidget(label)
         #

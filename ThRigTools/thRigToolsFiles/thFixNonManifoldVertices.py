@@ -401,18 +401,20 @@ def _merge_clusters_on_mesh(shape, tolerance, verbose=True):
             rejected_candidates.append(list(target))
             skipped_signatures.add(target_signature)
             if verbose:
-                print(tr('fixnm.message.msg_16') % (
-                          display, "、".join("vtx[%d]" % vid for vid in target),
-                          nm_before_count, len(nm_after_list)))
+                print(tr('fixnm.message.msg_16',
+                         p0=display,
+                         p1="、".join("vtx[%d]" % vid for vid in target),
+                         p2=nm_before_count, p3=len(nm_after_list)))
             continue
 
         merged_clusters.append(list(target))
         merged_vertex_ids.extend(target)
         if verbose:
-            print(tr('fixnm.message.msg_12') % (
-                      display, "、".join("vtx[%d]" % vid for vid in target),
-                      v_before, counts_after["vertices"],
-                      nm_before_count, len(nm_after_list)))
+            print(tr('fixnm.message.msg_12',
+                     p0=display,
+                     p1="、".join("vtx[%d]" % vid for vid in target),
+                     p2=v_before, p3=counts_after["vertices"],
+                     p4=nm_before_count, p5=len(nm_after_list)))
 
     after_counts = _counts(shape)
     after_nm_v = _non_manifold_vertices(shape)
@@ -508,41 +510,42 @@ def thFixNonManifoldMeshF(mesh, tolerance=DEFAULT_TOLERANCE, verbose=True):
 def _print_mesh_report(stats):
     name = stats["mesh"]
     if not stats["nonmanifold_vertices_before"]:
-        print(tr('fixnm.message.msg_3') % name)
+        print(tr('fixnm.message.msg_3', p0=name))
         return
     if stats["changed"]:
-        print(tr('fixnm.message.msg_4') % (
-                  name, len(stats["merged_clusters"]),
-                  stats["vertices_before"] - stats["vertices_after"],
-                  stats["vertices_before"], stats["vertices_after"],
-                  stats["faces_before"], stats["faces_after"],
-                  stats["edges_before"], stats["edges_after"]))
+        print(tr('fixnm.message.msg_4',
+                 p0=name, p1=len(stats["merged_clusters"]),
+                 p2=stats["vertices_before"] - stats["vertices_after"],
+                 p3=stats["vertices_before"], p4=stats["vertices_after"],
+                 p5=stats["faces_before"], p6=stats["faces_after"],
+                 p7=stats["edges_before"], p8=stats["edges_after"]))
     else:
-        print(tr('fixnm.message.msg_5') % (
-            name, len(stats["nonmanifold_vertices_before"])))
+        print(tr('fixnm.message.msg_5',
+                 p0=name, p1=len(stats["nonmanifold_vertices_before"])))
     if stats["nonmanifold_vertices_after"]:
-        print(tr('fixnm.message.msg_6') % (
-            name, len(stats["nonmanifold_vertices_after"]),
-            "、".join("vtx[%d]" % vid for vid in stats["nonmanifold_vertices_after"]),
-            (tr('fixnm.message.remaining_nonmanifold_edges') % "、".join("edge[%d]" % eid for eid in stats["nonmanifold_edges_after"]))
-            if stats["nonmanifold_edges_after"] else ""))
-        print(tr('fixnm.message.msg_7') % name)
+        print(tr('fixnm.message.msg_6',
+                 p0=name, p1=len(stats["nonmanifold_vertices_after"]),
+                 p2="、".join("vtx[%d]" % vid for vid in stats["nonmanifold_vertices_after"]),
+                 p3=(tr('fixnm.message.remaining_nonmanifold_edges',
+                        p0="、".join("edge[%d]" % eid for eid in stats["nonmanifold_edges_after"]))
+                     if stats["nonmanifold_edges_after"] else "")))
+        print(tr('fixnm.message.msg_7', p0=name))
     elif stats["nonmanifold_edges_after"]:
-        print(tr('fixnm.message.msg_13') % (
-            name, len(stats["nonmanifold_edges_after"]),
-            "、".join("edge[%d]" % eid for eid in stats["nonmanifold_edges_after"])))
+        print(tr('fixnm.message.msg_13',
+                 p0=name, p1=len(stats["nonmanifold_edges_after"]),
+                 p2="、".join("edge[%d]" % eid for eid in stats["nonmanifold_edges_after"])))
     else:
-        print(tr('fixnm.message.msg_14') % name)
+        print(tr('fixnm.message.msg_14', p0=name))
     if stats["uv_sets"] or stats["color_sets"]:
         print(tr('fixnm.message.uv_color_sets_report',
                   p0=name, p1=stats["uv_sets"], p2=stats["color_sets"]))
     if stats.get("rejected_candidates"):
-        print(tr('fixnm.message.msg_8') % (
-            name, len(stats["rejected_candidates"])))
+        print(tr('fixnm.message.msg_8',
+                 p0=name, p1=len(stats["rejected_candidates"])))
     if stats["note"]:
         print(tr('fixnm.message.note_line', p0=name, p1=stats["note"]))
     if stats["error"]:
-        print(tr('fixnm.message.msg_9') % (name, stats["error"]))
+        print(tr('fixnm.message.msg_9', p0=name, p1=stats["error"]))
 
 
 def thFixSelectedNonManifoldVerticesF(tolerance=DEFAULT_TOLERANCE, verbose=True):
@@ -563,7 +566,7 @@ def thFixSelectedNonManifoldVerticesF(tolerance=DEFAULT_TOLERANCE, verbose=True)
 
     shapes, non_mesh = _resolve_shapes(selection)
     if non_mesh:
-        cmds.warning(tr('fixnm.message.msg_10') % "、".join(non_mesh))
+        cmds.warning(tr('fixnm.message.msg_10', p0="、".join(non_mesh)))
     if not shapes:
         cmds.warning(tr('fixnm.message.msg_2'))
         return []
@@ -584,7 +587,7 @@ def thFixSelectedNonManifoldVerticesF(tolerance=DEFAULT_TOLERANCE, verbose=True)
         any_nm = any(nm_v for _, nm_v, _ in plan)
         if not any_nm:
             if verbose:
-                print(tr('fixnm.message.msg_17') % len(plan))
+                print(tr('fixnm.message.msg_17', p0=len(plan)))
         elif verbose:
             print(tr('fixnm.message.msg_15'))
         # 仍然回傳統計方便呼叫端檢查
@@ -631,7 +634,8 @@ def thFixSelectedNonManifoldVerticesF(tolerance=DEFAULT_TOLERANCE, verbose=True)
                     "error": str(exc),
                 }
                 if verbose:
-                    print(tr('fixnm.message.msg_18') % (stats["mesh"], exc))
+                    print(tr('fixnm.message.msg_18',
+                             p0=stats["mesh"], p1=exc))
             results.append(stats)
             if verbose:
                 _print_mesh_report(stats)
@@ -641,7 +645,8 @@ def thFixSelectedNonManifoldVerticesF(tolerance=DEFAULT_TOLERANCE, verbose=True)
     if verbose:
         changed = [r for r in results if r.get("changed")]
         residual = [r for r in results if r.get("nonmanifold_vertices_after")]
-        print(tr('fixnm.message.msg_11') % (len(results), len(changed), len(residual)))
+        print(tr('fixnm.message.msg_11',
+                 p0=len(results), p1=len(changed), p2=len(residual)))
     return results
 
 

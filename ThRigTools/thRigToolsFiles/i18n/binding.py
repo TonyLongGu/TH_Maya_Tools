@@ -14,8 +14,7 @@ import re
 import traceback
 import weakref
 
-from .catalog import DEFAULT_LANGUAGE, loadCatalogF
-from .service import ThI18n, _formatF
+from .service import ThI18n
 
 try:
     from PySide6 import QtWidgets as _QtWidgets
@@ -42,6 +41,7 @@ _PROP_SETTERS = {
 _TEXT_BINDINGS = {}      # (id(widget), prop) -> record
 _CALLBACK_BINDINGS = []  # records
 _ITEM_WIDGETS = {}       # id(widget) -> {'ref': weakref, 'widget': ...}
+_DESTROY_CONNECTED = set()  # 已接過 destroyed 的 widget id（避免重複 connect）
 _CONNECTED_SERVICE = None
 
 
@@ -54,13 +54,14 @@ def _makeRefF(obj):
 
 
 def _connectDestroyedF(widget, widgetId):
-    if widget is None:
+    if widget is None or widgetId in _DESTROY_CONNECTED:
         return
     destroyed = getattr(widget, 'destroyed', None)
     if destroyed is None:
         return
     try:
         destroyed.connect(lambda *_args, _id=widgetId: _dropWidgetBindingsF(_id))
+        _DESTROY_CONNECTED.add(widgetId)
     except Exception:
         pass
 
@@ -69,6 +70,7 @@ def _dropWidgetBindingsF(widgetId):
     for item in [k for k in _TEXT_BINDINGS if k[0] == widgetId]:
         _TEXT_BINDINGS.pop(item, None)
     _ITEM_WIDGETS.pop(widgetId, None)
+    _DESTROY_CONNECTED.discard(widgetId)
     _CALLBACK_BINDINGS[:] = [
         rec for rec in _CALLBACK_BINDINGS if rec.get('id') != widgetId]
 
@@ -81,9 +83,15 @@ def _dropCallbackIdF(ownerId):
 def clearBindingsF():
     """清掉所有綁定（reload／測試用；正常關窗由 destroyed 自動解除）。"""
     global _CONNECTED_SERVICE
+    if _CONNECTED_SERVICE is not None:
+        try:
+            _CONNECTED_SERVICE.languageChanged.disconnect(_onLanguageChangedF)
+        except Exception:
+            pass
     _TEXT_BINDINGS.clear()
     _CALLBACK_BINDINGS[:] = []
     _ITEM_WIDGETS.clear()
+    _DESTROY_CONNECTED.clear()
     _CONNECTED_SERVICE = None
 
 
@@ -92,6 +100,11 @@ def _ensureConnectedF():
     inst = ThI18n.instance()
     if _CONNECTED_SERVICE is inst:
         return
+    if _CONNECTED_SERVICE is not None:
+        try:
+            _CONNECTED_SERVICE.languageChanged.disconnect(_onLanguageChangedF)
+        except Exception:
+            pass
     try:
         inst.languageChanged.connect(_onLanguageChangedF)
     except Exception:
@@ -154,17 +167,43 @@ def setKeyText(widget, key, prop='text', **params):
     return bindText(widget, key, prop=prop, **params)
 
 
+def _makeCallbackRefF(callback):
+    """bound method 以 WeakMethod 持有（不強留 owner）；普通 function 回 None。"""
+    try:
+        if getattr(callback, '__self__', None) is not None \
+                and getattr(callback, '__func__', None) is not None:
+            return weakref.WeakMethod(callback)
+    except TypeError:
+        pass
+    return None
+
+
+def _resolveCallbackF(record):
+    callbackRef = record.get('callbackRef')
+    if callbackRef is not None:
+        return callbackRef()
+    return record.get('callback')
+
+
 def bindCallback(owner, callback, run_now=False):
-    """登記狀態相依／版面重算 callback；owner destroyed 時自動解除。"""
+    """登記狀態相依／版面重算 callback；owner destroyed 或回收時自動解除。
+
+    bound method 以 WeakMethod 持有，不阻止 owner 被 GC；若傳普通 function／
+    lambda，callback 本身不可捕獲 owner（否則會形成強參照），需要存取 owner
+    時請改用 widget 的 bound method 或搭配弱參照。
+    """
     if owner is None or callback is None:
         return None
     _ensureConnectedF()
     ownerId = id(owner)
+    callbackRef = _makeCallbackRefF(callback)
     record = {
         'ref': _makeRefF(owner),
         'id': ownerId,
-        'callback': callback,
+        'callback': None if callbackRef is not None else callback,
     }
+    if callbackRef is not None:
+        record['callbackRef'] = callbackRef
     _CALLBACK_BINDINGS.append(record)
     _connectDestroyedF(owner, ownerId)
     if run_now:
@@ -350,14 +389,15 @@ def _onLanguageChangedF(_lang=None):
     # 3) 狀態相依／版面重算 callbacks（在文字都更新後才跑）
     for record in list(_CALLBACK_BINDINGS):
         owner = record['ref']()
-        if owner is None:
+        callback = _resolveCallbackF(record)
+        if owner is None or callback is None:
             try:
                 _CALLBACK_BINDINGS.remove(record)
             except ValueError:
                 pass
             continue
         try:
-            record['callback']()
+            callback()
         except RuntimeError:
             pass
         except Exception:

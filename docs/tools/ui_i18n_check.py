@@ -1,9 +1,12 @@
 # -*- coding:utf-8 -*-
 """UI i18n catalog 一致性檢查（zh_TW / zh_CN / en JSON）。
 
-規則（延續 Qt／GNOME 慣例）：
+規則：
   * 三語系 key 集合一致、譯文非空、key 命名合法
-  * named placeholder（{count} / {ratio:.2f}）三語系集合一致
+  * 只允許 named placeholder（{count} / {ratio:.2f}）；舊式 %s/%d、{}、{!r}、
+    位置參數與未閉合括號都會被拒絕
+  * named placeholder 三語系集合一致（缺參數／多參數／打錯名稱都會抓）
+  * 掃描 Python 呼叫端字面 key 的參數，檢查缺參數／多參數／未知 key
   * 冒號是詞條的一部分：msgid 結尾有冒號（: 或 ：）時，三語系都要有；
     沒有時三語系都不該有
 
@@ -24,6 +27,7 @@ from thRigToolsFiles.i18n.catalog import (  # noqa: E402
     SUPPORTED_LANGUAGES,
     catalogDirF,
     validateCatalogsF,
+    validateSourcePlaceholdersF,
 )
 
 
@@ -33,6 +37,8 @@ def mainF(argv=None):
     args = parser.parse_args(argv)
     directory = args.dir or catalogDirF()
     errors = validateCatalogsF(directory, languages=SUPPORTED_LANGUAGES)
+    if args.dir is None:
+        errors.extend(validateSourcePlaceholdersF(directory=directory))
     if errors:
         for err in errors:
             print('  ERROR', err)

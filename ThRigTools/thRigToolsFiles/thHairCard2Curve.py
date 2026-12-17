@@ -538,7 +538,11 @@ def thConvertHairCardMeshF(mesh, samples=DEFAULT_SAMPLES, min_len=DEFAULT_MIN_LE
         "cancelled": cancelled,
     }
     if verbose:
-        print(tr('hair.core.message.haircard2curve_mesh_curves_curves_skippe').format(**stats))
+        print(tr('hair.core.message.haircard2curve_mesh_curves_curves_skippe',
+                 mesh=stats['mesh'], curves=stats['curves'],
+                 skipped=stats['skipped'], length_min=stats['length_min'],
+                 length_max=stats['length_max'], offset_median=stats['offset_median'],
+                 offset_max=stats['offset_max']))
     return stats
 
 
@@ -596,7 +600,8 @@ def thConvertSelectedHairCardsF(samples=DEFAULT_SAMPLES, min_len=DEFAULT_MIN_LEN
                     "error": str(exc),
                 })
                 if verbose:
-                    print(tr('hair.core.message.haircard2curve_failed_s_s') % (mesh, exc))
+                    print(tr('hair.core.message.haircard2curve_failed_s_s',
+                             p0=mesh, p1=exc))
             finally:
                 cmds.progressWindow(endProgress=True)
     finally:
@@ -605,9 +610,10 @@ def thConvertSelectedHairCardsF(samples=DEFAULT_SAMPLES, min_len=DEFAULT_MIN_LEN
     total = sum(r["curves"] for r in results)
     failed = [r for r in results if r.get("error")]
     if verbose:
-        print(tr('hair.core.message.haircard2curve_done_d_meshes_d_curves_s') % (
-            len(results), total,
-            (tr('hair.core.message.d_failed') % len(failed)) if failed else ""))
+        print(tr('hair.core.message.haircard2curve_done_d_meshes_d_curves_s',
+                 p0=len(results), p1=total,
+                 p2=(tr('hair.core.message.d_failed', p0=len(failed))
+                     if failed else "")))
     return results
 
 
@@ -695,5 +701,6 @@ def thSelectCurveEndpointCVsF(end=CURVE_END_HEAD, verbose=True):
     if verbose:
         label = (tr('hair.core.message.endpoint_head')
                  if end == CURVE_END_HEAD else tr('hair.core.message.endpoint_tail'))
-        print(tr('hair.core.message.haircard2curve_selected_s_vertices_of_d') % (len(targets), label))
+        print(tr('hair.core.message.haircard2curve_selected_s_vertices_of_d',
+                 p0=len(targets), p1=label))
     return targets

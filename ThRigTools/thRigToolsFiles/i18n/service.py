@@ -48,10 +48,26 @@ class _PySignal(object):
             slot(*args)
 
 
+class _PySignalDescriptor(object):
+    """無 Qt 時每個 instance 各自持有 _PySignal（避免 class 屬性共用 listener）。"""
+
+    def __set_name__(self, owner, name):
+        self._attr = '_pySignal_' + name
+
+    def __get__(self, instance, owner=None):
+        if instance is None:
+            return self
+        signal = instance.__dict__.get(self._attr)
+        if signal is None:
+            signal = _PySignal()
+            instance.__dict__[self._attr] = signal
+        return signal
+
+
 def _makeSignal():
     if _QtCore is not None:
         return _QtCore.Signal(str)
-    return _PySignal()
+    return _PySignalDescriptor()
 
 
 _QObjectBase = _QtCore.QObject if _QtCore is not None else object
@@ -177,7 +193,11 @@ class ThI18n(_QObjectBase):
             raise
 
     def setLanguage(self, lang, persist=True):
-        """切換語系（預設原子寫回偏好 JSON）並發出 languageChanged。"""
+        """切換語系（預設原子寫回偏好 JSON）並發出 languageChanged。
+
+        先載入 catalog、再寫回偏好，全部成功才更新記憶體狀態並發 signal。
+        任何一步失敗都維持舊語系且不發 signal，避免 UI 與 service 半套狀態。
+        """
         normalized = normalizeLanguageF(lang)
         if normalized is None:
             sys.stderr.write('[ThI18n] 不支援的語系：%r\n' % (lang,))
@@ -186,12 +206,16 @@ class ThI18n(_QObjectBase):
         if not catalog:
             sys.stderr.write('[ThI18n] 找不到或無法載入語系檔：%s\n' % normalized)
             return False
+        if persist:
+            try:
+                self._saveLanguagePreferenceF(normalized)
+            except Exception as exc:
+                sys.stderr.write('[ThI18n] 無法寫入偏好設定：%s\n' % exc)
+                return False
         self._language = normalized
         self._catalog = catalog
         if normalized == DEFAULT_LANGUAGE:
             self._fallbackCatalog = dict(catalog)
-        if persist:
-            self._saveLanguagePreferenceF(normalized)
         self.languageChanged.emit(normalized)
         return True
 
@@ -223,7 +247,7 @@ class ThI18n(_QObjectBase):
             self._warnMissingF(key, self._language)
         return _formatF(template, params) if params else template
 
-    # ---- classmethod 便利入口（沿用 ThLanguage.tr 風格；內部都走單例） ----
+    # ---- classmethod 便利入口（內部都走單例；保留舊呼叫風格） ----
 
     @classmethod
     def trF(cls, key, **params):

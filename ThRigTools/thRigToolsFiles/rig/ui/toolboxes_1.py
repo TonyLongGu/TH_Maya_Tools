@@ -685,7 +685,8 @@ class ThUiToolBoxSelectSet(ThUiToolBox):
         errorList = self.scaleObjsAttrsF(
             self.list_, self.attrList.getDataF(), value)
         if errorList:
-            cmds.warning(tr('ui.toolboxes_1.message.cannot_scale_the_following_attributes').format(errorList))
+            cmds.warning(tr('ui.toolboxes_1.message.cannot_scale_the_following_attributes',
+                            p0=errorList))
 
     @staticmethod
     def scaleObjsAttrsF(objs, attrList, value):
@@ -1013,7 +1014,8 @@ class ThUiToolBoxSelectSet(ThUiToolBox):
         else:
             cmds.select(found, r=True)
         if missing:
-            cmds.warning(tr('ui.toolboxes_1.message.cannot_find_the_following_objects').format(missing))
+            cmds.warning(tr('ui.toolboxes_1.message.cannot_find_the_following_objects',
+                            p0=missing))
         return missing
 
     def deleteItemWidgetF(self, ui, id_):

@@ -267,19 +267,19 @@ def _printResultF(stats, verbose):
     status = stats.get('status')
     prefix = '[thCurveCVSmooth]'
     if status == 'no_selection':
-        print(tr('cvs.core.message.s_nothing_selected_select_nurbs_curve_cv') % prefix)
+        print(tr('cvs.core.message.s_nothing_selected_select_nurbs_curve_cv', p0=prefix))
     elif status == 'no_curve_cv':
-        print(tr('cvs.core.message.s_no_nurbs_curve_cvs_in_selection_select') % prefix)
+        print(tr('cvs.core.message.s_no_nurbs_curve_cvs_in_selection_select', p0=prefix))
     elif status == 'no_movable':
-        print(tr('cvs.core.message.s_no_movable_cvs_maybe_only_protected_en') % prefix)
+        print(tr('cvs.core.message.s_no_movable_cvs_maybe_only_protected_en', p0=prefix))
     elif status == 'no_change':
-        print(tr('cvs.core.message.s_no_cvs_need_moving_already_smooth') % prefix)
+        print(tr('cvs.core.message.s_no_cvs_need_moving_already_smooth', p0=prefix))
     else:
         protect = tr('cvs.core.message.protect_endpoints_on') if stats.get('protect_endpoints') else tr('cvs.core.message.protect_endpoints_off')
-        print(tr('cvs.core.message.s_smoothing_done_d_curves_affected_d_cvs')
-              % (prefix, stats.get('curves', 0), stats.get('moved_cvs', 0),
-                 stats.get('max_displacement', 0.0), stats.get('lam', 0.0),
-                 protect))
+        print(tr('cvs.core.message.s_smoothing_done_d_curves_affected_d_cvs',
+                 p0=prefix, p1=stats.get('curves', 0), p2=stats.get('moved_cvs', 0),
+                 p3=stats.get('max_displacement', 0.0), p4=stats.get('lam', 0.0),
+                 p5=protect))
 
 
 def thSmoothSelectedCurveCVsF(lam=DEFAULT_LAMBDA,

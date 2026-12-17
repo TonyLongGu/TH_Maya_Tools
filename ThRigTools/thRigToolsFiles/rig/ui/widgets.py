@@ -418,9 +418,7 @@ QPushButton:disabled:hover {
 """
 
     def __init__(self, text='', tr_key=None):
-        if tr_key is not None:
-            text = tr(tr_key)
-        super().__init__(text)
+        super().__init__('' if tr_key is not None else text)
         self.setObjectName('appBtn')
         self.setSizePolicy(
             QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Minimum))
@@ -550,7 +548,7 @@ def thUiButtonF(parent, text=None, slot=None, stretch=None, key=None, **params):
     ``key`` 有值時建立語意 key 綁定（可帶 named placeholder params）。
     """
     if key is not None:
-        button = ThUiAppPushButton(tr_key=key)
+        button = ThUiAppPushButton('')
         bindText(button, key, 'text', **params)
     else:
         button = ThUiAppPushButton(text or '')
@@ -872,8 +870,6 @@ class ThUiToolBox(QtWidgets.QWidget):
         super().__init__()
         self.check = check
         self._labelKey = label_key
-        if label_key is not None:
-            label = tr(label_key)
         #
         self.layout = None
         #
@@ -887,7 +883,7 @@ class ThUiToolBox(QtWidgets.QWidget):
         layout1.setSpacing(0)
         layoutMain.addLayout(layout1)
         #
-        self.topBotton = ThUiToolBoxTopBtn(label)
+        self.topBotton = ThUiToolBoxTopBtn('' if label_key is not None else label)
         if label_key is not None:
             bindText(self.topBotton, label_key, 'text')
         self.topBotton.setProperty('check', self.check)
@@ -1114,6 +1110,11 @@ class ThUiOther(QtWidgets.QMainWindow):
         self.layout2.invalidate()
         self.layout2.activate()
         self.setSizeF()
+
+    def closeEvent(self, event):
+        """關閉獨立／複製視窗時真正 deleteLater，destroyed 會清掉 i18n 綁定。"""
+        super().closeEvent(event)
+        self.deleteLater()
 
     def setSizeF(self):
         widthData = ThUiConfig.pxF(self.doWidth or 300)

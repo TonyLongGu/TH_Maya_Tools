@@ -14,10 +14,13 @@ stand-alone process 直接結束，所以 batch 下 skipTest（不是通過，�
        "THRIG_RUN_OPTIONS": {"pattern": "test_ui_snapshot_gui.py"}})
 """
 
+import gc
 import json
 import os
+import re
 import sys
 import unittest
+import weakref
 from collections import Counter
 
 TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -129,6 +132,33 @@ class TestUiSnapshot(unittest.TestCase):
                 if lines:
                     self.fail('面板 %s 與快照不同:\n%s' % (name, '\n'.join(lines)))
 
+    @staticmethod
+    def _formatCatalogTextF(catalog, key, params=None):
+        """獨立預期值：直接讀 catalog 字串以 regex 套 named placeholder，不呼叫 service.tr。"""
+        template = catalog.get(key)
+        if template is None:
+            raise AssertionError('catalog 缺少 key：%s' % key)
+        resolved = {}
+        for name, value in (params or {}).items():
+            resolved[name] = value() if callable(value) else value
+
+        def repl(match):
+            name, conv, spec = match.group(1), match.group(2), match.group(3)
+            if name not in resolved:
+                raise AssertionError('key %s 缺參數 %s' % (key, name))
+            value = resolved[name]
+            if conv == 'r':
+                value = repr(value)
+            elif conv == 's':
+                value = str(value)
+            elif conv == 'a':
+                value = ascii(value)
+            return format(value, spec or '')
+
+        return re.sub(
+            r'\{([A-Za-z_][A-Za-z0-9_]*)(?:!([rsa]))?(?::([^{}]*))?\}',
+            repl, template)
+
     def _assertBindingsMatchF(self, lang):
         rig = self.rig
         from thRigToolsFiles.i18n import binding as bindingMod
@@ -142,7 +172,7 @@ class TestUiSnapshot(unittest.TestCase):
                 continue
             key = record['key']
             params = record.get('params') or {}
-            expected = rig.tr(key, **params)
+            expected = self._formatCatalogTextF(catalog, key, params)
             if prop == 'text':
                 actual = widget.text()
             elif prop == 'title':
@@ -172,7 +202,9 @@ class TestUiSnapshot(unittest.TestCase):
                     if getattr(b, '_labelKey', None)]
         self.assertGreater(len(labelled), 40)
         for box in labelled:
-            self.assertEqual(box.topBotton.text(), rig.tr(box._labelKey))
+            self.assertEqual(
+                box.topBotton.text(),
+                self._formatCatalogTextF(catalog, box._labelKey))
         # combo item 文字依 index/userData 更新
         for info in list(bindingMod._ITEM_WIDGETS.values()):
             widget = info['ref']()
@@ -183,10 +215,10 @@ class TestUiSnapshot(unittest.TestCase):
                     key = widget.itemData(row, bindingMod.ITEM_KEY_ROLE)
                     if key:
                         raw = widget.itemData(row, bindingMod.ITEM_PARAMS_ROLE) or ''
-                        import json as _json
-                        params = _json.loads(raw) if raw else {}
-                        self.assertEqual(widget.itemText(row),
-                                         rig.tr(str(key), **params))
+                        params = json.loads(raw) if raw else {}
+                        self.assertEqual(
+                            widget.itemText(row),
+                            self._formatCatalogTextF(catalog, str(key), params))
 
     def test_live_switch_updates_ui_without_losing_state(self):
         rig = self.rig
@@ -257,7 +289,6 @@ class TestUiSnapshot(unittest.TestCase):
             if copyWin is not None:
                 try:
                     copyWin.close()
-                    copyWin.deleteLater()
                 except RuntimeError:
                     pass
             if legacyWin is not None:
@@ -266,6 +297,99 @@ class TestUiSnapshot(unittest.TestCase):
                 except Exception:
                     pass
             self.QtWidgets.QApplication.processEvents()
+
+    def _flushDeferredF(self):
+        app = self.QtWidgets.QApplication.instance()
+        QtCore = self.rig.QtCore
+        event = getattr(QtCore.QEvent, 'Type', QtCore.QEvent)
+        for _ in range(3):
+            app.processEvents()
+            app.sendPostedEvents(None, event.DeferredDelete)
+            app.processEvents()
+
+    def test_qt_destroyed_and_gc_cleans_bindings(self):
+        rig = self.rig
+        QtWidgets = self.QtWidgets
+        from thRigToolsFiles.i18n import binding as bindingMod
+        from thRigToolsFiles.i18n import bindCallback, bindText
+
+        class _OwnerWidget(QtWidgets.QWidget):
+            def __init__(self, parent):
+                super().__init__(parent)
+                self.calls = []
+
+            def onLanguage(self):
+                self.calls.append(rig.tr('ui.main.main.general'))
+
+        owner = _OwnerWidget(self.main)
+        label = QtWidgets.QWidget(self.main)
+        bindText(label, 'ui.main.main.general', 'toolTip')
+        bindCallback(owner, owner.onLanguage, run_now=True)
+        ownerRef = weakref.ref(owner)
+        labelRef = weakref.ref(label)
+        owner.deleteLater()
+        label.deleteLater()
+        self._flushDeferredF()
+        del owner, label
+        gc.collect()
+        self._flushDeferredF()
+        self.assertIsNone(ownerRef())
+        self.assertIsNone(labelRef())
+        for rec in bindingMod._CALLBACK_BINDINGS:
+            self.assertNotIn('onLanguage', repr(rec))
+        # 不應有已死 widget 的殘留 record
+        for rec in bindingMod._TEXT_BINDINGS.values():
+            self.assertIsNotNone(rec['ref']())
+
+    def test_copy_window_close_destroys_and_releases_bindings(self):
+        rig = self.rig
+        QtWidgets = self.QtWidgets
+        from thRigToolsFiles.i18n import binding as bindingMod
+
+        beforeText = len(bindingMod._TEXT_BINDINGS)
+        beforeCallbacks = len(bindingMod._CALLBACK_BINDINGS)
+        beforeItems = len(bindingMod._ITEM_WIDGETS)
+        copyWin = rig.ThUiOther(rig.ThUiToolBoxRename, True, parent=self.main)
+        QtWidgets.QApplication.processEvents()
+        self.assertGreater(len(bindingMod._TEXT_BINDINGS), beforeText)
+        self.assertGreater(len(bindingMod._CALLBACK_BINDINGS), beforeCallbacks)
+        copyRef = weakref.ref(copyWin)
+        copyWin.close()
+        copyWin = None
+        gc.collect()
+        self._flushDeferredF()
+        gc.collect()
+        self._flushDeferredF()
+        self.assertIsNone(copyRef())
+        self.assertEqual(len(bindingMod._TEXT_BINDINGS), beforeText)
+        self.assertEqual(len(bindingMod._CALLBACK_BINDINGS), beforeCallbacks)
+        self.assertEqual(len(bindingMod._ITEM_WIDGETS), beforeItems)
+
+    def test_language_switch_persist_failure_restores_radio(self):
+        rig = self.rig
+        svc = rig.ThI18n.instance()
+        self.assertTrue(svc.setLanguage('zh_TW', persist=False))
+        self.QtWidgets.QApplication.processEvents()
+        author = self.main.findChild(rig.ThUiAuthorInformation)
+        self.assertIsNotNone(author)
+        oldPath = svc.preferencesPath()
+        import tempfile
+        tmpDir = tempfile.mkdtemp(prefix='thi18n_gui_bad_')
+        self.addCleanup(lambda: __import__('shutil').rmtree(tmpDir, ignore_errors=True))
+        blocker = os.path.join(tmpDir, 'blocker')
+        with open(blocker, 'w', encoding='utf-8') as f:
+            f.write('not a directory')
+        svc.setPreferencesPathF(os.path.join(blocker, 'preferences.json'))
+        try:
+            author.langMode.setCheckedF(2)  # 使用者先切到 en
+            result = author.setLangModeF()
+            self.QtWidgets.QApplication.processEvents()
+            self.assertFalse(result)
+            self.assertEqual(svc.language(), 'zh_TW')
+            self.assertEqual(author.langMode.isCheckedIdF(), 0)
+            self._assertBindingsMatchF('zh_TW')
+        finally:
+            svc.setPreferencesPathF(oldPath)
 
 
 if __name__ == '__main__':

@@ -371,7 +371,8 @@ class ThUiToolBoxRotateOrder(ThUiToolBox):
             except RuntimeError as err:
                 errorList.append([n, str(err)])
         if errorList:
-            cmds.warning(tr('ui.toolboxes_3.message.cannot_set_rotateorder').format(errorList))
+            cmds.warning(tr('ui.toolboxes_3.message.cannot_set_rotateorder',
+                            p0=errorList))
         return errorList
 
     def applyF(self):

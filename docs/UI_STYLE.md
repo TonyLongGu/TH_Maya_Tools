@@ -259,14 +259,23 @@ myWindow.setStyleSheet(th_theme.build(1))     # 只要字串時用 build()，自
   key 是語意 ID（例如 `ui.toolboxes_2.rename.batch_rename`），不再用中文原文當 key；
   繁體中文也是正式 locale。值支援 named placeholder（`{p0}`、`{ratio:.2f}`）。
 * **service**：`ThI18n`（`thRigToolsFiles/i18n/service.py`）提供
-  `languageChanged` signal、`tr(key, **params)`、`setLanguage(lang)`（同步原子寫回
-  `preferences.json`，UTF-8）與缺 key 警告／fallback（目前語系 → zh_TW → key）。
-  切換語言不再需要重新啟動工具或重載模組。
+  `languageChanged` signal、`tr(key, **params)`、`setLanguage(lang)`（先驗證並原子寫回
+  `preferences.json`，UTF-8；載入／寫入失敗時維持舊語系、不發 signal 並回傳 False，
+  不會出現記憶體與 UI 半套狀態）與缺 key 警告／fallback（目前語系 → zh_TW → key）。
+  切換語言不再需要重新啟動工具或重載模組；偏好設定的語言 radio 在失敗時會還原勾選。
+* **placeholder**：catalog 與呼叫端一律使用 named placeholder（`{p0}`、`{count}`、
+  `{ratio:.2f}`、`{name!r}`），**不可**再用舊式 `%s`/`%d`、`{}`、`{!r}` 或在
+  `tr(...)` 外面接 `.format()`／`%`。`validateCatalogsF()` 會拒絕舊式 placeholder 並檢查
+  三語 placeholder 集合一致；`validateSourcePlaceholdersF()`（`ui_i18n_check.py` 預設
+  會跑）會掃原始碼字面 key，抓缺參數、多參數、參數名打錯與未知 key。
 * **UI 綁定**（`thRigToolsFiles/i18n/binding.py`）：
   * 靜態文字：`ThUiAppPushButton(tr_key=...)`、`thTrLabelF` / `thTrGroupBoxF` /
     `thTrCheckBoxF`、`bindText(widget, key, prop, **params)`；`setKeyText` 可覆寫同一
-    widget/property 的最新 key/params（狀態改變時使用）。
-  * 狀態相依／版面重算：`bindCallback(owner, callback)`（weakref＋destroyed 自動解除）。
+    widget/property 的最新 key/params（狀態改變時使用），重複綁定不會重複接
+    `destroyed`。
+  * 狀態相依／版面重算：`bindCallback(owner, callback)`（owner weakref＋destroyed 自動
+    解除；bound method 以 `WeakMethod` 持有，不阻止 owner 被 GC；普通 function／lambda
+    不可捕獲 owner 形成強參照）。`ThUiOther` 關閉時會 `deleteLater`，不留殘留 callback。
   * combo/list item：`addTrItem` / `addLabelItem` / `setItemKeyText`，key/params 存在
     item data，切換時依 index 更新文字，不動 userData 與 currentIndex。
   * widget 都以 weakref 持有，destroyed 時自動解除，不需手動清理。
@@ -286,14 +295,15 @@ python ThRigTools/tests/test_i18n.py        # 純 Python service／binding／cat
 ```
 
 `ui_i18n_check.py` 驗證：三語系 key 集合一致、譯文非空、key 命名合法、
-named placeholder 集合三語一致、冒號（半形 `:`／全形 `：`）結尾三語一致。
+只允許 named placeholder（拒絕 `%s`／`{}`／`{!r}`）、placeholder 集合三語一致、
+呼叫端字面 key 的參數不缺不多、冒號（半形 `:`／全形 `：`）結尾三語一致。
 
 ### 新增字串
 
 1. 在 `zh_TW.json`、`zh_CN.json`、`en.json` 加上同名語意 key（建議
    `<範圍>.<工具>.<用途>`，例：`wave.ui.tentacle_wave.bake`）。
-2. placeholder 用 named 形式（`{count}`），三語系 placeholder 需一致；
-   格式化時呼叫 `tr('key', count=n)`，不要用字串拼接。
+2. placeholder 用 named 形式（`{count}`／`{p0}`），三語系 placeholder 需一致；
+   格式化時直接呼叫 `tr('key', count=n)`，不要在 `tr(...)` 外面接 `.format()`／`%`。
 3. 狀態相依文字用 `setKeyText`／`bindCallback`，不要只存格式化後字串。
 4. 執行 `python docs/tools/ui_i18n_check.py` 與測試。
 

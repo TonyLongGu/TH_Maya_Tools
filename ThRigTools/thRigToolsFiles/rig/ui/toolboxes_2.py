@@ -345,10 +345,13 @@ class ThUiAuthorInformation(ThUiToolBox):
         #
         self._initDnF()
 
-    def _initDnF(self):
-        # 設定 UI
+    def _syncLangRadioF(self):
         setData = {'zh_TW': 0, 'zh_CN': 1, 'en': 2}
         self.langMode.setCheckedF(setData.get(ThI18n.instance().language(), 0))
+
+    def _initDnF(self):
+        # 設定 UI
+        self._syncLangRadioF()
         self.uiSize.setValue(ThUiConfig.pxSize)
 
     @thGetSysMessageF
@@ -356,8 +359,11 @@ class ThUiAuthorInformation(ThUiToolBox):
         # 語言即時切換：由集中式服務原子寫回 preferences.json 並發 languageChanged
         setData = self.langModeList[self.langMode.isCheckedIdF()][1]
         if not ThI18n.instance().setLanguage(setData):
-            return
+            # 寫入失敗時 service 維持舊語系；radio 也要同步還原，不留半套狀態
+            self._syncLangRadioF()
+            return False
         print(tr('ui.toolboxes_2.author_information.language_switched'))
+        return True
 
     def setUiSizeUiF(self):
         # 獲取數據
@@ -434,11 +440,7 @@ class ThUiToolBoxRename(ThUiToolBox):
         button.clicked.connect(self.findRepeatRenameF)
         layout2.addWidget(button, 70)
         #
-        label = ThUiLabelAnnotation('')
-        bindCallback(label, lambda _label=label: _label.setText(
-            tr('ui.toolboxes_2.rename.if_the_select_object_is_executed_only_the_select')
-            + tr('ui.toolboxes_2.rename.if_no_object_is_select_all_objects_in_the_scene')),
-            run_now=True)
+        label = ThUiLabelAnnotation(tr_key='ui.toolboxes_2.rename.help_full')
         self.topBotton.addHelpTextF(label)
         layout1.addWidget(label)
         #
@@ -695,11 +697,7 @@ class ThUiToolBoxMirrorTransform(ThUiToolBox):
         layout1.setSpacing(2 * int(ThUiConfig.pxSize))
         grpBox.setLayout(layout1)
         #
-        label = ThUiLabelAnnotation('')
-        bindCallback(label, lambda _label=label: _label.setText(
-            tr('ui.toolboxes_2.mirror_transform.list_1_and_list_2_have_the_same_number_of_object')
-            + tr('ui.toolboxes_2.mirror_transform.moreover_the_ordering_of_objects_should_also_be')),
-            run_now=True)
+        label = ThUiLabelAnnotation(tr_key='ui.toolboxes_2.mirror_transform.help_full')
         self.topBotton.addHelpTextF(label)
         layout1.addWidget(label)
         #
@@ -884,11 +882,7 @@ class ThUiToolBoxMirrorTransform(ThUiToolBox):
         layout1.setSpacing(2 * int(ThUiConfig.pxSize))
         grpBox.setLayout(layout1)
         #
-        label = ThUiLabelAnnotation('')
-        bindCallback(label, lambda _label=label: _label.setText(
-            tr('ui.toolboxes_2.mirror_transform.this_function_is_used_to_save_list_1_list_2_data')
-            + tr('ui.toolboxes_2.mirror_transform.this_function_will_create_an_object_named_custom')),
-            run_now=True)
+        label = ThUiLabelAnnotation(tr_key='ui.toolboxes_2.mirror_transform.save_help_full')
         self.topBotton.addHelpTextF(label)
         layout1.addWidget(label)
         #
