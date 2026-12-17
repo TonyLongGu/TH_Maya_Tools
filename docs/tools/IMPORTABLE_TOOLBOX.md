@@ -33,6 +33,15 @@ UI 模組是唯一允許 import `rig` 的例外（它要用 `ThUiOther`／`ThUiT
 `install.py` 按主按鈕時會一併清掉 `thRigToolsFiles.rig*` 與這五支工具的 UI／核心模組快取
 （含父套件屬性）並關閉舊獨立視窗，所以改過程式、UI Size 或語系後按主按鈕就是最新版。
 
+**開發中、尚未升格進 `ThUiMain` 的新工具**不需要先改 `main.py`／共用 `install.py`：
+在 `ThRigTools/dev/install_<Name>.py` 放一支薄 wrapper（模板
+`docs/templates/new_tool/install_dev.py`，只宣告 `thDevInstallF('<tool_id>')`），執行後
+共用 `ThRigTools/dev/thDevInstall.py` 會在目前 shelf 建立這支工具自己的
+`DEV <WINDOW_TITLE>` 按鈕；每次按按鈕都會從磁碟重載最新核心／UI、關舊同標題獨立視窗並
+呼叫 `thShow<Name>WindowF()` 開 `ThUiOther` 原型窗，不影響正式 `TH RIG TOOLS` 按鈕或其他
+工具。升格後刪掉 dev wrapper、執行 `thDevUninstallF('<tool_id>')` 移除 dev 按鈕與舊視窗，
+再用正式 `install.py` 重建 shelf（兩階段流程見 `NEW_TOOL_GUIDE.md` §2–§4）。
+
 ## 載入方式（共通）
 
 ```python
@@ -66,8 +75,13 @@ shelf 按鈕命令每次都會從磁碟新鮮讀取 `install.py` 的重新載入
 4. 開發用的測試資料產生器另外一支 `<名稱>_cases.py`，不要混進公開模組。
 5. 測試放 `ThRigTools\tests\test_<名稱>.py`，由 `run_tests.py` 自動收。
 6. 說明放 `docs\tools\<名稱>.md`，並回到本表加一列。
-7. 要接 UI 或改安裝腳本前先照 `docs/NEW_TOOL_GUIDE.md` 做獨立 `ThUiOther` 原型，
-   經使用者同意後才升格 `main.py` 與 `install.py`；不可新增 per-tool 安裝檔或 shelf 按鈕。
+7. 要接 UI 或改安裝腳本前先照 `docs/NEW_TOOL_GUIDE.md` 做獨立 `ThUiOther` 原型；
+   開發期需要 shelf 按鈕時只可在 `ThRigTools/dev/install_<Name>.py` 放薄 wrapper
+   （模板 `docs/templates/new_tool/install_dev.py`，呼叫共用 `thDevInstall.py` 建自己的
+   `DEV ...` 按鈕、只開原型窗），不改 `main.py`／共用 `install.py`，也不在 `ThRigTools`
+   根目錄新增 `install_<tool>.py`。經使用者同意升格後才註冊 `main.py` 與共用 `install.py`、
+   加正式測試、刪除 dev wrapper 並用 `thDevUninstallF` 移除 dev shelf 按鈕，最後由正式
+   `install.py` 重建 `TH RIG TOOLS` shelf。
 
 
 

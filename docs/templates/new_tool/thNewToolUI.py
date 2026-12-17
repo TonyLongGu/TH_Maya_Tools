@@ -10,7 +10,7 @@ r"""新工具 UI 骨架（thNewToolUI）：ThUiOther 獨立小視窗 ＋ 可併�
 
 用法
 ----
-A) 開發期原型（不改 main.py，直接把同一個 toolbox 包進 ThUiOther）::
+A) 開發期原型（不改 main.py／共用 install.py，直接把同一個 toolbox 包進 ThUiOther）::
 
     import sys
     sys.path.insert(0, r"<repo>\ThRigTools")
@@ -18,7 +18,14 @@ A) 開發期原型（不改 main.py，直接把同一個 toolbox 包進 ThUiOthe
     ui.thShowNewToolWindowF()
     # 關閉：ui.thCloseNewToolWindowF()
 
-B) 確認後升格主工具列（在 rig/ui/main.py 對應的 ModeF 函式內加兩行）::
+    要 dev shelf 按鈕時，另複製 docs/templates/new_tool/install_dev.py 到
+    ThRigTools/dev/install_NewTool.py 並在 Maya 執行；它只呼叫共用
+    ThRigTools/dev/thDevInstall.py，建立自己的 DEV <WINDOW_TITLE> 按鈕、每次重載最新
+    核心／UI 並開這個 ThUiOther 原型窗，不影響正式 TH RIG TOOLS shelf。移除用
+    thDevUninstallF("thNewTool")；升格後刪掉 dev wrapper 再跑正式 install.py。
+
+B) 確認後升格主工具列（先刪 dev wrapper／用 thDevUninstallF 移 dev 按鈕，再在
+   rig/ui/main.py 對應的 ModeF 函式內加兩行）::
 
     from thRigToolsFiles.thNewToolUI import ThUiToolBoxNewTool
     widgetList.append(ThUiToolBoxNewTool(layout, False))

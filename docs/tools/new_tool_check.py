@@ -6,7 +6,13 @@
     python docs/tools/new_tool_check.py thNewTool
     python docs/tools/new_tool_check.py thNewTool --ui <UI.py> --stage promoted
     python docs/tools/new_tool_check.py docs/templates/new_tool/thNewTool.py \
-        --ui docs/templates/new_tool/thNewToolUI.py --template --prefix newtool
+        --ui docs/templates/new_tool/thNewToolUI.py --template --prefix newtool \
+        --dev-wrapper docs/templates/new_tool/install_dev.py
+
+  * 開發期（prototype）：若存在 ``ThRigTools/dev/install_<Name>.py`` 會自動驗證它是薄
+    wrapper；不要求 main.py／共用 install.py 註冊。
+  * 升格後（--stage promoted）：除了既有 main.py／install.py 一致性，也會要求
+    ``ThRigTools/dev/install_<Name>.py`` 已刪除、ThRigTools 根目錄沒有 per-tool 安裝檔。
 
 檢查項目（違規時印出原因並以 exit 1 結束）：
   1. 檔案命名：核心 ``th<Name>.py`` 與 UI ``th<Name>UI.py`` 成對存在。
@@ -28,8 +34,13 @@
      存在同名 key。
   7. 升格一致性：若 main.py 或 install.py 任一處已註冊，另一處也要完整：
      main.py 有函式內 import 與 append；install.py 的 _TH_INTERNAL_TOOLS 有核心與
-     UI 模組、_closeOldWindowsF 有 WINDOW_TITLE／TITLE_BASE；且不得有
-     install_<name>.py。--stage promoted 強制要求全部完成。
+     UI 模組、_closeOldWindowsF 有 WINDOW_TITLE／TITLE_BASE；ThRigTools 根目錄
+     不得有 install_<name>.py；升格後 ThRigTools/dev/install_<Name>.py 也必須刪除。
+     --stage promoted 強制要求全部完成。
+  8. dev wrapper：``ThRigTools/dev/install_<Name>.py``（模板
+     ``docs/templates/new_tool/install_dev.py``）必須是薄 wrapper：只 import os／sys／
+     dev.thDevInstall、只有一個呼叫 thDevInstallF('<tool_id>')、不得直接碰 Maya／Qt／
+     shelf API 或複製安裝邏輯、不得寫檔或直接呼叫 exec/compile/open。
 """
 
 from __future__ import annotations
@@ -85,6 +96,18 @@ _UI_REQUIRED_CALLS = (
     'topLevelWidgets',
     'deleteLater',
 )
+
+# dev thin wrapper（ThRigTools/dev/install_<Name>.py）只允許的最終呼叫名稱。
+# 目的不是防惡意程式，而是防止把 shelf／重載／寫檔邏輯複製回 wrapper。
+_DEV_ALLOWED_CALLS = frozenset({
+    'thDevInstallF',
+    'globals', 'get',
+    'join', 'dirname', 'abspath', 'isdir', 'getcwd', 'replace',
+    'remove', 'insert',
+    'IOError', 'OSError', 'RuntimeError', 'ValueError',
+})
+_DEV_ALLOWED_IMPORTS = frozenset({'os', 'sys', 'dev.thDevInstall'})
+_DEV_MAX_STATEMENTS = 30
 
 
 def _readF(path):
@@ -360,6 +383,76 @@ def _checkUiF(tree, source, path, errors, coreStem, toolboxClass, showName, clos
     _checkImportsF(tree, path, errors, 'ui')
 
 
+def checkDevWrapperF(wrapperPath, toolId, errors=None):
+    """驗證 dev 薄 wrapper（ThRigTools/dev/install_<Name>.py 或其模板）。
+
+    只允許 shell 路徑設定（os.path／sys.path）＋單一 thDevInstallF('<toolId>') 呼叫；
+    任何 Maya／Qt／shelf／寫檔邏輯都應該在共用 helper，不在 wrapper 複製。
+    """
+    result = list(errors) if errors is not None else []
+    path = os.path.abspath(wrapperPath)
+    if not os.path.isfile(path):
+        result.append('%s: 找不到 dev wrapper' % _relF(path))
+        return result
+    source = _readF(path)
+    try:
+        compile(source, path, 'exec')
+    except SyntaxError as exc:
+        _errF(result, path, 'compile 失敗：%s' % exc.msg, exc.lineno)
+        return result
+    tree = ast.parse(source, path)
+    if not (ast.get_docstring(tree) or '').strip():
+        _errF(result, path, 'dev wrapper 缺少 docstring（說明複製到哪裡與如何移除）')
+    _checkForbiddenTextF(source, path, result, 'dev')
+    for lineno, text in findRawCjkStringsF(source):
+        _errF(result, path, 'dev wrapper 不可硬寫中文字串：%r' % text, lineno)
+    for module, names, lineno in _importsF(tree):
+        if module not in _DEV_ALLOWED_IMPORTS:
+            _errF(result, path,
+                  'dev wrapper 只能 import os／sys／dev.thDevInstall：%s' % module,
+                  lineno)
+        elif module == 'dev.thDevInstall' and names:
+            badNames = [name for name in names if name != 'thDevInstallF']
+            if badNames:
+                _errF(result, path,
+                      'dev wrapper 只可 from dev.thDevInstall import thDevInstallF（多的：%s）'
+                      % ', '.join(badNames), lineno)
+    devCalls = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        name = _funcNameF(node.func)
+        if name == 'thDevInstallF':
+            devCalls.append(node)
+            arg = node.args[0] if node.args else None
+            if arg is None:
+                for kw in node.keywords:
+                    if kw.arg == 'tool_id':
+                        arg = kw.value
+                        break
+            if not (isinstance(arg, ast.Constant) and arg.value == toolId):
+                _errF(result, path,
+                      'dev wrapper 的 thDevInstallF 必須以字面工具 id %r 呼叫' % toolId,
+                      getattr(node, 'lineno', None))
+        elif name not in _DEV_ALLOWED_CALLS:
+            _errF(result, path,
+                  'dev wrapper 只可宣告並呼叫共用 helper，不可直接呼叫 %s'
+                  % (name or '<call>'),
+                  getattr(node, 'lineno', None))
+    if len(devCalls) != 1:
+        _errF(result, path,
+              'dev wrapper 必須恰好呼叫一次 thDevInstallF（實際 %d 次）' % len(devCalls))
+    stmts = [node for node in ast.walk(tree) if isinstance(node, ast.stmt)]
+    if tree.body and isinstance(tree.body[0], ast.Expr):
+        first = tree.body[0]
+        stmts = [node for node in stmts if node is not first]
+    if len(stmts) > _DEV_MAX_STATEMENTS:
+        _errF(result, path,
+              'dev wrapper 太厚（%d 個 statement，上限 %d）；請把邏輯留在共用 thDevInstall.py'
+              % (len(stmts), _DEV_MAX_STATEMENTS))
+    return result
+
+
 def extractKeysF(source):
     """回傳 [(lineno, key)]：所有明顯是語意 key 的 literal 呼叫參數。"""
     tree = ast.parse(source)
@@ -502,11 +595,21 @@ def checkIntegrationF(coreStem, uiStem, toolboxClass, uiTree, repoRoot=None,
             installHasTitle = False
     installRegistered = installHasModules and installHasTitle
 
+    # 任何階段都不得在 ThRigTools 根目錄出現 per-tool 安裝檔（舊 legacy 寫法）；
+    # 開發期唯一允許的薄 wrapper 是 ThRigTools/dev/install_<Name>.py。
+    installDir = os.path.join(root, 'ThRigTools')
+    if os.path.isdir(installDir):
+        for name in sorted(os.listdir(installDir)):
+            if (name.startswith('install_') and name.endswith('.py')
+                    and name != 'install.py'):
+                _errF(errors, os.path.join(installDir, name),
+                      '禁止新增 per-tool 安裝檔，安裝只走共用 install.py')
+
     registered = mainRegistered or installHasModules or installHasTitle
     if stage == 'promoted':
         registered = True
     if not registered:
-        return errors  # prototype 階段：尚未升格是正常的
+        return errors  # prototype/dev 階段：尚未升格是正常的
 
     if not mainRegistered:
         _errF(errors, mainPath,
@@ -523,14 +626,14 @@ def checkIntegrationF(coreStem, uiStem, toolboxClass, uiTree, repoRoot=None,
         _errF(errors, installPath,
               'UI 缺少 WINDOW_TITLE／TITLE_BASE 字串常數，無法驗 install.py 關舊窗一致性')
 
-    # 不得出現每支工具獨立的 install_<tool>.py
-    installDir = os.path.join(root, 'ThRigTools')
-    if os.path.isdir(installDir):
-        for name in sorted(os.listdir(installDir)):
-            if (name.startswith('install_') and name.endswith('.py')
-                    and name != 'install.py'):
-                _errF(errors, os.path.join(installDir, name),
-                      '禁止新增 per-tool 安裝檔，安裝只走共用 install.py')
+    # 升格後 dev wrapper 必須刪除（先跑 thDevUninstallF 移除 dev shelf 按鈕）
+    base = coreStem[2:] if coreStem.startswith('th') else coreStem
+    devWrapper = os.path.join(root, 'ThRigTools', 'dev',
+                              'install_%s.py' % base)
+    if os.path.isfile(devWrapper):
+        _errF(errors, devWrapper,
+              '升格後必須刪除 dev wrapper，並用 thDevUninstallF 移除 dev shelf 按鈕'
+              '（正式安裝只走共用 install.py）')
     return errors
 
 
@@ -559,7 +662,7 @@ def _validateWithRepoI18nF(corePath, uiPath, catalogDir, errors):
 
 
 def checkFilesF(corePath, uiPath=None, repoRoot=None, template=False, prefix=None,
-                stage='auto', catalogDir=None):
+                stage='auto', catalogDir=None, devWrapperPath=None):
     """驗證一組新工具檔案；回傳 error list（空＝PASS）。"""
     errors = []
     root = repoRoot or REPO_DIR
@@ -634,6 +737,17 @@ def checkFilesF(corePath, uiPath=None, repoRoot=None, template=False, prefix=Non
     if keyCount + uiKeyCount == 0:
         errors.append('%s: 找不到任何語意 key literal（tr_key／tr／label_key／title_key 等）'
                       % _relF(corePath))
+    # dev wrapper：模板模式用 --dev-wrapper 指定；實體工具自動檢查
+    # ThRigTools/dev/install_<Name>.py（存在才驗，不存在代表還沒建或已移除）。
+    wrapperPath = devWrapperPath
+    if wrapperPath is None and not template:
+        candidate = os.path.join(root, 'ThRigTools', 'dev',
+                                 'install_%s.py' % base)
+        if os.path.isfile(candidate):
+            wrapperPath = candidate
+    if wrapperPath is not None:
+        wrapperPath = os.path.abspath(wrapperPath)
+        errors.extend(checkDevWrapperF(wrapperPath, coreStem))
     if not template:
         _validateWithRepoI18nF(corePath, uiPath, catDir, errors)
         errors.extend(checkIntegrationF(coreStem, uiStem, toolboxClass, uiTree,
@@ -673,12 +787,15 @@ def mainF(argv=None):
     parser.add_argument('--template', action='store_true',
                         help='模板模式：不查 catalog 是否存在、不查 main/install 註冊')
     parser.add_argument('--catalog-dir', default=None)
+    parser.add_argument('--dev-wrapper', default=None,
+                        help='dev 薄 wrapper 路徑（模板模式通常指 docs/templates/new_tool/install_dev.py）')
     args = parser.parse_args(argv)
     repoRoot = os.path.abspath(args.repo) if args.repo else REPO_DIR
     corePath, uiPath = resolveToolPathsF(args.tool, args.ui, repoRoot=repoRoot)
     errors = checkFilesF(
         corePath, uiPath, repoRoot=repoRoot, template=args.template,
-        prefix=args.prefix, stage=args.stage, catalogDir=args.catalog_dir)
+        prefix=args.prefix, stage=args.stage, catalogDir=args.catalog_dir,
+        devWrapperPath=args.dev_wrapper)
     if errors:
         for error in errors:
             print('ERROR ' + error)

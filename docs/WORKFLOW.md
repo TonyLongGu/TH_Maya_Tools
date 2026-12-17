@@ -3,7 +3,12 @@
 > 給所有在這個專案工作的 AI bot 與人。三段，沒有例外。
 > 本檔只是入口與常數；需要細節時才讀完整版，不要每次動工都整份載入。
 > **新增工具**：先讀 [docs/NEW_TOOL_GUIDE.md](NEW_TOOL_GUIDE.md)（流程、檔案結構、硬規則與模板）
-> 與 [docs/UI_STYLE.md](UI_STYLE.md)（版型、色彩、i18n 與檢查表）。
+> 與 [docs/UI_STYLE.md](UI_STYLE.md)（版型、色彩、i18n 與檢查表）。流程是兩階段：
+> 開發期用 `thShow<Name>WindowF()`＋`ThUiOther` 原型，需要 shelf 按鈕時只在
+> `ThRigTools/dev/install_<Name>.py` 放薄 wrapper（模板 `docs/templates/new_tool/install_dev.py`，
+> 呼叫共用 `ThRigTools/dev/thDevInstall.py` 建立自己的 `DEV <WINDOW_TITLE>` 按鈕），
+> 不改 `main.py`／共用 `install.py`；確認完成升格才註冊正式分頁與 `install.py`、刪 dev wrapper
+> 並用 `thDevUninstallF` 移除 dev shelf 按鈕，再由正式 `install.py` 重建 `TH RIG TOOLS` shelf。
 
 ## 0. 環境常數與 Maya 版本
 

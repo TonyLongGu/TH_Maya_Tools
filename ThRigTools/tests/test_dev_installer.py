@@ -1,0 +1,609 @@
+# -*- coding:utf-8 -*-
+"""開發中工具共用 dev installer（ThRigTools/dev/thDevInstall.py）與薄 wrapper 測試。
+
+全部是純 Python + mock maya／Qt／暫存假 repo，不碰真正 Maya shelf 或既有 session：
+1. 建立／更新／移除自己的 dev shelf 按鈕，重複執行安全、不影響正式 TH RIG TOOLS 按鈕。
+2. shelf command 每次從磁碟 fresh exec helper、重載本工具核心／UI（不靠舊模組或 .pyc），
+   關舊同標題 dev 視窗再開新原型窗。
+3. metadata 自動推導 show 函式／標題、明確覆寫與錯誤訊息；只清本工具模組不快取到 rig。
+4. wrapper 模板薄度、結構、禁止共用 install.py／main.py 被修改，以及模板可在暫存 repo 執行。
+"""
+
+import ast
+import contextlib
+import importlib.util
+import io
+import itertools
+import os
+import runpy
+import shutil
+import sys
+import tempfile
+import types
+import unittest
+
+TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
+TH_TOOLS_DIR = os.path.dirname(TESTS_DIR)
+REPO_DIR = os.path.dirname(TH_TOOLS_DIR)
+DEV_DIR = os.path.join(TH_TOOLS_DIR, 'dev')
+DEV_HELPER = os.path.join(DEV_DIR, 'thDevInstall.py')
+DEV_INIT = os.path.join(DEV_DIR, '__init__.py')
+TEMPLATE_DEV = os.path.join(
+    REPO_DIR, 'docs', 'templates', 'new_tool', 'install_dev.py')
+
+_HELPER_COUNTER = itertools.count(1)
+_MISSING = object()
+_SENTINEL_TITLE = object()
+
+
+def _readF(path):
+    with open(path, 'r', encoding='utf-8') as handle:
+        return handle.read()
+
+
+def _writeF(path, text):
+    parent = os.path.dirname(path)
+    if parent and not os.path.isdir(parent):
+        os.makedirs(parent)
+    with open(path, 'w', encoding='utf-8', newline='\n') as handle:
+        handle.write(text)
+
+
+def _loadHelperF(path=DEV_HELPER):
+    name = 'thDevInstall_test_%d' % next(_HELPER_COUNTER)
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class _FakeMaya(object):
+    """假 maya.cmds／maya.mel：只實作 dev installer 用到的 shelf API。"""
+
+    def __init__(self):
+        self.tabs = {'shelfTab': []}
+        self.buttons = {}
+        self.commands = {}
+        self.deleted = []
+        self.created = []
+        self._serial = 0
+
+    def eval(self, expression):
+        if expression == '$gShelfTopLevel=$gShelfTopLevel':
+            return 'shelfTop'
+        raise AssertionError('unexpected mel.eval: %r' % expression)
+
+    def tabLayout(self, node, **kwargs):
+        if kwargs.get('q') or kwargs.get('query'):
+            if kwargs.get('childArray'):
+                return ['shelfTab']
+            if kwargs.get('selectTab'):
+                return 'shelfTab'
+        raise AssertionError('unexpected tabLayout: %r %r' % (node, kwargs))
+
+    def shelfLayout(self, node, **kwargs):
+        if kwargs.get('q') or kwargs.get('query'):
+            if kwargs.get('childArray'):
+                return list(self.tabs.get(node, []))
+        raise AssertionError('unexpected shelfLayout: %r %r' % (node, kwargs))
+
+    def objectType(self, node):
+        return 'shelfButton' if node in self.commands else 'layout'
+
+    def shelfButton(self, *args, **kwargs):
+        if kwargs.get('q') or kwargs.get('query'):
+            if kwargs.get('command'):
+                return self.commands.get(args[0], '')
+            raise AssertionError('unexpected shelfButton query: %r %r' % (args, kwargs))
+        if args:
+            raise AssertionError('unexpected shelfButton call: %r %r' % (args, kwargs))
+        self._serial += 1
+        name = 'devShelfButton%d' % self._serial
+        self.buttons[name] = dict(kwargs)
+        self.commands[name] = kwargs.get('command', '')
+        for children in self.tabs.values():
+            children.append(name)
+        self.created.append(name)
+        return name
+
+    def deleteUI(self, name):
+        self.deleted.append(name)
+        self.buttons.pop(name, None)
+        self.commands.pop(name, None)
+        for children in self.tabs.values():
+            if name in children:
+                children.remove(name)
+
+    def addExistingButton(self, name, command, annotation='existing'):
+        self.buttons[name] = {'command': command, 'annotation': annotation}
+        self.commands[name] = command
+        self.tabs['shelfTab'].append(name)
+
+    def buttonsWithMarker(self, marker):
+        return [name for name, command in self.commands.items()
+                if marker in command]
+
+
+class _FakeWindow(object):
+    def __init__(self, title):
+        self.title = title
+        self.closed = 0
+        self.deleted = 0
+
+    def windowTitle(self):
+        return self.title
+
+    def close(self):
+        self.closed += 1
+
+    def deleteLater(self):
+        self.deleted += 1
+
+
+class _FakeToolRepo(object):
+    """暫存假 repo：提供 thRigToolsFiles 套件、核心／UI 模組與共用檔 sentinel。"""
+
+    def __init__(self, tool_id='thDevDummyTool', title='Dev Dummy',
+                 version='0.1.0', core_value='core-v1', ui_mark='ui-v1'):
+        self.tool_id = tool_id
+        self.base = tool_id[2:]
+        self.title = title
+        self.tmp = tempfile.mkdtemp(prefix='th_dev_install_')
+        self.root = os.path.join(self.tmp, 'ThRigTools')
+        self.pkg = os.path.join(self.root, 'thRigToolsFiles')
+        os.makedirs(self.pkg)
+        os.makedirs(os.path.join(self.root, 'dev'))
+        os.makedirs(os.path.join(self.pkg, 'rig', 'ui'))
+        self.log_path = os.path.join(self.tmp, 'show.log')
+        self.version = version
+        self.core_path = os.path.join(self.pkg, tool_id + '.py')
+        self.ui_path = os.path.join(self.pkg, tool_id + 'UI.py')
+        self.install_py = os.path.join(self.root, 'install.py')
+        self.main_py = os.path.join(self.pkg, 'rig', 'ui', 'main.py')
+        _writeF(self.install_py, '# shared install.py sentinel\n')
+        _writeF(self.main_py, '# shared main.py sentinel\n')
+        _writeF(os.path.join(self.pkg, '__init__.py'), '# fake package\n')
+        self.write_core(core_value)
+        self.write_ui(ui_mark, title)
+        self._saved_parent = _MISSING
+        self._saved_tool_modules = {}
+        self._saved_path = None
+        self._parent = None
+
+    def write_core(self, value='core-v1', version=None):
+        if version is None:
+            version = self.version
+        _writeF(self.core_path,
+                '__version__ = %r\nVALUE = %r\n' % (version, value))
+
+    def write_ui(self, mark='ui-v1', title=_SENTINEL_TITLE):
+        if title is _SENTINEL_TITLE:
+            title = self.title
+        title_line = '' if title is None else 'WINDOW_TITLE = %r\n' % title
+        source = (
+            '# -*- coding:utf-8 -*-\n'
+            '%s'
+            'LOAD_MARK = %r\n'
+            'from . import %s as core\n\n'
+            'def thShow%sWindowF(parent=None):\n'
+            '    line = "%%s|%%s\\n" %% (LOAD_MARK, core.VALUE)\n'
+            '    with open(%r, "a", encoding="utf-8") as handle:\n'
+            '        handle.write(line)\n'
+            '    return {"mark": LOAD_MARK, "core_value": core.VALUE,\n'
+            '            "title": %r, "version": getattr(core, "__version__", "")}\n\n'
+            'def thClose%sWindowF():\n'
+            '    return None\n'
+        ) % (
+            title_line, mark, self.tool_id, self.base,
+            self.log_path.replace('\\', '/'), title, self.base)
+        _writeF(self.ui_path, source)
+
+    def readLogLines(self):
+        if not os.path.isfile(self.log_path):
+            return []
+        with open(self.log_path, 'r', encoding='utf-8') as handle:
+            return handle.read().splitlines()
+
+    def clearLog(self):
+        if os.path.isfile(self.log_path):
+            os.remove(self.log_path)
+
+    def sharedSnapshot(self):
+        return {
+            'install': _readF(self.install_py),
+            'main': _readF(self.main_py),
+            'files': sorted(
+                os.path.relpath(os.path.join(dirpath, name), self.tmp)
+                for dirpath, dirnames, names in os.walk(self.tmp)
+                for name in names
+                if '__pycache__' not in dirpath and not name.endswith(('.pyc', '.pyo'))
+                and not name.endswith('show.log')
+            ),
+        }
+
+    def __enter__(self):
+        self._saved_parent = sys.modules.get('thRigToolsFiles', _MISSING)
+        self._saved_path = list(sys.path)
+        for name in list(sys.modules):
+            if name.startswith('thRigToolsFiles.' + self.tool_id):
+                self._saved_tool_modules[name] = sys.modules.pop(name)
+        parent = types.ModuleType('thRigToolsFiles')
+        parent.__path__ = [self.pkg]
+        parent.__file__ = os.path.join(self.pkg, '__init__.py')
+        parent.__package__ = 'thRigToolsFiles'
+        sys.modules['thRigToolsFiles'] = parent
+        self._parent = parent
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        for name in list(sys.modules):
+            if name.startswith('thRigToolsFiles.' + self.tool_id):
+                sys.modules.pop(name, None)
+        if self._saved_parent is _MISSING:
+            sys.modules.pop('thRigToolsFiles', None)
+        else:
+            sys.modules['thRigToolsFiles'] = self._saved_parent
+        sys.modules.update(self._saved_tool_modules)
+        if self._saved_path is not None:
+            sys.path[:] = self._saved_path
+        shutil.rmtree(self.tmp, ignore_errors=True)
+        return False
+
+
+class _DevHelperTestBase(unittest.TestCase):
+
+    def setUp(self):
+        self.helper = _loadHelperF()
+        self.repo = _FakeToolRepo()
+        self.repo.__enter__()
+        self.addCleanup(self.repo.__exit__, None, None, None)
+        self.maya = _FakeMaya()
+        self.maya.addExistingButton(
+            'officialButton',
+            '# thRigToolsFiles.rig (marker used by install.py shelf-button dedupe)\n'
+            "print('official')",
+            annotation='TH RIG TOOLS')
+        self.maya.addExistingButton(
+            'otherToolButton', "print('other tool')", annotation='Other Tool')
+        self.helper._mayaF = lambda: (self.maya, self.maya)
+        self.windows = []
+        self._patchQt()
+
+    def _patchQt(self):
+        windows = self.windows
+
+        class _App(object):
+            def topLevelWidgets(self):
+                return list(windows)
+
+        class _QApplication(object):
+            @staticmethod
+            def instance():
+                return _App()
+
+        fake_qt = types.SimpleNamespace(QApplication=_QApplication)
+        self.helper._qtWidgetsF = lambda: fake_qt
+
+
+class TestDevInstallerHelper(_DevHelperTestBase):
+
+    def test_install_creates_dev_button_from_metadata_and_opens_prototype(self):
+        old_dev = _FakeWindow('Dev Dummy v0.0.1')
+        official_win = _FakeWindow('TH RIG TOOLS')
+        other_win = _FakeWindow('Other Tool')
+        self.windows.extend([old_dev, official_win, other_win])
+        before_shared = self.repo.sharedSnapshot()
+
+        result = self.helper.thDevInstallF(
+            self.repo.tool_id, tools_root=self.repo.root)
+
+        self.assertEqual(result['status'], 'ok')
+        self.assertEqual(result['show_func'], 'thShowDevDummyToolWindowF')
+        self.assertEqual(result['title_prefix'], 'Dev Dummy')
+        self.assertEqual(result['shelf_label'], 'DEV Dev Dummy')
+        self.assertEqual(result['closed'], ['Dev Dummy v0.0.1'])
+        self.assertIsNotNone(result['window'])
+        self.assertEqual(self.repo.readLogLines(), ['ui-v1|core-v1'])
+        marker = self.helper.thDevShelfMarkerF(self.repo.tool_id)
+        buttons = self.maya.buttonsWithMarker(marker)
+        self.assertEqual(buttons, [result['button']])
+        flags = self.maya.buttons[result['button']]
+        self.assertEqual(flags['annotation'], 'DEV Dev Dummy')
+        self.assertEqual(flags['sourceType'], 'Python')
+        self.assertEqual(flags['imageOverlayLabel'], '')
+        expected_icon = (
+            self.repo.root.replace('\\', '/')
+            + '/thRigToolsFiles/files/icons/icon.png')
+        self.assertEqual(flags['image'], expected_icon)
+        self.assertEqual(flags['image1'], expected_icon)
+        self.assertEqual(flags['parent'], 'shelfTab')
+        command = flags['command']
+        self.assertIn(marker, command)
+        self.assertIn("TH_DEV_TOOL_ID = 'thDevDummyTool'", command)
+        self.assertIn("TH_DEV_SHOW_FUNC = 'thShowDevDummyToolWindowF'", command)
+        self.assertIn("TH_DEV_INSTALL_FILE = TH_DEV_TOOLS_PATH + '/dev/thDevInstall.py'",
+                      command)
+        self.assertIn("open(TH_DEV_INSTALL_FILE", command)
+        self.assertIn("exec(compile(_thDevSource", command)
+        self.assertIn("'thDevRunF'", command)
+        self.assertNotIn('# thDevInstall tool:', self.maya.commands['officialButton'])
+        # 正式與其他 shelf 按鈕原封不動
+        self.assertIn('officialButton', self.maya.buttons)
+        self.assertIn('otherToolButton', self.maya.buttons)
+        self.assertEqual(self.maya.buttons['officialButton']['annotation'],
+                         'TH RIG TOOLS')
+        self.assertIn("print('other tool')", self.maya.commands['otherToolButton'])
+        # 只關同標題舊 dev 視窗
+        self.assertEqual((old_dev.closed, old_dev.deleted), (1, 1))
+        self.assertEqual((official_win.closed, official_win.deleted), (0, 0))
+        self.assertEqual((other_win.closed, other_win.deleted), (0, 0))
+        # 共用 install.py／main.py 與 repo 檔案沒有被 dev installer 改寫
+        self.assertEqual(self.repo.sharedSnapshot(), before_shared)
+
+    def test_repeated_install_safely_replaces_own_button_once(self):
+        first = self.helper.thDevInstallF(
+            self.repo.tool_id, tools_root=self.repo.root)
+        old_window = _FakeWindow('Dev Dummy v0.1.0')
+        self.windows.append(old_window)
+        second = self.helper.thDevInstallF(
+            self.repo.tool_id, tools_root=self.repo.root)
+
+        marker = self.helper.thDevShelfMarkerF(self.repo.tool_id)
+        buttons = self.maya.buttonsWithMarker(marker)
+        self.assertEqual(buttons, [second['button']])
+        self.assertEqual(first['deleted'], [])
+        self.assertEqual(second['deleted'], [first['button']])
+        self.assertIn(first['button'], self.maya.deleted)
+        self.assertEqual(len(self.maya.created), 2)
+        self.assertEqual(old_window.closed, 1)
+        self.assertEqual(old_window.deleted, 1)
+        self.assertEqual(self.maya.buttons['officialButton']['annotation'],
+                         'TH RIG TOOLS')
+        self.assertEqual(
+            len([name for name, flags in self.maya.buttons.items()
+                 if flags.get('annotation') == 'TH RIG TOOLS']), 1)
+        self.assertEqual(len(self.repo.readLogLines()), 2)
+
+    def test_uninstall_removes_only_own_dev_button_and_is_repeat_safe(self):
+        result = self.helper.thDevInstallF(
+            self.repo.tool_id, tools_root=self.repo.root)
+        dev_window = _FakeWindow('Dev Dummy v0.1.0')
+        self.windows.append(dev_window)
+        self.maya.addExistingButton(
+            'secondDevButton',
+            '# thDevInstall tool: thDevSecondTool\nprint("second")\n',
+            annotation='DEV Second')
+        before_official = self.maya.commands['officialButton']
+
+        uninstalled = self.helper.thDevUninstallF(self.repo.tool_id)
+
+        self.assertEqual(uninstalled['deleted'], [result['button']])
+        self.assertEqual(uninstalled['closed'], ['Dev Dummy v0.1.0'])
+        self.assertEqual(dev_window.closed, 1)
+        self.assertEqual(dev_window.deleted, 1)
+        self.assertEqual(
+            self.maya.buttonsWithMarker(
+                self.helper.thDevShelfMarkerF(self.repo.tool_id)), [])
+        self.assertIn('officialButton', self.maya.buttons)
+        self.assertIn('otherToolButton', self.maya.buttons)
+        self.assertIn('secondDevButton', self.maya.buttons)
+        self.assertEqual(self.maya.commands['officialButton'], before_official)
+        # 重複 uninstall 不報錯、不誤刪
+        again = self.helper.thDevUninstallF(self.repo.tool_id)
+        self.assertEqual(again['deleted'], [])
+        self.assertIn('secondDevButton', self.maya.buttons)
+
+        uninstalled_all = self.helper.thDevUninstallAllF()
+        self.assertEqual(uninstalled_all['deleted'], ['secondDevButton'])
+        self.assertIn('officialButton', self.maya.buttons)
+        self.assertIn('otherToolButton', self.maya.buttons)
+        self.assertEqual(
+            self.maya.buttonsWithMarker('# thDevInstall tool:'), [])
+
+    def test_shelf_command_fresh_execs_helper_and_reloads_latest_modules(self):
+        # shelf command 會從磁碟 fresh exec 這份 helper：把 helper 複製到暫存 repo。
+        temp_helper = os.path.join(self.repo.root, 'dev', 'thDevInstall.py')
+        helper_source = _readF(DEV_HELPER)
+        signature = (
+            'def thDevRunF(tool_id, show_func_name=None, cleanup_title_prefix=None,\n'
+            '              tools_root=None):\n')
+        self.assertIn(signature, helper_source)
+        _writeF(temp_helper, helper_source.replace(
+            signature, signature + "    print('FRESH_HELPER_CODE')\n", 1))
+
+        result = self.helper.thDevInstallF(
+            self.repo.tool_id, tools_root=self.repo.root)
+        command = self.maya.buttons[result['button']]['command']
+        self.assertEqual(self.repo.readLogLines(), ['ui-v1|core-v1'])
+
+        # 同一秒內改檔且維持相同位元組數：fresh loader 仍必須讀到 v2（不靠舊 .pyc）
+        self.repo.write_core('core-v2')
+        self.repo.write_ui('ui-v2')
+        stale_ui = types.ModuleType('thRigToolsFiles.%sUI' % self.repo.tool_id)
+        stale_ui.WINDOW_TITLE = 'Stale Title'
+        stale_ui.thShowDevDummyToolWindowF = lambda: (_ for _ in ()).throw(
+            RuntimeError('stale module used'))
+        stale_ui.__file__ = self.repo.ui_path
+        sys.modules['thRigToolsFiles.%sUI' % self.repo.tool_id] = stale_ui
+
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            exec(compile(command, '<dev-shelf-command>', 'exec'), {})
+        output = buffer.getvalue()
+        self.assertIn('FRESH_HELPER_CODE', output)
+        self.assertIn('[thDevInstall] thDevDummyTool -> thShowDevDummyToolWindowF()',
+                      output)
+        self.assertEqual(self.repo.readLogLines(), ['ui-v1|core-v1', 'ui-v2|core-v2'])
+        self.assertEqual(
+            sys.modules['thRigToolsFiles.' + self.repo.tool_id].VALUE, 'core-v2')
+        self.assertEqual(
+            sys.modules['thRigToolsFiles.' + self.repo.tool_id + 'UI'].LOAD_MARK,
+            'ui-v2')
+
+    def test_metadata_override_and_invalid_metadata_errors(self):
+        custom_window = _FakeWindow('Custom Title v9')
+        self.windows.append(custom_window)
+        result = self.helper.thDevInstallF(
+            self.repo.tool_id,
+            show_func_name='thShowDevDummyToolWindowF',
+            shelf_label='DEV CUSTOM',
+            cleanup_title_prefix='Custom Title',
+            icon='custom/icon.png',
+            tools_root=self.repo.root)
+        self.assertEqual(result['shelf_label'], 'DEV CUSTOM')
+        self.assertEqual(result['title_prefix'], 'Custom Title')
+        flags = self.maya.buttons[result['button']]
+        self.assertEqual(flags['annotation'], 'DEV CUSTOM')
+        self.assertEqual(flags['image'], 'custom/icon.png')
+        self.assertEqual(custom_window.closed, 1)
+
+        created_before = len(self.maya.created)
+        with self.assertRaises(ValueError):
+            self.helper.thDevInstallF('Bad-Id', tools_root=self.repo.root)
+        with self.assertRaises(AttributeError):
+            self.helper.thDevInstallF(
+                self.repo.tool_id, show_func_name='thShowMissingWindowF',
+                tools_root=self.repo.root)
+        self.repo.write_ui('ui-v1', title=None)
+        with self.assertRaises(ValueError):
+            self.helper.thDevInstallF(self.repo.tool_id, tools_root=self.repo.root)
+        self.assertEqual(len(self.maya.created), created_before)
+
+    def test_dev_install_leaves_official_modules_and_other_tools_untouched(self):
+        sentinel_rig = types.ModuleType('thRigToolsFiles.rig')
+        sentinel_other = types.ModuleType('thRigToolsFiles.thOtherTool')
+        other_ui = types.ModuleType('thRigToolsFiles.thOtherToolUI')
+        sys.modules['thRigToolsFiles.rig'] = sentinel_rig
+        sys.modules['thRigToolsFiles.thOtherTool'] = sentinel_other
+        sys.modules['thRigToolsFiles.thOtherToolUI'] = other_ui
+        parent = sys.modules['thRigToolsFiles']
+        parent.rig = sentinel_rig
+        parent.thOtherTool = sentinel_other
+        parent.thOtherToolUI = other_ui
+        self.addCleanup(sys.modules.pop, 'thRigToolsFiles.rig', None)
+        self.addCleanup(sys.modules.pop, 'thRigToolsFiles.thOtherTool', None)
+        self.addCleanup(sys.modules.pop, 'thRigToolsFiles.thOtherToolUI', None)
+        before = self.repo.sharedSnapshot()
+
+        self.helper.thDevInstallF(self.repo.tool_id, tools_root=self.repo.root)
+        self.helper.thDevUninstallF(self.repo.tool_id)
+
+        self.assertIs(sys.modules['thRigToolsFiles.rig'], sentinel_rig)
+        self.assertIs(sys.modules['thRigToolsFiles.thOtherTool'], sentinel_other)
+        self.assertIs(sys.modules['thRigToolsFiles.thOtherToolUI'], other_ui)
+        self.assertIs(parent.rig, sentinel_rig)
+        self.assertIs(parent.thOtherTool, sentinel_other)
+        self.assertIs(parent.thOtherToolUI, other_ui)
+        self.assertEqual(self.repo.sharedSnapshot(), before)
+
+
+class TestDevWrapperTemplate(unittest.TestCase):
+
+    def test_dev_helper_and_wrapper_template_files_exist(self):
+        for path in (DEV_HELPER, DEV_INIT, TEMPLATE_DEV):
+            self.assertTrue(os.path.isfile(path), path)
+        for path in (DEV_HELPER, DEV_INIT, TEMPLATE_DEV):
+            compile(_readF(path), path, 'exec')
+        self.assertTrue(ast.get_docstring(ast.parse(_readF(TEMPLATE_DEV))))
+        self.assertIn('thDevInstallF', _readF(DEV_INIT))
+
+    def test_wrapper_template_is_thin_and_declares_only_helper_call(self):
+        source = _readF(TEMPLATE_DEV)
+        tree = ast.parse(source, TEMPLATE_DEV)
+        body_stmt_count = len([
+            node for node in ast.walk(tree)
+            if isinstance(node, ast.stmt) and node is not tree.body[0]
+        ])
+        self.assertLessEqual(body_stmt_count, 20, 'dev wrapper 模板應保持薄殼')
+        self.assertIn("thDevInstallF('thNewTool')", source)
+        self.assertIn('from dev.thDevInstall import thDevInstallF', source)
+        self.assertNotIn('maya', source.split('"""', 2)[2])
+        self.assertNotIn('shelfButton', source.split('"""', 2)[2])
+        imports = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                imports.extend(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom):
+                imports.append(node.module or '')
+        self.assertEqual(set(imports), {'os', 'sys', 'dev.thDevInstall'})
+        calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)]
+        for node in calls:
+            name = node.func.id if isinstance(node.func, ast.Name) else getattr(
+                node.func, 'attr', None)
+            self.assertIn(name, {
+                'thDevInstallF', 'globals', 'get', 'join', 'dirname', 'abspath',
+                'isdir', 'getcwd', 'replace', 'remove', 'insert',
+                'IOError', 'OSError', 'RuntimeError', 'ValueError',
+            }, 'wrapper 不應直接呼叫 %s' % name)
+
+    def test_wrapper_template_runs_and_calls_helper_with_tool_id(self):
+        tmp = tempfile.mkdtemp(prefix='th_dev_wrapper_')
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        tools_root = os.path.join(tmp, 'ThRigTools')
+        os.makedirs(os.path.join(tools_root, 'thRigToolsFiles'))
+        os.makedirs(os.path.join(tools_root, 'dev'))
+        _writeF(os.path.join(tools_root, 'dev', '__init__.py'), '')
+        wrapper_path = os.path.join(tools_root, 'dev', 'install_NewTool.py')
+        shutil.copyfile(TEMPLATE_DEV, wrapper_path)
+        log_path = os.path.join(tmp, 'wrapper.log')
+        _writeF(os.path.join(tools_root, 'dev', 'thDevInstall.py'), (
+            'def thDevInstallF(*args, **kwargs):\n'
+            '    with open(%r, "w", encoding="utf-8") as handle:\n'
+            '        handle.write(repr((args, kwargs)))\n'
+        ) % log_path.replace('\\', '/'))
+
+        saved_dev = {name: sys.modules.get(name, _MISSING)
+                     for name in ('dev', 'dev.thDevInstall')}
+        saved_path = list(sys.path)
+        try:
+            for name in ('dev', 'dev.thDevInstall'):
+                sys.modules.pop(name, None)
+            runpy.run_path(wrapper_path, run_name='__main__')
+            with open(log_path, 'r', encoding='utf-8') as handle:
+                self.assertEqual(handle.read(), "(('thNewTool',), {})")
+        finally:
+            for name in ('dev', 'dev.thDevInstall'):
+                sys.modules.pop(name, None)
+                if saved_dev[name] is not _MISSING:
+                    sys.modules[name] = saved_dev[name]
+            sys.path[:] = saved_path
+
+    def test_wrapper_cwd_fallback_without_file(self):
+        tmp = tempfile.mkdtemp(prefix='th_dev_wrapper_cwd_')
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        tools_root = os.path.join(tmp, 'ThRigTools')
+        dev_dir = os.path.join(tools_root, 'dev')
+        os.makedirs(os.path.join(tools_root, 'thRigToolsFiles'))
+        os.makedirs(dev_dir)
+        _writeF(os.path.join(dev_dir, '__init__.py'), '')
+        wrapper_path = os.path.join(dev_dir, 'install_NewTool.py')
+        shutil.copyfile(TEMPLATE_DEV, wrapper_path)
+        log_path = os.path.join(tmp, 'wrapper_cwd.log')
+        _writeF(os.path.join(dev_dir, 'thDevInstall.py'), (
+            'def thDevInstallF(*args, **kwargs):\n'
+            '    with open(%r, "w", encoding="utf-8") as handle:\n'
+            '        handle.write(repr(args))\n'
+        ) % log_path.replace('\\', '/'))
+        saved_dev = {name: sys.modules.get(name, _MISSING)
+                     for name in ('dev', 'dev.thDevInstall')}
+        saved_path = list(sys.path)
+        saved_cwd = os.getcwd()
+        try:
+            os.chdir(dev_dir)
+            for name in ('dev', 'dev.thDevInstall'):
+                sys.modules.pop(name, None)
+            exec(compile(_readF(wrapper_path), wrapper_path, 'exec'),
+                 {'__name__': '__main__'})
+            with open(log_path, 'r', encoding='utf-8') as handle:
+                self.assertEqual(handle.read(), "('thNewTool',)")
+        finally:
+            os.chdir(saved_cwd)
+            for name in ('dev', 'dev.thDevInstall'):
+                sys.modules.pop(name, None)
+                if saved_dev[name] is not _MISSING:
+                    sys.modules[name] = saved_dev[name]
+            sys.path[:] = saved_path
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

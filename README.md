@@ -63,9 +63,17 @@ Maya 綁定（rig）與臉部工具集。整包是純 Python，不需要編譯�
 | --- | --- | --- |
 | `ThRigTools/install.py` | 圖示 `icon.png`（annotation `TH RIG TOOLS`） | `ThUiMain`（含五支內建工具；另有啟動 logo 視窗） |
 
-> 五支工具都內建在主工具，shelf 安裝只有 `install.py` 這一個入口：
+> 五支工具都內建在主工具，正式 shelf 安裝只有 `install.py` 這一個入口：
 > 「通用」分頁 → 髮片轉曲線、CV 點平滑、XGen Guide 校正；「動畫」分頁 → 觸手跟隨、觸手波動（位於 Dynamics outliner 之後、平滑動畫曲線之前，預設收起）。
 > 需要獨立視窗時可直接呼叫 `thShowHairCard2CurveWindowF()`／`thShowCurveCVSmoothWindowF()`／`thShowXGenGuideFixWindowF()`／`thShowTentacleSpringWindowF()`／`thShowTentacleWaveWindowF()`。
+>
+> 開發中、尚未升格進主工具的新工具走兩階段流程：開發期在 `ThRigTools/dev/install_<Name>.py`
+> 放薄 wrapper（模板 `docs/templates/new_tool/install_dev.py`，只宣告工具 id 並呼叫共用
+> `ThRigTools/dev/thDevInstall.py`），執行後 shelf 會多一顆這支工具自己的 `DEV <WINDOW_TITLE>`
+> 按鈕並開啟 `ThUiOther` 原型窗；每次按按鈕都會重載最新核心／UI、關舊同標題獨立視窗，不動正式
+> `TH RIG TOOLS` 按鈕或共用 `install.py`，也不修改 `main.py`。確認完成升格時，刪掉 dev wrapper、
+> 在 Maya 執行 `thDevUninstallF('<tool_id>')` 移除 dev 按鈕與舊視窗，再把工具加入 `main.py`／
+> `install.py` 並由正式 `install.py` 重建 shelf；詳細步驟見 `docs/NEW_TOOL_GUIDE.md`。
 
 移除 shelf 按鈕：在 Maya shelf 上對 `TH RIG TOOLS` 按鈕按右鍵選 Delete。
 
@@ -76,7 +84,10 @@ Maya 綁定（rig）與臉部工具集。整包是純 Python，不需要編譯�
 ```
 Th_Maya_Tools/
   ThRigTools/
-    install.py                  主工具安裝檔（唯一 shelf 入口）
+    install.py                  主工具安裝檔（正式唯一 shelf 入口）
+    dev/
+      thDevInstall.py           開發期共用 dev shelf helper（薄 wrapper 呼叫）
+      install_<Name>.py         各開發中工具的薄 wrapper（升格後刪除）
     tests/                      測試（mayapy + unittest）
     thRigToolsFiles/
       rig/                      主工具（core_* 功能模組 + ui/toolboxes_1~6）
@@ -97,13 +108,14 @@ Th_Maya_Tools/
   docs/                         開發文件（導覽、規格、驗收紀錄）
     NEW_TOOL_GUIDE.md           新工具開發流程／規則入口
     UI_STYLE.md                 工具 UI 版型規範
-    templates/new_tool/         新工具可複製骨架（thNewTool.py／thNewToolUI.py）
+    templates/new_tool/         新工具可複製骨架（thNewTool.py／thNewToolUI.py／install_dev.py）
   docs/tools/                   開發輔助腳本（索引產生器、new_tool_check、smoke 腳本）
 ```
 
-新增工具請先讀 [`docs/NEW_TOOL_GUIDE.md`](docs/NEW_TOOL_GUIDE.md)（流程、三檔實況、
+新增工具請先讀 [`docs/NEW_TOOL_GUIDE.md`](docs/NEW_TOOL_GUIDE.md)（兩階段流程、三檔實況、
 模板與交付關卡）與 [`docs/UI_STYLE.md`](docs/UI_STYLE.md)（版型與 i18n 規範）；
-骨架在 `docs/templates/new_tool/`，靜態檢查 `python docs/tools/new_tool_check.py th<Name>`。
+骨架在 `docs/templates/new_tool/`（含開發期薄 wrapper 模板 `install_dev.py`），靜態檢查
+`python docs/tools/new_tool_check.py th<Name>`。
 
 ## 測試
 

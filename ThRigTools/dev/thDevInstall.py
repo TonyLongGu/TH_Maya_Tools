@@ -1,0 +1,496 @@
+# -*- coding:utf-8 -*-
+r"""開發中工具（原型）的共用 dev shelf 安裝 helper（ThRigTools/dev/thDevInstall.py）。
+
+用途
+----
+供 ``ThRigTools/dev/install_<Name>.py`` 這類薄 wrapper 呼叫，負責：
+
+* 在目前 Maya shelf 分頁建立／替換**只有這個 dev 工具自己的** shelf 按鈕
+  （annotation 依 repo 慣例、圖示共用 ``thRigToolsFiles/files/icons/icon.png``）。
+* 每次按按鈕都從磁碟 fresh exec 本檔並重載該工具核心／UI 模組，關掉舊的同標題
+  獨立視窗，再呼叫 UI 模組的 ``thShow<Name>WindowF()`` 開 ``ThUiOther`` 原型窗。
+* 重複執行 wrapper 安全替換自己的舊 dev shelf 按鈕，不會疊按鈕；不動正式
+  ``TH RIG TOOLS`` 按鈕，也不修改 ``ThRigTools/install.py``／``rig/ui/main.py``。
+* 提供 ``thDevUninstallF``／``thDevUninstallAllF`` 移除 dev shelf 按鈕與對應舊視窗。
+
+用法（由薄 wrapper 呼叫，不直接寫在工具程式內）::
+
+    from dev.thDevInstall import thDevInstallF
+    thDevInstallF('thNewTool')
+
+    # 或由 Script Editor 移除 dev shelf 按鈕與舊視窗：
+    from dev.thDevInstall import thDevUninstallF
+    thDevUninstallF('thNewTool')
+
+不做的事
+--------
+* 不註冊正式 shelf 按鈕、不動共用 ``install.py`` 的 ``_TH_INTERNAL_TOOLS``／
+  ``_closeOldWindowsF``，也不改 ``rig/ui/main.py`` 分頁。
+* 不清理整個 ``rig`` 套件或別支工具的快取；只清 ``thRigToolsFiles.<tool_id>`` 與
+  ``thRigToolsFiles.<tool_id>UI``（含父套件屬性），避免污染正式工具。
+* 不把 ``thRigToolsFiles`` 資料夾本身放進 ``sys.path``，一律以套件名稱匯入，不讓
+  ``th<Name>`` 以頂層模組名稱污染 sys.modules。
+* 不在 import 時碰 Maya／Qt；``maya``／PySide 都在函式內延遲載入，方便純 Python
+  以 mock 測試。
+"""
+
+from __future__ import annotations
+
+import importlib
+import importlib.machinery
+import importlib.util
+import os
+import re
+import sys
+
+__all__ = [
+    'thDevInstallF',
+    'thDevRunF',
+    'thDevUninstallF',
+    'thDevUninstallAllF',
+    'thDevFindShelfButtonsF',
+    'thDevShelfMarkerF',
+]
+
+_TOOL_ID_RE = re.compile(r'^th[A-Z][A-Za-z0-9_]*$')
+_DEV_MARKER_PREFIX = '# thDevInstall tool: '
+_DEV_MARKER_RE = re.compile(r'# thDevInstall tool: (th[A-Z][A-Za-z0-9_]*)')
+_SHELF_ICON_PARTS = ('thRigToolsFiles', 'files', 'icons', 'icon.png')
+
+
+# ————————————————————————————————————————————————————————————————————————————————
+# 路徑／環境
+
+def _normalizePathF(path):
+    return os.path.abspath(path).replace('\\', '/')
+
+
+def _validateToolIdF(tool_id):
+    if not isinstance(tool_id, str) or not _TOOL_ID_RE.match(tool_id):
+        raise ValueError(
+            'tool_id must be a core module stem like thNewTool: %r' % (tool_id,))
+    return tool_id
+
+
+def _toolsRootF(tools_root=None):
+    """回傳 ThRigTools 絕對路徑（正斜線）；tools_root 供測試指定暫存 repo。"""
+    if tools_root:
+        root = _normalizePathF(tools_root)
+    else:
+        here = _normalizePathF(__file__)
+        root = _normalizePathF(os.path.dirname(os.path.dirname(here)))
+    if not os.path.isdir(os.path.join(root, 'thRigToolsFiles')):
+        raise IOError(
+            'Cannot find thRigToolsFiles under tools root: %s' % root)
+    return root
+
+
+def _ensureToolsPathF(root):
+    """確保 tools root 在 sys.path 最前面（讓 dev.thDevInstall／thRigToolsFiles 可匯入）。"""
+    root = root.replace('\\', '/')
+    if root in sys.path:
+        sys.path.remove(root)
+    sys.path.insert(0, root)
+    return root
+
+
+def _moduleNamesF(tool_id):
+    core_name = 'thRigToolsFiles.%s' % tool_id
+    return core_name, core_name + 'UI'
+
+
+def _mayaF():
+    try:
+        import maya.cmds as cmds
+        import maya.mel as mel
+    except ImportError as exc:  # pragma: no cover - 只在 Maya 外直接安裝時發生
+        raise RuntimeError(
+            'maya.cmds／maya.mel 無法載入；請在 Maya 內執行 dev installer') from exc
+    return cmds, mel
+
+
+def _qtWidgetsF():
+    """取得 QtWidgets：Maya 2025+ 用 PySide6，舊版退回 PySide2；沒有 Qt 回 None。"""
+    for name in ('PySide6', 'PySide2'):
+        try:
+            return importlib.import_module(name + '.QtWidgets')
+        except ImportError:
+            continue
+    return None
+
+
+# ————————————————————————————————————————————————————————————————————————————————
+# 模組重載與 metadata
+
+def _evictToolModulesF(tool_id):
+    """只清這支工具的核心／UI 模組與父套件屬性，不動 rig 或其他工具。"""
+    core_name, ui_name = _moduleNamesF(tool_id)
+    for mod_name in list(sys.modules):
+        if (mod_name == core_name or mod_name.startswith(core_name + '.')
+                or mod_name == ui_name or mod_name.startswith(ui_name + '.')):
+            sys.modules.pop(mod_name, None)
+    parent = sys.modules.get('thRigToolsFiles')
+    if parent is not None:
+        for attr in (core_name.rsplit('.', 1)[-1], ui_name.rsplit('.', 1)[-1]):
+            if getattr(parent, attr, None) is not None:
+                try:
+                    delattr(parent, attr)
+                except AttributeError:
+                    pass
+
+
+class _FreshSourceLoaderF(importlib.machinery.SourceFileLoader):
+    """直接讀磁碟原始碼 compile 的 loader，不依賴 __pycache__ 的 mtime 快取。
+
+    開發時常在同一秒內改檔又改回相同 byte 數；正常 import 可能拿到舊 .pyc。
+    這裡每次 exec 都重讀原始碼，確保按 shelf 按鈕一定是最新內容。
+    """
+
+    def get_code(self, fullname):
+        source_path = self.get_filename(fullname)
+        source_bytes = self.get_data(source_path)
+        return compile(source_bytes, source_path, 'exec', dont_inherit=True)
+
+
+def _loadFreshModuleF(full_name, file_path, parent):
+    """以 _FreshSourceLoaderF 載入單一模組，登記到 sys.modules 與父套件屬性。"""
+    if not os.path.isfile(file_path):
+        raise ImportError('Cannot find tool module: %s' % file_path)
+    loader = _FreshSourceLoaderF(full_name, file_path)
+    spec = importlib.util.spec_from_file_location(
+        full_name, file_path, loader=loader)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[full_name] = module
+    attr = full_name.rsplit('.', 1)[-1]
+    setattr(parent, attr, module)
+    try:
+        loader.exec_module(module)
+    except Exception:
+        sys.modules.pop(full_name, None)
+        if getattr(parent, attr, None) is module:
+            try:
+                delattr(parent, attr)
+            except AttributeError:
+                pass
+        raise
+    return module
+
+
+def _importFreshUiF(tool_id, root):
+    """清掉本工具核心／UI 快取後從磁碟重載核心與 UI 模組，並驗證來源 repo。"""
+    _evictToolModulesF(tool_id)
+    _ensureToolsPathF(root)
+    importlib.invalidate_caches()
+    expected_dir = os.path.normcase(os.path.abspath(
+        os.path.join(root, 'thRigToolsFiles')))
+    parent = sys.modules.get('thRigToolsFiles')
+    if parent is None:
+        parent = importlib.import_module('thRigToolsFiles')
+    parent_paths = [
+        os.path.normcase(os.path.abspath(path))
+        for path in (getattr(parent, '__path__', None) or [])
+    ]
+    if expected_dir not in parent_paths:
+        raise ImportError(
+            'thRigToolsFiles package is loaded from %r, expected %s; '
+            'check sys.path for another ThRigTools checkout'
+            % (parent_paths, expected_dir))
+    core_name, ui_name = _moduleNamesF(tool_id)
+    _loadFreshModuleF(
+        core_name, os.path.join(expected_dir, tool_id + '.py'), parent)
+    return _loadFreshModuleF(
+        ui_name, os.path.join(expected_dir, tool_id + 'UI.py'), parent)
+
+
+def _defaultShowFuncNameF(tool_id):
+    return 'thShow%sWindowF' % tool_id[2:]
+
+
+def _extractTitlePrefixF(ui_module):
+    if ui_module is None:
+        return None
+    for attr in ('WINDOW_TITLE', 'TITLE_BASE'):
+        value = getattr(ui_module, attr, None)
+        if isinstance(value, str) and value.strip():
+            return value
+    return None
+
+
+def _resolveMetaF(ui_module, tool_id, show_func_name=None,
+                  cleanup_title_prefix=None):
+    show_name = show_func_name or _defaultShowFuncNameF(tool_id)
+    show_func = getattr(ui_module, show_name, None)
+    if not callable(show_func):
+        raise AttributeError(
+            '%sUI 缺少可呼叫的獨立視窗函式 %s（請確認 thShow<Name>WindowF 慣例）'
+            % (tool_id, show_name))
+    title_prefix = cleanup_title_prefix or _extractTitlePrefixF(ui_module)
+    if not isinstance(title_prefix, str) or not title_prefix.strip():
+        raise ValueError(
+            '%sUI 缺少 WINDOW_TITLE／TITLE_BASE 字串常數，無法關閉舊獨立視窗'
+            % tool_id)
+    return show_name, show_func, title_prefix
+
+
+def _loadedTitlePrefixF(tool_id):
+    ui_module = sys.modules.get(_moduleNamesF(tool_id)[1])
+    return _extractTitlePrefixF(ui_module)
+
+
+# ————————————————————————————————————————————————————————————————————————————————
+# 視窗處理
+
+def _closeDevWindowsF(title_prefix, keep=None):
+    """關閉所有標題以 title_prefix 開頭的頂層視窗（ThUiOther 獨立視窗慣例）。
+
+    不碰正式 ThUiMain（標題不是工具標題前綴）或其他工具視窗；沒有 Qt／沒有
+    QApplication 時安全回空清單。任何單一視窗關閉錯誤都不中斷其他清理。
+    """
+    if not title_prefix:
+        return []
+    qt = _qtWidgetsF()
+    if qt is None:
+        return []
+    app_cls = getattr(qt, 'QApplication', None)
+    app = app_cls.instance() if app_cls is not None else None
+    if app is None or not hasattr(app, 'topLevelWidgets'):
+        return []
+    closed = []
+    for widget in list(app.topLevelWidgets()):
+        try:
+            if widget is keep:
+                continue
+            title = widget.windowTitle() or ''
+            if not title.startswith(title_prefix):
+                continue
+            widget.close()
+            widget.deleteLater()
+            closed.append(title)
+        except Exception:
+            continue
+    return closed
+
+
+def _openPrototypeF(ui_module, show_name, show_func, title_prefix):
+    """先關掉同標題舊 dev 窗口，再開新的 ThUiOther 原型窗。"""
+    closed = _closeDevWindowsF(title_prefix)
+    window = show_func()
+    return closed, window
+
+
+# ————————————————————————————————————————————————————————————————————————————————
+# shelf 按鈕
+
+def thDevShelfMarkerF(tool_id):
+    """回傳寫在 shelf 按鈕 command 內、用來辨識這支 dev 工具的專屬 marker。"""
+    tool_id = _validateToolIdF(tool_id)
+    return _DEV_MARKER_PREFIX + tool_id
+
+
+def _findButtonsF(cmds, mel, tool_id=None):
+    """掃所有 shelf 分頁的 shelfButton；有 tool_id 只認該工具 marker，否則全部 dev 按鈕。"""
+    marker = thDevShelfMarkerF(tool_id) if tool_id else _DEV_MARKER_PREFIX
+    shelf = mel.eval('$gShelfTopLevel=$gShelfTopLevel')
+    found = []
+    for tab in cmds.tabLayout(shelf, q=True, childArray=True) or []:
+        for child in cmds.shelfLayout(tab, q=True, childArray=True) or []:
+            try:
+                if cmds.objectType(child) != 'shelfButton':
+                    continue
+                command = cmds.shelfButton(child, q=True, command=True) or ''
+                if marker in command:
+                    found.append((child, command))
+            except Exception:
+                continue
+    return found
+
+
+def thDevFindShelfButtonsF(tool_id):
+    """回傳這支 dev 工具目前掛在 shelf 上的按鈕名稱清單。"""
+    tool_id = _validateToolIdF(tool_id)
+    cmds, mel = _mayaF()
+    return [name for name, _command in _findButtonsF(cmds, mel, tool_id)]
+
+
+def _deleteDevButtonsF(cmds, mel, tool_id=None):
+    found = _findButtonsF(cmds, mel, tool_id)
+    deleted = []
+    for name, _command in found:
+        try:
+            cmds.deleteUI(name)
+            deleted.append(name)
+        except Exception:
+            continue
+    return deleted
+
+
+def _buildShelfCommandF(tool_id, show_func_name, root):
+    """產生按鈕 command：每次按鈕從磁碟 fresh exec 本檔再呼叫 thDevRunF。"""
+    marker = thDevShelfMarkerF(tool_id)
+    tools_path = root.rstrip('/')
+    return (
+        "import os\n"
+        "import sys\n"
+        "# %s\n"
+        "TH_DEV_TOOLS_PATH = %r\n"
+        "TH_DEV_INSTALL_FILE = TH_DEV_TOOLS_PATH + '/dev/thDevInstall.py'\n"
+        "TH_DEV_TOOL_ID = %r\n"
+        "TH_DEV_SHOW_FUNC = %r\n"
+        "if not os.path.exists(TH_DEV_TOOLS_PATH):\n"
+        "    raise IOError('Cannot find: ' + TH_DEV_TOOLS_PATH)\n"
+        "if not os.path.isfile(TH_DEV_INSTALL_FILE):\n"
+        "    raise IOError('Cannot find: ' + TH_DEV_INSTALL_FILE)\n"
+        "if TH_DEV_TOOLS_PATH not in sys.path:\n"
+        "    sys.path.insert(0, TH_DEV_TOOLS_PATH)\n"
+        "with open(TH_DEV_INSTALL_FILE, encoding='utf-8') as _thDevFile:\n"
+        "    _thDevSource = _thDevFile.read()\n"
+        "_thDevNamespace = {'__name__': '_thDevInstallShelf',\n"
+        "                   '__file__': TH_DEV_INSTALL_FILE}\n"
+        "exec(compile(_thDevSource, TH_DEV_INSTALL_FILE, 'exec'), _thDevNamespace)\n"
+        "_thDevNamespace['thDevRunF'](\n"
+        "    TH_DEV_TOOL_ID, TH_DEV_SHOW_FUNC, tools_root=TH_DEV_TOOLS_PATH)\n"
+        % (marker, tools_path, tool_id, show_func_name)
+    )
+
+
+def _defaultIconPathF(root):
+    return '/'.join((root.rstrip('/'),) + _SHELF_ICON_PARTS)
+
+
+def _createShelfButtonF(cmds, mel, tool_id, show_func_name, shelf_label,
+                         icon_path, root):
+    shelf = mel.eval('$gShelfTopLevel=$gShelfTopLevel')
+    parent = cmds.tabLayout(shelf, query=True, selectTab=True)
+    command = _buildShelfCommandF(tool_id, show_func_name, root)
+    return cmds.shelfButton(
+        command=command,
+        annotation=shelf_label,
+        sourceType='Python',
+        imageOverlayLabel='',
+        image=icon_path,
+        image1=icon_path,
+        parent=parent)
+
+
+# ————————————————————————————————————————————————————————————————————————————————
+# 公開 API
+
+def thDevRunF(tool_id, show_func_name=None, cleanup_title_prefix=None,
+              tools_root=None):
+    """shelf 按鈕入口：重載本工具核心／UI → 關舊同標題 dev 視窗 → 開原型窗。"""
+    tool_id = _validateToolIdF(tool_id)
+    root = _toolsRootF(tools_root)
+    ui_module = _importFreshUiF(tool_id, root)
+    show_name, show_func, title_prefix = _resolveMetaF(
+        ui_module, tool_id, show_func_name, cleanup_title_prefix)
+    closed, window = _openPrototypeF(
+        ui_module, show_name, show_func, title_prefix)
+    print('[thDevInstall] %s -> %s() from %s' % (
+        tool_id, show_name, getattr(ui_module, '__file__', '<unknown>')))
+    return {
+        'status': 'ok',
+        'tool_id': tool_id,
+        'show_func': show_name,
+        'title_prefix': title_prefix,
+        'closed': closed,
+        'window': window,
+    }
+
+
+def thDevInstallF(tool_id, show_func_name=None, shelf_label=None,
+                  cleanup_title_prefix=None, icon=None, tools_root=None):
+    """建立／更新這支 dev 工具的 shelf 按鈕、關舊視窗並開 ThUiOther 原型窗。
+
+    tool_id: 核心模組檔名（不含 .py，例 ``thNewTool``）；UI 模組自動推成
+        ``thRigToolsFiles.<tool_id>UI``，預設 show 函式自動推成
+        ``thShow<Name>WindowF``。
+    shelf_label: shelf 按鈕 annotation；預設 ``DEV <WINDOW_TITLE／TITLE_BASE>``。
+    cleanup_title_prefix: 舊獨立視窗標題前綴；預設讀 UI 模組
+        ``WINDOW_TITLE``／``TITLE_BASE``。
+    icon: 圖示路徑；預設共用 ``thRigToolsFiles/files/icons/icon.png``。
+    tools_root: ThRigTools 路徑（測試可指定暫存 repo；預設由本檔位置推算）。
+    """
+    tool_id = _validateToolIdF(tool_id)
+    root = _toolsRootF(tools_root)
+    cmds, mel = _mayaF()
+    ui_module = _importFreshUiF(tool_id, root)
+    show_name, show_func, title_prefix = _resolveMetaF(
+        ui_module, tool_id, show_func_name, cleanup_title_prefix)
+    if shelf_label is None:
+        shelf_label = 'DEV %s' % title_prefix
+    if not isinstance(shelf_label, str) or not shelf_label.strip():
+        raise ValueError('shelf_label must be a non-empty string')
+    icon_path = (icon or _defaultIconPathF(root)).replace('\\', '/')
+    # 只刪自己工具的舊 dev 按鈕（用命令內的專屬 marker 辨識），再建立新按鈕。
+    deleted = _deleteDevButtonsF(cmds, mel, tool_id)
+    button = _createShelfButtonF(
+        cmds, mel, tool_id, show_name, shelf_label, icon_path, root)
+    closed, window = _openPrototypeF(
+        ui_module, show_name, show_func, title_prefix)
+    print('[thDevInstall] installed shelf button %r -> %s()' % (
+        shelf_label, show_name))
+    return {
+        'status': 'ok',
+        'tool_id': tool_id,
+        'shelf_label': shelf_label,
+        'button': button,
+        'deleted': deleted,
+        'show_func': show_name,
+        'title_prefix': title_prefix,
+        'closed': closed,
+        'window': window,
+    }
+
+
+def thDevUninstallF(tool_id, cleanup_title_prefix=None, close_window=True,
+                     tools_root=None):
+    """移除這支工具的 dev shelf 按鈕（只刪自己 marker 的按鈕）並關舊獨立視窗。"""
+    tool_id = _validateToolIdF(tool_id)
+    cmds, mel = _mayaF()
+    deleted = _deleteDevButtonsF(cmds, mel, tool_id)
+    closed = []
+    if close_window:
+        title_prefix = cleanup_title_prefix
+        if not title_prefix:
+            title_prefix = _loadedTitlePrefixF(tool_id)
+        if title_prefix:
+            closed = _closeDevWindowsF(title_prefix)
+    print('[thDevInstall] removed %d dev shelf button(s) for %s' % (
+        len(deleted), tool_id))
+    return {
+        'status': 'ok',
+        'tool_id': tool_id,
+        'deleted': deleted,
+        'closed': closed,
+    }
+
+
+def thDevUninstallAllF(close_windows=True):
+    """移除所有帶 dev marker 的 shelf 按鈕（不清正式 TH RIG TOOLS 按鈕）。"""
+    cmds, mel = _mayaF()
+    found = _findButtonsF(cmds, mel, None)
+    tool_ids = []
+    deleted = []
+    for _name, command in found:
+        match = _DEV_MARKER_RE.search(command)
+        if match and match.group(1) not in tool_ids:
+            tool_ids.append(match.group(1))
+    for name, _command in found:
+        try:
+            cmds.deleteUI(name)
+            deleted.append(name)
+        except Exception:
+            continue
+    closed = []
+    if close_windows:
+        for tool_id in tool_ids:
+            title_prefix = _loadedTitlePrefixF(tool_id)
+            if title_prefix:
+                closed.extend(_closeDevWindowsF(title_prefix))
+    print('[thDevInstall] removed %d dev shelf button(s) total' % len(deleted))
+    return {
+        'status': 'ok',
+        'tool_ids': tool_ids,
+        'deleted': deleted,
+        'closed': closed,
+    }

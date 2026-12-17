@@ -27,6 +27,8 @@ CHECKER_PATH = os.path.join(REPO_DIR, 'docs', 'tools', 'new_tool_check.py')
 TEMPLATE_DIR = os.path.join(REPO_DIR, 'docs', 'templates', 'new_tool')
 TEMPLATE_CORE = os.path.join(TEMPLATE_DIR, 'thNewTool.py')
 TEMPLATE_UI = os.path.join(TEMPLATE_DIR, 'thNewToolUI.py')
+TEMPLATE_DEV = os.path.join(TEMPLATE_DIR, 'install_dev.py')
+DEV_HELPER_PATH = os.path.join(TH_TOOLS_DIR, 'dev', 'thDevInstall.py')
 WIDGETS_PATH = os.path.join(
     TH_TOOLS_DIR, 'thRigToolsFiles', 'rig', 'ui', 'widgets.py')
 GUIDE_PATH = os.path.join(REPO_DIR, 'docs', 'NEW_TOOL_GUIDE.md')
@@ -85,9 +87,10 @@ class TestNewToolTemplate(unittest.TestCase):
     # ------------------------------------------------------------ 模板本身
 
     def test_template_files_exist_and_compile(self):
-        for path in (TEMPLATE_CORE, TEMPLATE_UI, CHECKER_PATH):
+        for path in (TEMPLATE_CORE, TEMPLATE_UI, TEMPLATE_DEV,
+                     CHECKER_PATH, DEV_HELPER_PATH):
             self.assertTrue(os.path.isfile(path), path)
-        for path in (TEMPLATE_CORE, TEMPLATE_UI):
+        for path in (TEMPLATE_CORE, TEMPLATE_UI, TEMPLATE_DEV):
             source = _readF(path)
             compile(source, path, 'exec')
             tree = ast.parse(source, path)
@@ -102,11 +105,13 @@ class TestNewToolTemplate(unittest.TestCase):
     def test_template_passes_checker_and_cli(self):
         errors = self.checker.checkFilesF(
             TEMPLATE_CORE, TEMPLATE_UI, repoRoot=REPO_DIR, template=True,
-            prefix='newtool', stage='prototype')
+            prefix='newtool', stage='prototype',
+            devWrapperPath=TEMPLATE_DEV)
         self.assertEqual(errors, [], errors)
         result = subprocess.run(
             [sys.executable, CHECKER_PATH, TEMPLATE_CORE,
-             '--ui', TEMPLATE_UI, '--template', '--prefix', 'newtool'],
+             '--ui', TEMPLATE_UI, '--template', '--prefix', 'newtool',
+             '--dev-wrapper', TEMPLATE_DEV],
             cwd=REPO_DIR, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding='utf-8', errors='replace')
         self.assertEqual(result.returncode, 0, result.stdout)
@@ -363,11 +368,112 @@ class TestNewToolTemplate(unittest.TestCase):
         errors = self.checker.checkIntegrationF(**kwargs)
         self.assertTrue(any('_closeOldWindowsF' in err for err in errors), errors)
 
-        # 禁止 per-tool installer
+        # 禁止 per-tool installer（ThRigTools 根目錄）
         _writeF(installPath, goodInstall)
         _writeF(os.path.join(tmp, 'ThRigTools', 'install_newTool.py'), '# bad\n')
         errors = self.checker.checkIntegrationF(**kwargs)
         self.assertTrue(any('禁止新增 per-tool 安裝檔' in err for err in errors), errors)
+        os.remove(os.path.join(tmp, 'ThRigTools', 'install_newTool.py'))
+
+        # 升格後殘留 dev 薄 wrapper → 要轉紅
+        devDir = os.path.join(tmp, 'ThRigTools', 'dev')
+        os.makedirs(devDir)
+        leftover = os.path.join(devDir, 'install_NewTool.py')
+        _writeF(leftover, _readF(TEMPLATE_DEV))
+        errors = self.checker.checkIntegrationF(**kwargs)
+        self.assertTrue(any('升格後必須刪除 dev wrapper' in err for err in errors),
+                        errors)
+        os.remove(leftover)
+        errors = self.checker.checkIntegrationF(**kwargs)
+        self.assertEqual(errors, [], errors)
+
+    def test_dev_wrapper_checker_catches_mutations(self):
+        self.assertEqual(
+            self.checker.checkDevWrapperF(TEMPLATE_DEV, 'thNewTool'), [])
+        base = _readF(TEMPLATE_DEV)
+        call = "thDevInstallF('thNewTool')"
+        self.assertIn(call, base)
+        cases = [
+            ('直接 shelfButton', lambda s: s.replace(
+                call, "thDevInstallF('thNewTool')\nshelfButton()"), '不可直接呼叫 shelfButton'),
+            ('工具 id 不一致', lambda s: s.replace(
+                call, "thDevInstallF('thOtherTool')"), '字面工具 id'),
+            ('直接 import maya', lambda s: s + '\nimport maya.cmds\n', '只能 import'),
+            ('直接寫檔 open', lambda s: s.replace(
+                call, "open('x.txt', 'w')\n" + call), '不可直接呼叫 open'),
+            ('直接 exec', lambda s: s.replace(
+                call, "exec('x = 1')\n" + call), '不可直接呼叫 exec'),
+            ('重複呼叫 helper', lambda s: s.replace(
+                call, call + '\n' + call), '恰好呼叫一次'),
+            ('缺少 docstring', lambda s: 'import os\n' + s,
+             '缺少 docstring'),
+        ]
+        for label, mutate, expected in cases:
+            with self.subTest(case=label):
+                tmp = tempfile.mkdtemp(prefix='dev_wrapper_mut_')
+                self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+                path = os.path.join(tmp, 'install_NewTool.py')
+                _writeF(path, mutate(base))
+                errors = self.checker.checkDevWrapperF(path, 'thNewTool')
+                self.assertTrue(errors, '%s 應該被 checker 抓到' % label)
+                self.assertIn(expected, '\n'.join(errors), errors)
+
+    def test_dev_stage_wrapper_validated_and_promoted_rejects_leftover(self):
+        tmp = tempfile.mkdtemp(prefix='new_tool_dev_repo_')
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        toolsDir = os.path.join(tmp, 'ThRigTools')
+        devDir = os.path.join(toolsDir, 'dev')
+        os.makedirs(devDir)
+        os.makedirs(os.path.join(toolsDir, 'thRigToolsFiles', 'rig', 'ui'))
+        _writeF(os.path.join(toolsDir, 'install.py'), '')
+        _writeF(os.path.join(toolsDir, 'thRigToolsFiles', 'rig', 'ui', 'main.py'), '')
+        wrapperPath = os.path.join(devDir, 'install_NewTool.py')
+        _writeF(wrapperPath, _readF(TEMPLATE_DEV))
+
+        keys = [k for _line, k in self.checker.extractKeysF(_readF(TEMPLATE_CORE))]
+        keys += [k for _line, k in self.checker.extractKeysF(_readF(TEMPLATE_UI))]
+        catDir = os.path.join(tmp, 'catalogs')
+        os.makedirs(catDir)
+        values = {key: 'placeholder' for key in keys}
+        values.update({
+            'newtool.core.message.moved_d_objects_fmt': '{p0} {p1}',
+            'newtool.ui.new_tool.running_fmt': '{p0} {p1}',
+            'newtool.ui.new_tool.failed_fmt': '{p0}',
+            'newtool.ui.new_tool.done_fmt': '{p0} {p1}',
+        })
+        for lang in ('zh_TW', 'zh_CN', 'en'):
+            _writeF(os.path.join(catDir, lang + '.json'),
+                    json.dumps(values, ensure_ascii=False))
+
+        errors = self.checker.checkFilesF(
+            TEMPLATE_CORE, TEMPLATE_UI, repoRoot=tmp, template=False,
+            prefix='newtool', stage='prototype', catalogDir=catDir)
+        self.assertEqual(errors, [], errors)
+
+        # dev 期根目錄放 legacy per-tool 安裝檔仍要被抓
+        legacy = os.path.join(toolsDir, 'install_NewTool.py')
+        _writeF(legacy, '# legacy\n')
+        errors = self.checker.checkFilesF(
+            TEMPLATE_CORE, TEMPLATE_UI, repoRoot=tmp, template=False,
+            prefix='newtool', stage='prototype', catalogDir=catDir)
+        self.assertTrue(any('禁止新增 per-tool 安裝檔' in err for err in errors),
+                        errors)
+        os.remove(legacy)
+
+        # dev wrapper 被塞入 Maya 邏輯 → prototype 檢查要轉紅
+        _writeF(wrapperPath, _readF(TEMPLATE_DEV) + '\nimport maya.cmds\n')
+        errors = self.checker.checkFilesF(
+            TEMPLATE_CORE, TEMPLATE_UI, repoRoot=tmp, template=False,
+            prefix='newtool', stage='prototype', catalogDir=catDir)
+        self.assertTrue(any('只能 import' in err for err in errors), errors)
+        _writeF(wrapperPath, _readF(TEMPLATE_DEV))
+
+        # 升格（main/install 完成但 wrapper 還在）→ promoted 要轉紅
+        errors = self.checker.checkFilesF(
+            TEMPLATE_CORE, TEMPLATE_UI, repoRoot=tmp, template=False,
+            prefix='newtool', stage='promoted', catalogDir=catDir)
+        self.assertTrue(any('升格後必須刪除 dev wrapper' in err for err in errors),
+                        errors)
 
 
 class TestWorkflowDocsLinks(unittest.TestCase):
@@ -391,10 +497,14 @@ class TestWorkflowDocsLinks(unittest.TestCase):
                 'docs/WORKFLOW.md',
                 'docs/templates/new_tool/thNewTool.py',
                 'docs/templates/new_tool/thNewToolUI.py',
+                'docs/templates/new_tool/install_dev.py',
+                'ThRigTools/dev/thDevInstall.py',
                 'docs/tools/new_tool_check.py'):
             self.assertIn(required, guide)
         self.assertTrue(os.path.isfile(TEMPLATE_CORE))
         self.assertTrue(os.path.isfile(TEMPLATE_UI))
+        self.assertTrue(os.path.isfile(TEMPLATE_DEV))
+        self.assertTrue(os.path.isfile(DEV_HELPER_PATH))
         self.assertTrue(os.path.isfile(CHECKER_PATH))
         # GUIDE 裡反引號標的具體 repo 路徑必須存在（跳過 <Name> 佔位）
         import re
@@ -420,6 +530,18 @@ class TestWorkflowDocsLinks(unittest.TestCase):
         self.assertNotIn('8. **清空**', waveDoc)
         self.assertTrue(os.path.isfile(
             os.path.join(REPO_DIR, 'docs', 'tools', 'thHairCard2Curve.md')))
+        # 兩階段流程：舊「完全不能有 per-tool 安裝檔／temporary shelf」敘述要改掉，
+        # 且 GUIDE／入口文件要明寫 dev 薄 wrapper 與升格移除。
+        guide = _readF(GUIDE_PATH)
+        importable = _readF(IMPORTABLE_PATH)
+        self.assertIn('ThRigTools/dev/install_<Name>.py', guide)
+        self.assertIn('thDevUninstallF', guide)
+        self.assertIn('install_dev.py', guide)
+        self.assertIn('DEV ', guide)
+        self.assertNotIn('不新增 temporary shelf、不改 `main.py`', guide)
+        self.assertIn('dev', importable.lower())
+        self.assertIn('install_dev.py', importable)
+        self.assertIn('install_dev.py', _readF(README_PATH))
 
 
 if __name__ == '__main__':
