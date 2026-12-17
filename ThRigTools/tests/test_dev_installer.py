@@ -11,6 +11,9 @@
 4. metadata 自動推導 show 函式／標題、明確覆寫與錯誤訊息；只清本工具模組不快取到 rig。
 5. 例外 wrapper 模板薄度、結構（檔頭標明例外用途）、禁止共用 install.py／main.py 被修改，
    以及模板可在暫存 repo 執行。
+6. 乾淨隔離 Python 子程序模擬 Maya Script Editor 直接執行（__main__、無 __package__／
+   __file__、無預先 sys.path）：頂部套件 import 真的執行、真的走到 thDevRunUiF 重載／
+   開窗；移除頂部 bootstrap 的 mutation 必須轉紅。
 """
 
 import ast
@@ -18,9 +21,11 @@ import contextlib
 import importlib.util
 import io
 import itertools
+import json
 import os
 import runpy
 import shutil
+import subprocess
 import sys
 import tempfile
 import types
@@ -34,6 +39,8 @@ DEV_HELPER = os.path.join(DEV_DIR, 'thDevInstall.py')
 DEV_INIT = os.path.join(DEV_DIR, '__init__.py')
 TEMPLATE_DEV = os.path.join(
     REPO_DIR, 'docs', 'templates', 'new_tool', 'install_dev.py')
+TEMPLATE_UI = os.path.join(
+    REPO_DIR, 'docs', 'templates', 'new_tool', 'thNewToolUI.py')
 
 _HELPER_COUNTER = itertools.count(1)
 _MISSING = object()
@@ -697,6 +704,225 @@ class TestDevRunnerHelper(_DevHelperTestBase):
         self.assertEqual((oldDev.closed, oldDev.deleted), (1, 1))
         self.assertEqual((official.closed, official.deleted), (0, 0))
         self.assertEqual((other.closed, other.deleted), (0, 0))
+
+
+def _subprocessPythonExeF():
+    """找真正的 Python 直譯器；Maya GUI 內 sys.executable 是 maya.exe。"""
+    candidates = [sys.executable or '']
+    for name in ('python', 'python3', 'mayapy'):
+        path = shutil.which(name)
+        if path:
+            candidates.append(path)
+    for exe in candidates:
+        if os.path.basename(exe).lower().startswith(('python', 'mayapy')):
+            return exe
+    return None
+
+
+def _templateBootstrapF():
+    source = _readF(TEMPLATE_UI)
+    tree = ast.parse(source, TEMPLATE_UI)
+    for node in tree.body:
+        if not isinstance(node, ast.If):
+            continue
+        testSrc = ast.get_source_segment(source, node.test) or ''
+        if ('__name__' in testSrc and '__main__' in testSrc
+                and '__package__' in testSrc):
+            return ast.get_source_segment(source, node)
+    raise AssertionError('模板 UI 找不到頂部 direct-run bootstrap')
+
+
+def _directUiSourceF(logPath, mark='ui-v1', withBootstrap=True):
+    bootstrap = _templateBootstrapF() if withBootstrap else ''
+    return '\n'.join([
+        bootstrap,
+        "if globals().get('__package__'):",
+        '    from . import thDirectDummy as core',
+        'else:',
+        '    from thRigToolsFiles import thDirectDummy as core',
+        'from thRigToolsFiles.rig.ui.widgets import ThUiToolBox',
+        "WINDOW_TITLE = 'Direct Dummy'",
+        'MARK = %r' % mark,
+        'def thShowDirectDummyWindowF(parent=None):',
+        '    with open(%r, "a", encoding="utf-8") as handle:'
+        % logPath.replace('\\', '/'),
+        "        handle.write('%s|%s\\n' % (MARK, core.VALUE))",
+        "    return {'mark': MARK, 'value': core.VALUE}",
+        'def thCloseDirectDummyWindowF():',
+        '    return None',
+        "if __name__ == '__main__':",
+        '    from dev.thDevInstall import thDevRunUiF',
+        "    thDevRunUiF('thDirectDummy', 'thShowDirectDummyWindowF')",
+        '',
+    ])
+
+
+def _runDirectExecWithDevHelperF(withBootstrap=True):
+    """在乾淨子程序用 __main__／沒有 __package__／沒有 __file__ 直譯 UI 檔。
+
+    真的把 repo 裡的 ThRigTools/dev/thDevInstall.py 複製進假 repo，因此測到
+    「頂部套件 import → 尾端 thDevRunUiF → fresh reload 核心／UI → 開窗呼叫」全鏈。
+    """
+    pythonExe = _subprocessPythonExeF()
+    if not pythonExe:
+        raise unittest.SkipTest('找不到可用 Python 子程序直譯器')
+    tmp = tempfile.mkdtemp(prefix='dev_installer_direct_')
+    try:
+        toolsRoot = os.path.join(tmp, 'ThRigTools')
+        pkgDir = os.path.join(toolsRoot, 'thRigToolsFiles')
+        rigUiDir = os.path.join(pkgDir, 'rig', 'ui')
+        devDir = os.path.join(toolsRoot, 'dev')
+        neutralCwd = os.path.join(tmp, 'neutral_cwd')
+        for folder in (pkgDir, rigUiDir, devDir, neutralCwd):
+            os.makedirs(folder, exist_ok=True)
+        _writeF(os.path.join(pkgDir, '__init__.py'), '# fake package\n')
+        _writeF(os.path.join(pkgDir, 'rig', '__init__.py'), '# fake rig\n')
+        _writeF(os.path.join(rigUiDir, '__init__.py'), '# fake rig.ui\n')
+        _writeF(os.path.join(rigUiDir, 'widgets.py'), (
+            'for _name in (\n'
+            "        'QtCore', 'QtWidgets', 'ThUiConfig', 'ThUiDoubleSpinBox',\n"
+            "        'ThUiFieldLabel', 'ThUiFormLayout', 'ThUiLabelAnnotation',\n"
+            "        'ThUiOther', 'ThUiSeparationLine', 'ThUiToolBox'):\n"
+            '    globals()[_name] = type(_name, (object,), {})\n'
+            'for _name in (\n'
+            "        'bindCallback', 'setKeyText', 'thTrLabelF',\n"
+            "        'thUiButtonRowF', 'thUiSectionF', 'tr'):\n"
+            '    globals()[_name] = lambda *args, **kwargs: None\n'
+        ))
+        _writeF(os.path.join(devDir, '__init__.py'), _readF(DEV_INIT))
+        _writeF(os.path.join(devDir, 'thDevInstall.py'), _readF(DEV_HELPER))
+        corePath = os.path.join(pkgDir, 'thDirectDummy.py')
+        uiPath = os.path.join(pkgDir, 'thDirectDummyUI.py')
+        logPath = os.path.join(tmp, 'show.log')
+        coreV1 = '__version__ = "1.0.0"\nVALUE = "core-v1"\n'
+        coreV2 = '__version__ = "1.0.0"\nVALUE = "core-v2"\n'
+        _writeF(corePath, coreV1)
+        uiV1 = _directUiSourceF(logPath, 'ui-v1', withBootstrap)
+        uiV2 = _directUiSourceF(logPath, 'ui-v2', withBootstrap)
+        _writeF(uiPath, uiV1)
+        uiV1Path = os.path.join(tmp, 'ui_v1.txt')
+        uiV2Path = os.path.join(tmp, 'ui_v2.txt')
+        coreV2Path = os.path.join(tmp, 'core_v2.txt')
+        _writeF(uiV1Path, uiV1)
+        _writeF(uiV2Path, uiV2)
+        _writeF(coreV2Path, coreV2)
+        driverPath = os.path.join(tmp, 'driver.py')
+        resultPath = os.path.join(tmp, 'result.json')
+        _writeF(driverPath, (
+            'import json, os, sys, traceback, types\n'
+            '(tools_root, core_path, ui_path, log_path, ui_v1_path,\n'
+            ' ui_v2_path, core_v2_path, result_path) = sys.argv[1:9]\n'
+            'result = {\n'
+            '    "before_path": [p for p in sys.path if "ThRigTools" in p],\n'
+            '    "before_modules": [n for n in sys.modules if n == "thRigToolsFiles" or n.startswith("thRigToolsFiles.") or n == "dev" or n.startswith("dev.")],\n'
+            '}\n'
+            'maya = types.ModuleType("maya")\n'
+            'cmds = types.ModuleType("maya.cmds")\n'
+            'mel = types.ModuleType("maya.mel")\n'
+            'cmds.cmdScrollFieldExecuter = lambda ctrl, **kw: (ui_path if (kw.get("q") or kw.get("query")) and kw.get("filename") else "")\n'
+            'def mel_eval(expr):\n'
+            '    if expr == "$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter":\n'
+            '        return "cmdScrollFieldExecuter1"\n'
+            '    if expr == "getCurrentExecuterFilename()":\n'
+            '        return ui_path\n'
+            '    raise RuntimeError("unexpected mel.eval: %r" % (expr,))\n'
+            'mel.eval = mel_eval\n'
+            'maya.cmds = cmds\n'
+            'maya.mel = mel\n'
+            'sys.modules["maya"] = maya\n'
+            'sys.modules["maya.cmds"] = cmds\n'
+            'sys.modules["maya.mel"] = mel\n'
+            'namespace = {"__name__": "__main__"}\n'
+            'def read_log():\n'
+            '    if not os.path.isfile(log_path):\n'
+            '        return []\n'
+            '    with open(log_path, encoding="utf-8") as handle:\n'
+            '        return handle.read().splitlines()\n'
+            'def read_text(path):\n'
+            '    with open(path, encoding="utf-8") as handle:\n'
+            '        return handle.read()\n'
+            'def write_text(path, text):\n'
+            '    with open(path, "w", encoding="utf-8", newline="\\n") as handle:\n'
+            '        handle.write(text)\n'
+            'try:\n'
+            '    exec(compile(read_text(ui_v1_path), "<maya console>", "exec"), namespace)\n'
+            '    result["error1"] = None\n'
+            'except BaseException:\n'
+            '    result["error1"] = traceback.format_exc()\n'
+            'result["log_after_1"] = read_log()\n'
+            'result["core_file"] = getattr(sys.modules.get("thRigToolsFiles.thDirectDummy"), "__file__", None)\n'
+            'result["ui_file"] = getattr(sys.modules.get("thRigToolsFiles.thDirectDummyUI"), "__file__", None)\n'
+            'result["package_file"] = getattr(sys.modules.get("thRigToolsFiles"), "__file__", None)\n'
+            'result["syspath_after_1"] = list(sys.path)\n'
+            '# 同一秒內改檔且改回相同大小：重跑必須 fresh reload 最新核心／UI\n'
+            'write_text(core_path, read_text(core_v2_path))\n'
+            'write_text(ui_path, read_text(ui_v2_path))\n'
+            'try:\n'
+            '    exec(compile(read_text(ui_v2_path), "<maya console>", "exec"), namespace)\n'
+            '    result["error2"] = None\n'
+            'except BaseException:\n'
+            '    result["error2"] = traceback.format_exc()\n'
+            'result["log_after_2"] = read_log()\n'
+            'result["core_value_2"] = getattr(sys.modules.get("thRigToolsFiles.thDirectDummy"), "VALUE", None)\n'
+            'result["ui_mark_2"] = getattr(sys.modules.get("thRigToolsFiles.thDirectDummyUI"), "MARK", None)\n'
+            'result["syspath_after_2"] = list(sys.path)\n'
+            'with open(result_path, "w", encoding="utf-8") as handle:\n'
+            '    json.dump(result, handle, ensure_ascii=False, indent=2)\n'
+        ))
+        env = dict(os.environ)
+        env.pop('PYTHONPATH', None)
+        env['PYTHONIOENCODING'] = 'utf-8'
+        proc = subprocess.run(
+            [pythonExe, '-I', driverPath, toolsRoot, corePath, uiPath,
+             logPath, uiV1Path, uiV2Path, coreV2Path, resultPath],
+            cwd=neutralCwd, env=env, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT, text=True, encoding='utf-8',
+            errors='replace', timeout=45)
+        if not os.path.isfile(resultPath):
+            raise AssertionError(
+                'direct-run 子程序沒有寫出結果（returncode=%r）：\n%s'
+                % (proc.returncode, proc.stdout))
+        with open(resultPath, 'r', encoding='utf-8') as handle:
+            result = json.load(handle)
+        result['_root'] = toolsRoot
+        result['_output'] = proc.stdout
+        return result
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+class TestDirectRunFreshInterpreter(unittest.TestCase):
+
+    def test_direct_exec_ui_with_real_dev_runner_clean_sys_path_and_reload(self):
+        result = _runDirectExecWithDevHelperF(withBootstrap=True)
+        self.assertEqual(result['before_path'], [], result)
+        self.assertEqual(result['before_modules'], [], result)
+        self.assertIsNone(result['error1'], result['_output'])
+        self.assertIsNone(result['error2'], result['_output'])
+        self.assertEqual(result['log_after_1'], ['ui-v1|core-v1'])
+        self.assertEqual(
+            result['log_after_2'], ['ui-v1|core-v1', 'ui-v2|core-v2'])
+        self.assertEqual(result['core_value_2'], 'core-v2')
+        self.assertEqual(result['ui_mark_2'], 'ui-v2')
+        for key in ('core_file', 'ui_file', 'package_file'):
+            self.assertTrue(result[key], result)
+            self.assertIn(result['_root'].replace('\\', '/').lower(),
+                          result[key].replace('\\', '/').lower(), result)
+        # sys.path 只留一份 repo root（bootstrap 與 dev helper 正規化去重）
+        normRoot = os.path.normcase(os.path.normpath(result['_root']))
+        rootEntries = [
+            p for p in result['syspath_after_2']
+            if os.path.normcase(os.path.normpath(p)) == normRoot
+        ]
+        self.assertEqual(len(rootEntries), 1, result['syspath_after_2'])
+
+    def test_direct_exec_negative_without_bootstrap_fails_before_footer(self):
+        result = _runDirectExecWithDevHelperF(withBootstrap=False)
+        self.assertEqual(result['before_path'], [], result)
+        self.assertIsNotNone(result['error1'], result)
+        self.assertIn('ModuleNotFoundError', result['error1'])
+        self.assertEqual(result['log_after_1'], [])
+        self.assertIsNone(result['core_file'], result)
 
 
 class TestDevWrapperTemplate(unittest.TestCase):

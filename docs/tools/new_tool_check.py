@@ -50,8 +50,11 @@
      ``if __name__ == '__main__':`` 守衛，內含
      ``from dev.thDevInstall import thDevRunUiF`` 與字面 tool id／show 函式的共用呼叫；
      ``thDevRunUiF`` 不得在守衛外被呼叫（正常 import 不執行）；檔頭要有 Script Editor
-     無 ``__file__`` 時用的 bootstrap（``__name__ == '__main__' and not __package__`` 守衛、
-     cmdScrollFieldExecuter／$gLastFocusedCommandExecuter）。
+     無 ``__file__`` 時用的 bootstrap（``__name__ == '__main__'`` 且
+     ``not globals().get('__package__')`` 守衛、cmdScrollFieldExecuter／
+     $gLastFocusedCommandExecuter／getCurrentExecuterFilename、把 repo root 插入 sys.path），
+     且 bootstrap 必須排在所有 ``thRigToolsFiles``／相對匯入之前（否則頂部核心 import
+     會在 sys.path 設定前先失敗）。
   9. dev wrapper（可選例外）：``ThRigTools/dev/install_<Name>.py``（模板
      ``docs/templates/new_tool/install_dev.py``）必須是薄 wrapper：只 import os／sys／
      dev.thDevInstall、只有一個呼叫 thDevInstallF('<tool_id>')、不得直接碰 Maya／Qt／
@@ -416,6 +419,15 @@ def _referencesMainNameF(test):
     return '__name__' in names and '__main__' in constants
 
 
+def _testMentionsPackageF(test):
+    names = {node.id for node in ast.walk(test) if isinstance(node, ast.Name)}
+    constants = {
+        node.value for node in ast.walk(test)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str)
+    }
+    return '__package__' in names or '__package__' in constants
+
+
 def checkDirectRunF(source, tree, path, errors, toolId, showName):
     """驗證 UI 檔尾端 direct-run 段（新工具標準機制，沒有 install_dev wrapper 也必須有）。
 
@@ -424,7 +436,9 @@ def checkDirectRunF(source, tree, path, errors, toolId, showName):
       tool id（與 show 函式，若有填）呼叫；``thDevRunUiF`` 不得在守衛外被呼叫，正常 import
       不會執行。
     * 有 ``from dev.thDevInstall import thDevRunUiF`` 共用 helper 匯入。
-    * 檔頭有 Script Editor 無 ``__file__`` 時用的 bootstrap 守衛與 cmdScrollFieldExecuter。
+    * 檔頭有 Script Editor 無 ``__file__`` 時用的 bootstrap 守衛與 cmdScrollFieldExecuter，
+      以 ``globals().get('__package__')`` 安全判斷、把 repo root 插入 sys.path，且必須排在
+      任何 thRigToolsFiles／相對匯入之前。
     """
     result = errors
     mainGuards = []
@@ -432,9 +446,7 @@ def checkDirectRunF(source, tree, path, errors, toolId, showName):
     for node in tree.body:
         if not isinstance(node, ast.If) or not _referencesMainNameF(node.test):
             continue
-        testNames = {sub.id for sub in ast.walk(node.test)
-                     if isinstance(sub, ast.Name)}
-        if '__package__' in testNames:
+        if _testMentionsPackageF(node.test):
             bootstrapGuards.append(node)
         else:
             mainGuards.append(node)
@@ -505,7 +517,7 @@ def checkDirectRunF(source, tree, path, errors, toolId, showName):
     if not bootstrapGuards:
         _errF(result, path,
               'UI 缺少 Script Editor 直接執行 bootstrap（'
-              'if __name__ == __main__ and not __package__ 守衛）')
+              "if __name__ == '__main__' and not globals().get('__package__') 守衛）")
     else:
         hasCmdScroll = any(
             isinstance(sub, ast.Call)
@@ -515,9 +527,57 @@ def checkDirectRunF(source, tree, path, errors, toolId, showName):
         if not hasCmdScroll:
             _errF(result, path,
                   'UI direct-run bootstrap 需呼叫 cmdScrollFieldExecuter 取得 Script Editor 分頁檔名')
+        hasPathInsert = any(
+            isinstance(sub, ast.Call)
+            and _funcNameF(sub.func) == 'insert'
+            and isinstance(sub.func, ast.Attribute)
+            and isinstance(sub.func.value, ast.Attribute)
+            and sub.func.value.attr == 'path'
+            for guard in bootstrapGuards for sub in ast.walk(guard)
+        )
+        if not hasPathInsert:
+            _errF(result, path,
+                  'UI direct-run bootstrap 需把 repo 的 ThRigTools 插入 sys.path')
+        for guard in bootstrapGuards:
+            testSrc = ast.get_source_segment(source, guard.test) or ''
+            if 'globals(' not in testSrc:
+                _errF(result, path,
+                      "UI direct-run bootstrap 需用 globals().get('__package__') 安全判斷"
+                      '（直接執行時 __package__ 可能不存在）',
+                      getattr(guard, 'lineno', None))
+                break
+        guardSrc = '\n'.join(
+            ast.get_source_segment(source, guard) or ''
+            for guard in bootstrapGuards)
+        if '__file__' not in guardSrc:
+            _errF(result, path,
+                  'UI direct-run bootstrap 需優先使用 __file__（runpy／exec 帶入時）')
     if '$gLastFocusedCommandExecuter' not in source:
         _errF(result, path,
               'UI direct-run bootstrap 需以 $gLastFocusedCommandExecuter 找目前 Script Editor')
+    # bootstrap 必須在所有 thRigToolsFiles／相對匯入之前：否則頂部核心 import 會在
+    # sys.path 設定前先失敗（ModuleNotFoundError: No module named 'th<Name>'）。
+    packageImportLines = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            module = node.module or ''
+            if node.level > 0 or module == 'thRigToolsFiles' \
+                    or module.startswith('thRigToolsFiles.'):
+                packageImportLines.append(node.lineno)
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == 'thRigToolsFiles' \
+                        or alias.name.startswith('thRigToolsFiles.'):
+                    packageImportLines.append(node.lineno)
+    if bootstrapGuards and packageImportLines:
+        firstBootstrapLine = min(guard.lineno for guard in bootstrapGuards)
+        firstPackageImportLine = min(packageImportLines)
+        if firstBootstrapLine > firstPackageImportLine:
+            _errF(result, path,
+                  'UI direct-run bootstrap 必須排在所有 thRigToolsFiles／相對匯入之前'
+                  '（實際 bootstrap 在 line %d，套件匯入在 line %d）'
+                  % (firstBootstrapLine, firstPackageImportLine),
+                  firstBootstrapLine)
     return result
 
 

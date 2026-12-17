@@ -5,10 +5,12 @@ r"""開發中工具（原型）的共用 dev runner／shelf 安裝 helper（ThRi
 ----------------------------------
 新工具開發預設不新增安裝檔：核心 ``th<Name>.py`` 與 UI ``th<Name>UI.py`` 放進
 ``ThRigTools/thRigToolsFiles/``，在 Maya Script Editor「File > Open Script」開啟 UI 檔後
-執行整份檔案。UI 檔尾端 ``if __name__ == '__main__':`` 段呼叫 ``thDevRunUiF``（內部走
-``thDevRunF``）：從磁碟 fresh exec／import 本工具核心／UI 模組，只清這支工具相關模組
-快取並重載 i18n catalog，關掉舊的同標題獨立視窗，必要時初始化 UI，再呼叫 UI 模組的
-``thShow<Name>WindowF()`` 開 ``ThUiOther`` 原型窗；不建立任何 shelf 按鈕。
+執行整份檔案。UI 檔最前面會先以 direct-run bootstrap 把 repo 的 ``ThRigTools`` 加進
+``sys.path``（必須早於頂部核心／widgets import），尾端 ``if __name__ == '__main__':``
+段呼叫 ``thDevRunUiF``（內部走 ``thDevRunF``）：從磁碟 fresh exec／import 本工具核心／
+UI 模組，只清這支工具相關模組快取並重載 i18n catalog，關掉舊的同標題獨立視窗，必要時
+初始化 UI，再呼叫 UI 模組的 ``thShow<Name>WindowF()`` 開 ``ThUiOther`` 原型窗；不建立
+任何 shelf 按鈕。
 
 例外路徑（要把個別 UI 做成獨立安裝檔分享給別人，或需要 dev shelf 按鈕時才用）
 ----------------------------------------------------------------------------
@@ -111,8 +113,11 @@ def _toolsRootF(tools_root=None):
 def _ensureToolsPathF(root):
     """確保 tools root 在 sys.path 最前面（讓 dev.thDevInstall／thRigToolsFiles 可匯入）。"""
     root = root.replace('\\', '/')
-    if root in sys.path:
-        sys.path.remove(root)
+    norm = os.path.normcase(os.path.normpath(root))
+    for index in range(len(sys.path) - 1, -1, -1):
+        entry = sys.path[index]
+        if entry and os.path.normcase(os.path.normpath(entry)) == norm:
+            sys.path.pop(index)
     sys.path.insert(0, root)
     return root
 

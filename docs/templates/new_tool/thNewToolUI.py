@@ -12,9 +12,11 @@ r"""新工具 UI 骨架（thNewToolUI）：ThUiOther 獨立小視窗 ＋ 可併�
 ``ThRigTools/thRigToolsFiles/thNewTool.py``、本檔複製到
 ``ThRigTools/thRigToolsFiles/thNewToolUI.py``，在 Maya Script Editor 以
 ``File > Open Script`` 開啟本檔後，於 Python 分頁按 ``Ctrl+Enter``／Execute 執行整份
-檔案。尾端 dev run 段會呼叫共用 ``ThRigTools/dev/thDevInstall.py`` 的 ``thDevRunUiF``
-（內部走 ``thDevRunF``），重載本工具核心／UI、必要時初始化 UI、關舊同標題視窗再開
-``ThUiOther`` 原型窗；正常被 main.py import 時檔頭 bootstrap 與尾端都不會執行。
+檔案。檔頭 bootstrap 會在頂部核心／widgets import **之前**用 ``__file__`` 或 Script
+Editor 分頁檔名找到 repo 並把 ``ThRigTools`` 加進 ``sys.path``；尾端 dev run 段呼叫
+共用 ``ThRigTools/dev/thDevInstall.py`` 的 ``thDevRunUiF``（內部走 ``thDevRunF``），
+重載本工具核心／UI、必要時初始化 UI、關舊同標題視窗再開 ``ThUiOther`` 原型窗；正常被
+main.py import 時檔頭 bootstrap 與尾端都不會執行。
 
 用法
 ----
@@ -57,33 +59,60 @@ B) 確認後升格主工具列（若例外建過 dev wrapper 先刪掉並用 thD
 * 所有文字走語意 key ``newtool.ui.*``，三語 JSON catalog 同步加 key；不硬寫中文。
 """
 
-# Maya Script Editor 直接執行本檔時沒有 __package__／__file__；先用目前 Script
-# Editor 分頁的檔名把 repo 的 ThRigTools 加入 sys.path，讓套件匯入與尾端共用
-# dev runner 可用。所有路徑驗證／重載／開窗仍由 ThRigTools/dev/thDevInstall.py 負責。
-if __name__ == '__main__' and not __package__:  # pragma: no cover - 只在 Maya Script Editor 直接執行
-    import maya.cmds as _thDevCmds
-    import maya.mel as _thDevMel
+# 直接執行（Maya Script Editor File > Open Script／runpy）時沒有 package，必須在
+# 任何 thRigToolsFiles 匯入之前先把 repo 的 ThRigTools 加進 sys.path；正常被
+# main.py import 時這段不執行。所有驗證／重載／開窗仍在 dev/thDevInstall.py。
+if __name__ == '__main__' and not globals().get('__package__'):
     import os as _thDevOs
     import sys as _thDevSys
-    _thDevCtrl = _thDevMel.eval(
-        '$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter')
-    _thDevFile = globals().get('__file__')
-    if not _thDevFile and _thDevCtrl:
-        _thDevFile = _thDevCmds.cmdScrollFieldExecuter(
-            _thDevCtrl, q=True, filename=True)
-    if _thDevFile and _thDevOs.path.isfile(_thDevFile):
-        _thDevRoot = _thDevOs.path.dirname(_thDevOs.path.dirname(
-            _thDevOs.path.abspath(_thDevFile)))
-        if _thDevRoot not in _thDevSys.path:
+
+    def _thDevFindUiFileF():
+        path = globals().get('__file__')
+        if path:
+            return path
+        try:
+            import maya.cmds as cmds
+            import maya.mel as mel
+            ctrl = mel.eval(
+                '$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter')
+            if ctrl:
+                path = cmds.cmdScrollFieldExecuter(
+                    ctrl, q=True, filename=True)
+            if not path:
+                path = mel.eval('getCurrentExecuterFilename()')
+        except Exception:
+            return None
+        return path
+
+    _thDevFile = _thDevFindUiFileF()
+    if _thDevFile:
+        _thDevDir = _thDevOs.path.dirname(_thDevOs.path.abspath(_thDevFile))
+        _thDevRoot = _thDevDir
+        while _thDevRoot:
+            if (_thDevOs.path.isdir(
+                    _thDevOs.path.join(_thDevRoot, 'thRigToolsFiles'))
+                    and _thDevOs.path.isdir(
+                        _thDevOs.path.join(_thDevRoot, 'dev'))):
+                break
+            _thDevParent = _thDevOs.path.dirname(_thDevRoot)
+            _thDevRoot = _thDevParent if _thDevParent != _thDevRoot else ''
+        _thDevNorm = _thDevOs.path.normcase(_thDevRoot)
+        if _thDevRoot and not any(
+                _thDevOs.path.normcase(_thDevOs.path.normpath(p)) == _thDevNorm
+                for p in _thDevSys.path if p):
             _thDevSys.path.insert(0, _thDevRoot)
 
-try:  # 以套件成員載入（建議）
+if globals().get('__package__'):
     from . import thNewTool as nt
-except ImportError:  # 直接執行或 sys.path 指到 ThRigTools 時
+else:  # 直接執行：上方 bootstrap 已把 repo 的 ThRigTools 加進 sys.path
     try:
         from thRigToolsFiles import thNewTool as nt
-    except ImportError:  # 以頂層模組載入（sys.path 指到 thRigToolsFiles）
-        import thNewTool as nt
+    except ImportError as _thDevImportErr:
+        raise ImportError(
+            '無法匯入 thRigToolsFiles.thNewTool。\n'
+            '直接執行時請在 Maya Script Editor 用 File > Open Script 開啟本檔'
+            '（讓分頁與檔案關聯），或先把 ThRigTools 資料夾加入 sys.path。\n'
+            '原始錯誤：%s' % (_thDevImportErr,)) from _thDevImportErr
 
 try:
     from thRigToolsFiles.rig.ui.widgets import (
