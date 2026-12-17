@@ -28,7 +28,7 @@
 
 | 檔案 | 角色 | 必要內容 |
 |---|---|---|
-| `ThRigTools/thRigToolsFiles/th<Name>.py` | 核心腳本 | 只 import `maya.cmds`／`maya.api.OpenMaya`、標準庫與 `i18n.tr`；不 import Qt／PySide，也不 import `rig`。模組開頭 docstring 寫「用途／用法／不做的事」，有 `__version__`、`__all__`、公開 `th...F` API；會改場景的入口用 `cmds.undoInfo(openChunk=True, chunkName=...)`／`finally: closeChunk=True`；回傳可測試的結果 dict。 |
+| `ThRigTools/thRigToolsFiles/th<Name>.py` | 核心腳本 | 只 import `maya.cmds`／`maya.api.OpenMaya`、標準庫、`i18n.tr` 與非 UI 共用套件 `thRigToolsFiles.shared`（共用 helper 只能從這裡取，不可複製進工具）；不 import Qt／PySide，也不 import `rig`。模組開頭 docstring 寫「用途／用法／不做的事」，有 `__version__`、`__all__`、公開 `th...F` API；會改場景的入口用 `cmds.undoInfo(openChunk=True, chunkName=...)`／`finally: closeChunk=True`；回傳可測試的結果 dict。 |
 | `ThRigTools/thRigToolsFiles/th<Name>UI.py` | UI 檔 | 只從 `thRigToolsFiles.rig.ui.widgets` 取框架元件，呼叫同一套 `thUiSectionF`／`ThUiFormLayout`／`ThUiFieldLabel`／`ThUiSeparationLine`／`thUiButtonRowF`；提供 `ThUiToolBox<Name>(ThUiToolBox)`、`thShow<Name>WindowF(parent=None)`、`thClose<Name>WindowF()`，`__all__` 列出這三個名字，並有 `WINDOW_TITLE`／`TITLE_BASE` 常數供獨立視窗標題與 dev/正式 installer 關舊窗。 |
 | `ThRigTools/dev/install_<Name>.py` | **開發期**薄 wrapper | 從 `docs/templates/new_tool/install_dev.py` 複製，只做路徑設定與 `thDevInstallF('<tool_id>')`；不複製 shelf／重載邏輯、不 import Maya／Qt、不改共用 `install.py`／`main.py`。升格後刪除。 |
 | `ThRigTools/dev/thDevInstall.py` | **共用** dev shelf helper | 已存在，不需修改。建立／替換自己工具 marker 的 dev shelf 按鈕（annotation 預設 `DEV <WINDOW_TITLE>`、共用 `icon.png`）、按鈕 fresh exec 重載本工具核心／UI、關舊同標題 `ThUiOther` 視窗、提供 `thDevUninstallF`／`thDevUninstallAllF`；不清 `rig` 快取、不動正式 shelf。 |
@@ -282,9 +282,12 @@ ui.thShowNewToolWindowF()      # 關閉用 ui.thCloseNewToolWindowF()
 ### 核心腳本
 
 - 只 import `maya.cmds`／`maya.api.OpenMaya`、標準庫、`i18n.tr`（套件內用
-  `try: from .i18n import tr except ImportError: from thRigToolsFiles.i18n import tr`）。
-  不可 import `PySide`／Qt，也不可 import `rig` 或 `thRigToolsFiles.rig`（會把整個
-  UI 拉起來）。
+  `try: from .i18n import tr except ImportError: from thRigToolsFiles.i18n import tr`），
+  以及非 UI 共用套件 `thRigToolsFiles.shared`（例如 `.notes` 的 `readNotesF`／
+  `writeNotesF`；共用 helper 一律放 `ThRigTools/thRigToolsFiles/shared/`，不要在工具裡
+  重複定義或複製既有的 shared helper）。不可 import `PySide`／Qt，也不可 import
+  `rig` 或 `thRigToolsFiles.rig`（會把整個 UI 拉起來）。`shared/` 本身也不可 import
+  `rig`／Qt，只依賴標準庫、Maya 與 `i18n`。
 - 模組 docstring 寫清楚「用途／用法／不做的事」；`__all__` 只列真正公開的 `th...F`
   API；模組有 `__version__` 字串。公開入口回傳可斷言的 dict（含 `status`／統計），
   不要只 print 完就回 `None`。
@@ -386,6 +389,9 @@ ui.thShowNewToolWindowF()      # 關閉用 ui.thCloseNewToolWindowF()
   一處。
 - 不要把新工具的 UI 類別放進 `rig/ui/toolboxes_*.py` 或把核心放進 `rig/core_*.py`：
   會破壞 `test_contract.py` 的符號契約與 `RIG_PY_NAVIGATION.md`；核心不要 import `rig`。
+- 不要在新工具核心重複定義已搬到 `thRigToolsFiles.shared` 的共用 helper
+  （`readNotesF`／`writeNotesF` 等，名單由 `tests/test_legacy_guard.py` 維護）；也不要
+  把 `rig/core_*.py` 的共用邏輯整段抄進單一工具——需要時先放 `shared/` 再由兩邊呼叫。
 - 不要把 `docs/templates/` 的骨架放進 `thRigToolsFiles/`：安裝包會帶走，`test_i18n.py`
   也會把裡面的 literal key 當正式 key 掃描而轉紅。
 - 不要寫死本地絕對路徑（使用者目錄、Maya 安裝目錄等）或 repo_guard 禁止的敏感字樣；

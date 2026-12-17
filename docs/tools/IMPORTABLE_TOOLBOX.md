@@ -69,7 +69,8 @@ shelf 按鈕命令每次都會從磁碟新鮮讀取 `install.py` 的重新載入
 下面是無 UI 核心工具的最小要求：
 
 1. 程式放 `ThRigTools\thRigToolsFiles\th<Name>.py`，單檔、可獨立 import、
-   不 import `rig`（避免把整個 UI 一起拉起來），只依賴 maya 與 `i18n.tr`。
+   不 import `rig`（避免把整個 UI 一起拉起來），只依賴 maya、`i18n.tr` 與非 UI
+   共用套件 `thRigToolsFiles.shared`（共用 helper 從這裡取，不要複製進工具）。
 2. 模組開頭寫「用途／用法／不做的事」，有 `__version__` 與 `__all__`（只列公開介面）。
 3. 字串走三語語意 key catalog（`<tool>.core.*`），不硬寫中文、不用 `%s`／`.format()`。
 4. 開發用的測試資料產生器另外一支 `<名稱>_cases.py`，不要混進公開模組。

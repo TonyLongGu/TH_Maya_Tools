@@ -228,10 +228,18 @@ def _checkImportsF(tree, path, errors, kind):
         if kind == 'core':
             if mod == 'rig' or mod.startswith('rig.') or mod.startswith('thRigToolsFiles.rig'):
                 _errF(errors, path, '核心不可 import rig／UI 套件', lineno)
-            elif mod.startswith('thRigToolsFiles.') and mod != 'thRigToolsFiles.i18n':
-                _errF(errors, path, '核心只能 import maya／標準庫／i18n', lineno)
             elif mod == 'thRigToolsFiles':
-                _errF(errors, path, '核心只能 import maya／標準庫／i18n', lineno)
+                # 只允許取共用層與 i18n：from thRigToolsFiles import shared／i18n
+                if not names or any(
+                        name not in ('i18n', 'shared') for name in names):
+                    _errF(errors, path,
+                          '核心只能 import maya／標準庫／i18n／shared', lineno)
+            elif (mod.startswith('thRigToolsFiles.')
+                  and mod != 'thRigToolsFiles.i18n'
+                  and mod != 'thRigToolsFiles.shared'
+                  and not mod.startswith('thRigToolsFiles.shared.')):
+                _errF(errors, path,
+                      '核心只能 import maya／標準庫／i18n／shared', lineno)
         else:
             if mod.startswith('thRigToolsFiles.rig') and mod != 'thRigToolsFiles.rig.ui.widgets':
                 _errF(errors, path, 'UI 只能從 thRigToolsFiles.rig.ui.widgets 取框架元件',
