@@ -167,5 +167,49 @@ class TestPanelLogic(_SceneTestCase):
         self.assertEqual(cmds.ls(sl=True), [])
 
 
+class TestHiddenState(_SceneTestCase):
+    def test_transform_shape_component_and_missing_safe(self):
+        cube = h.polyCubeF('pCube')
+        shape = cmds.listRelatives(cube, s=True, f=True)[0]
+        self.assertFalse(PANEL.isObjHiddenF(cube))
+        self.assertFalse(PANEL.isObjHiddenF(shape))
+        cmds.hide(cube)
+        self.assertTrue(PANEL.isObjHiddenF(cube))
+        self.assertTrue(PANEL.isObjHiddenF(shape))
+        self.assertTrue(PANEL.isObjHiddenF(cube + '.vtx[0]'))
+        cmds.showHidden(cube)
+        self.assertFalse(PANEL.isObjHiddenF(cube))
+        cmds.setAttr(shape + '.visibility', 0)
+        self.assertTrue(PANEL.isObjHiddenF(shape))
+        self.assertFalse(PANEL.isObjHiddenF(cube))
+        for bad in ('ghost', '', None, cube + '.vtx[9999]', 'ghost.vtx[0]'):
+            self.assertFalse(PANEL.isObjHiddenF(bad))
+
+    def test_parent_hidden_and_restored(self):
+        cube = h.polyCubeF('pCube')
+        group = cmds.group(cube, name='grp')
+        cmds.hide(group)
+        shape = cmds.listRelatives(cube, s=True, f=True)[0]
+        self.assertTrue(PANEL.isObjHiddenF(cube))
+        self.assertTrue(PANEL.isObjHiddenF(shape))
+        cmds.showHidden(group)
+        self.assertFalse(PANEL.isObjHiddenF(cube))
+        self.assertFalse(PANEL.isObjHiddenF(shape))
+
+    def test_display_layer_hidden_and_non_dag_safe(self):
+        cube = h.polyCubeF('pCube')
+        shape = cmds.listRelatives(cube, s=True, f=True)[0]
+        layer = cmds.createDisplayLayer(name='hiddenLayer', empty=True)
+        cmds.editDisplayLayerMembers(layer, cube)
+        cmds.setAttr(layer + '.visibility', 0)
+        self.assertTrue(PANEL.isObjHiddenF(cube))
+        self.assertTrue(PANEL.isObjHiddenF(shape))
+        cmds.setAttr(layer + '.visibility', 1)
+        self.assertFalse(PANEL.isObjHiddenF(cube))
+        self.assertFalse(PANEL.isObjHiddenF(shape))
+        nodeSet = cmds.sets(empty=True, name='someSet')
+        self.assertFalse(PANEL.isObjHiddenF(nodeSet))
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

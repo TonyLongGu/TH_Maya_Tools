@@ -414,6 +414,51 @@ class ThUiToolBoxCommonBox(ThUiToolBox):
 
 
 class ThUiToolBoxSelectSet(ThUiToolBox):
+    # 列表項目是否隱藏：存在 item 的 data role，delegate 繪製時讀取
+    HIDDEN_ROLE = QtCore.Qt.UserRole + 1
+
+    class _HiddenDimItemDelegate(QtWidgets.QStyledItemDelegate):
+        """隱藏物件的列表文字轉暗；選取時維持明亮可讀。
+
+        顏色每次繪製都取自 ThUiConfig 目前主題 palette 的 disabled 文字色／
+        selected 文字色，所以主題或 palette 換掉後不用重建 delegate 也會跟著更新。
+        """
+
+        @staticmethod
+        def textColorF(palette=None, selected=False):
+            # QSS 會把清單 widget 的 palette 文字色蓋成一般文字色，主題色要從
+            # ThUiConfig 取得；每次呼叫都重讀，主題切換後不用重建 delegate。
+            if palette is None:
+                palette = ThUiConfig.getPalette()
+            if selected:
+                return palette.color(QtGui.QPalette.HighlightedText)
+            return palette.color(QtGui.QPalette.Disabled, QtGui.QPalette.Text)
+
+        def paint(self, painter, option, index):
+            if not index.data(ThUiToolBoxSelectSet.HIDDEN_ROLE):
+                super().paint(painter, option, index)
+                return
+            opt = QtWidgets.QStyleOptionViewItem(option)
+            self.initStyleOption(opt, index)
+            widget = opt.widget if opt.widget is not None else self.parent()
+            style = (widget.style() if widget is not None
+                     else QtWidgets.QApplication.style())
+            textRect = style.subElementRect(
+                QtWidgets.QStyle.SE_ItemViewItemText, opt, widget)
+            text = opt.text
+            opt.text = ''
+            # 背景／選取底色交給 style（沿用 QSS）；文字自己畫才能蓋過 QSS 的 item 文字色
+            style.drawControl(
+                QtWidgets.QStyle.CE_ItemViewItem, opt, painter, widget)
+            selected = bool(opt.state & QtWidgets.QStyle.State_Selected)
+            color = self.textColorF(None, selected)
+            painter.save()
+            painter.setPen(color)
+            elided = opt.fontMetrics.elidedText(
+                text, QtCore.Qt.ElideRight, textRect.width())
+            painter.drawText(textRect, int(opt.displayAlignment), elided)
+            painter.restore()
+
     def __init__(self, parent=None, check=False):
         super().__init__(
             label=ThLanguage.tr('列表工具/ 選擇集'), check=check)
@@ -459,6 +504,8 @@ class ThUiToolBoxSelectSet(ThUiToolBox):
         #
         self.listWidget = ThUiListWidget()
         self.listWidget.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
+        self.listWidget.setItemDelegate(
+            self._HiddenDimItemDelegate(self.listWidget))
         self.listWidget.itemSelectionChanged.connect(self.selectListObjF)
         self.listWidget.clicked.connect(self.selectListObjF)
         layout1.addWidget(self.listWidget)
@@ -482,11 +529,11 @@ class ThUiToolBoxSelectSet(ThUiToolBox):
         layout2.addWidget(line)
         #
         button = ThUiAppPushButton('H')
-        button.clicked.connect(lambda: cmds.hide(self.list_))
+        button.clicked.connect(self.hideListObjsF)
         layout2.addWidget(button, 13)
         #
         button = ThUiAppPushButton('S')
-        button.clicked.connect(lambda: cmds.showHidden(self.list_))
+        button.clicked.connect(self.showListObjsF)
         layout2.addWidget(button, 13)
         #
         line = ThUiSeparationLine('V')
@@ -695,6 +742,8 @@ class ThUiToolBoxSelectSet(ThUiToolBox):
         self.addToListWidgetF(self.list_)
 
     def selectListObjF(self):
+        # 選取／點擊時順便同步場景中的可見性狀態
+        self.refreshHiddenStatesF()
         # 找目前選擇的對象
         selectItemList = self.listWidget.selectedItems()
         if not selectItemList:
@@ -736,6 +785,84 @@ class ThUiToolBoxSelectSet(ThUiToolBox):
         self.listWidget.clear()
         for n in self.list_:
             self.listWidget.addItem(n)
+        self.refreshHiddenStatesF()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.refreshHiddenStatesF()
+
+    @staticmethod
+    def isObjHiddenF(obj):
+        """回傳 obj 目前是否實際隱藏；找不到或查不到時安全回傳 False。"""
+        try:
+            if not isinstance(obj, str) or not obj:
+                return False
+            if not cmds.objExists(obj):
+                return False
+            node = obj.split('.', 1)[0].strip()
+            if not node or not cmds.objExists(node):
+                return False
+            visited = set()
+            current = node
+            while current and current not in visited:
+                visited.add(current)
+                # 節點本身 visibility（transform、shape、DAG 節點都有）
+                try:
+                    if not cmds.getAttr(current + '.visibility'):
+                        return True
+                except Exception:
+                    pass
+                # display layer 隱藏（含父節點所屬圖層）
+                try:
+                    layers = cmds.listConnections(
+                        current, type='displayLayer') or []
+                except Exception:
+                    layers = []
+                for layer in layers:
+                    try:
+                        if not cmds.getAttr(layer + '.visibility'):
+                            return True
+                    except Exception:
+                        pass
+                # 父節點隱藏會讓整個子樹不可見
+                try:
+                    parents = cmds.listRelatives(
+                        current, parent=True, fullPath=True) or []
+                except Exception:
+                    parents = []
+                current = parents[0] if parents else None
+            return False
+        except Exception:
+            return False
+
+    def refreshHiddenStatesF(self):
+        """重新查詢清單物件可見性並更新列表項目標記（僅事件時呼叫，不輪詢）。"""
+        hiddenList = []
+        for i in range(self.listWidget.count()):
+            item = self.listWidget.item(i)
+            if item is None:
+                continue
+            hidden = self.isObjHiddenF(item.text())
+            hiddenList.append(hidden)
+            if item.data(self.HIDDEN_ROLE) != hidden:
+                item.setData(self.HIDDEN_ROLE, hidden)
+        return hiddenList
+
+    def hideListObjsF(self):
+        cmds.hide(self.list_)
+        self.refreshHiddenStatesF()
+
+    def showListObjsF(self):
+        cmds.showHidden(self.list_)
+        self.refreshHiddenStatesF()
+
+    def _hideObjsF(self, objs):
+        cmds.hide(objs)
+        self.refreshHiddenStatesF()
+
+    def _showObjsF(self, objs):
+        cmds.showHidden(objs)
+        self.refreshHiddenStatesF()
 
     def _initF(self):
         self.listSlider.blockSignals(True)
@@ -816,11 +943,11 @@ class ThUiToolBoxSelectSet(ThUiToolBox):
         layout2.addWidget(button)
         #
         button = ThUiAppPushButton('H')
-        button.clicked.connect(lambda: cmds.hide(key_))
+        button.clicked.connect(lambda: self._hideObjsF(key_))
         layout2.addWidget(button)
         #
         button = ThUiAppPushButton('S')
-        button.clicked.connect(lambda: cmds.showHidden(key_))
+        button.clicked.connect(lambda: self._showObjsF(key_))
         layout2.addWidget(button)
         #
         defaultButton = ThUiAppPushButton('←')
