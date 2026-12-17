@@ -282,7 +282,7 @@ class ThSmoothAnimCv:
         """獲取曲線屬性列表"""
         self.selCvList = cmds.keyframe(q=True, name=True, sl=True)
         if self.selCvList == None:
-            cmds.warning(ThLanguage.tr('請選擇動畫曲線後再執行本功能!'))
+            cmds.warning(tr('rig.core_deform.th_smooth_anim_cv.please_select_animation_curve_before_apply'))
             return
         # 範圍
         if self.timeSlider == 'play':
@@ -520,8 +520,7 @@ class ThEditBlendShape:
             if cmds.objExists(sysName):
                 cmds.delete(joint)  # 清掉剛建的 joint，不留殘骸
                 cmds.warning(
-                    ThLanguage.tr(
-                        '場景中有該規範名稱，請先進行清理後再次執行!'))
+                    tr('rig.core_deform.th_edit_blend_shape.there_is_a_name_of_this_specification_in_the_sce'))
                 return
             joint = cmds.rename(joint, sysName)
             jointList.append(joint)
@@ -590,7 +589,7 @@ class ThEditBlendShape:
         """獲取差異"""
         skinNode = thFindSkinNodeF([skinMesh])
         if not skinNode:
-            cmds.warning(ThLanguage.tr('需要 skin 節點!'))
+            cmds.warning(tr('rig.core_deform.th_edit_blend_shape.requires_skin_node'))
         # 創建 blend
         shapeNode = __class__.createBlendShapeF(objects=[baseMesh, skinMesh], editShape=True)
         # 數值傳遞

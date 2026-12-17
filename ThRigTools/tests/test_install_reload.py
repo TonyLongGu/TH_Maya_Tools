@@ -31,6 +31,7 @@ INTEGRATED_MODULES = (
 )
 
 CLEARED_SENTINELS = (
+    "thRigToolsFiles.i18n",
     "thRigToolsFiles.rig",
     "thRigToolsFiles.rig.core",
     "thRigToolsFiles.rig.ui",
@@ -291,6 +292,14 @@ class _FakeInstallEnv(object):
         sys.modules["thRigToolsFiles"] = parent
         for name in CLEARED_SENTINELS:
             module = types.ModuleType(name)
+            if name == "thRigToolsFiles.i18n":
+                class _FakeI18n(object):
+                    @staticmethod
+                    def resetInstanceF():
+                        env.languageCalls.append("reset")
+                        if env.failTranslation:
+                            raise RuntimeError("translation cleanup boom")
+                module.ThI18n = _FakeI18n
             if name == "thRigToolsFiles.rig":
                 module.__file__ = self.rigFile
 
@@ -427,7 +436,7 @@ class TestInstallReloadRuntime(unittest.TestCase):
             self.assertTrue(obs["unrelatedModuleKept"])
             self.assertTrue(obs["unrelatedAttrKept"])
             self.assertIsNone(obs["parentRigAttr"])
-            self.assertEqual(env.languageCalls, ["zh_TW"])
+            self.assertEqual(env.languageCalls, ["reset"])
 
     def test_failures_cleaning_translation_and_closing_windows_do_not_abort(self):
         with _FakeInstallEnv() as env:

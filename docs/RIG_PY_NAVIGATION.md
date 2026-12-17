@@ -94,7 +94,6 @@ core    base：108 個頂層函數＋ThLanguage／ThUiConfig＋孤兒類
 
 | 符號 | 行號 |
 |---|---|
-| `ThLanguage` | 14 |
 | `ThUiConfig` | 54 |
 | `thUnlockDefaultNodesF` | 81 |
 | `thSwapPositionsF` | 91 |

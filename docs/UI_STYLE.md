@@ -26,8 +26,8 @@ layout.setWidget(index, QtWidgets.QFormLayout.LabelRole, label)
 layout.setWidget(index, QtWidgets.QFormLayout.FieldRole, widget)
 ```
 
-* 標籤文字**自己寫冒號**（`ThLanguage.tr('層級數量:')`），因為字串是翻譯單位，
-  冒號留在字串裡翻譯時才看得到完整語意。
+* 標籤文字**自己寫冒號**（`ui.toolboxes_3.rotate_order.select_obj_apply` 這類語意 key 的
+  譯文可含冒號），因為字串是翻譯單位，冒號留在詞條裡翻譯時才看得到完整語意。
 * 一列要塞多個控件（數值框＋勾選＋按鈕）時，`FieldRole` 放一個 `QHBoxLayout`。
 
 ## 3. 手排的列：`ThUiFieldLabel`
@@ -36,7 +36,7 @@ layout.setWidget(index, QtWidgets.QFormLayout.FieldRole, widget)
 `QtWidgets.QLabel(...)` 加 `setMinimumWidth(...)`：
 
 ```python
-label = ThUiFieldLabel(ThLanguage.tr('根控制器'))
+label = ThUiFieldLabel(tr_key='spring.ui.tentacle_spring.root_controller')
 row.addWidget(label)
 ```
 
@@ -250,63 +250,52 @@ myWindow.setStyleSheet(th_theme.build(1))     # 只要字串時用 build()，自
 只有狀態色（例如狀態列紅／綠）例外。不指定字重（Qt 的 `Light` 這類關鍵字不生效，
 數字字重會讓 2024/Qt5 與 2025+/Qt6 不一致）；要調字重先確認兩個版本的實際結果。
 
-## 5. 冒號與翻譯（i18n）怎麼做才是正統
+## 5. i18n（集中式 service＋語意 key catalog，即時切換）
 
-**結論：固定標籤的冒號留在翻譯字串裡；動態文字才在程式附加。** 理由：
+舊 `.ts/.qm`／`ThLanguage.tr('中文原文')`／`QTranslator` 路線已完整移除，
+改用 `thRigToolsFiles/i18n/`：
 
-* 冒號的字形與前後間距是語言相關的：法文寫 `Nom :`（冒號前有空格）、
-  日文／中文常用全形 `：`。把它寫死在程式（`tr('名稱') + ':'`）等於替所有語言
-  決定了標點，Qt、GNOME、Microsoft 的 i18n 準則都是「標點跟著詞條一起翻譯」。
-* 但**動態文字不能放進詞條**（節點名、屬性名、數字），那種才由程式附加冒號；
-  而且要用一個共用的可翻譯冒號（`tr(':')`），不要寫死 `':'`。
-* `ThUiFieldLabel` 兩者都吃：字串已經有冒號就不補，沒有才補。
+* **catalog**：`thRigToolsFiles/files/languages/{zh_TW,zh_CN,en}.json`（UTF-8）。
+  key 是語意 ID（例如 `ui.toolboxes_2.rename.batch_rename`），不再用中文原文當 key；
+  繁體中文也是正式 locale。值支援 named placeholder（`{p0}`、`{ratio:.2f}`）。
+* **service**：`ThI18n`（`thRigToolsFiles/i18n/service.py`）提供
+  `languageChanged` signal、`tr(key, **params)`、`setLanguage(lang)`（同步原子寫回
+  `preferences.json`，UTF-8）與缺 key 警告／fallback（目前語系 → zh_TW → key）。
+  切換語言不再需要重新啟動工具或重載模組。
+* **UI 綁定**（`thRigToolsFiles/i18n/binding.py`）：
+  * 靜態文字：`ThUiAppPushButton(tr_key=...)`、`thTrLabelF` / `thTrGroupBoxF` /
+    `thTrCheckBoxF`、`bindText(widget, key, prop, **params)`；`setKeyText` 可覆寫同一
+    widget/property 的最新 key/params（狀態改變時使用）。
+  * 狀態相依／版面重算：`bindCallback(owner, callback)`（weakref＋destroyed 自動解除）。
+  * combo/list item：`addTrItem` / `addLabelItem` / `setItemKeyText`，key/params 存在
+    item data，切換時依 index 更新文字，不動 userData 與 currentIndex。
+  * widget 都以 weakref 持有，destroyed 時自動解除，不需手動清理。
+* **語意 key 規則**：
+  * Python 原始碼不可再出現 `ThLanguage.tr('中文')` 或使用者可見中文硬寫；
+    UI 文字一律走 `tr('key')` / `tr_key='key'` / 綁定 API。
+  * 不再用譯文當邏輯 key（例如 main 的 mode 按鈕用 `common/skin/ctrl/anim` 穩定 id，
+    combo 以 `userData` 或 index 判斷，不用 `currentText()`）。
+  * 「固定標籤的冒號留在翻譯詞條裡；動態文字才在程式附加」原則不變；
+    `ThUiFieldLabel` 仍會對沒有冒號的詞條自動補冒號（`:`／`：`）。
 
-實務上真正會出錯的是**不一致**（有的條目有冒號、有的沒有，或譯文忘了補）。
-這件事交給工具，不要靠人記：
+### 檢查工具
 
 ```
-mayapy docs/tools/ui_i18n_check.py          # 檢查，冒號不一致 exit 1
-mayapy docs/tools/ui_i18n_check.py --fix    # 只改 <translation> 文字，補／去冒號
+python docs/tools/ui_i18n_check.py          # 檢查三語 key／placeholder／冒號一致性
+python ThRigTools/tests/test_i18n.py        # 純 Python service／binding／catalog 測試
 ```
 
-現況（2026-11-13）：897 條 msgid、118 條結尾是冒號，兩種語言都對齊；
-`en.ts` 原本有 2 條譯文多了冒號（`out mesh list:`、`start/ end:`），已用
-`--fix` 修掉，只動 2 行、其餘位元組不動。程式裡 293 個 `QLabel` 標籤已全部
-有冒號（261 個結尾冒號、32 個 `*` 必填標記 `欄位:*`）。
+`ui_i18n_check.py` 驗證：三語系 key 集合一致、譯文非空、key 命名合法、
+named placeholder 集合三語一致、冒號（半形 `:`／全形 `：`）結尾三語一致。
 
-### 重出 .qm（本機已有工具鏈）
+### 新增字串
 
-```
-C:\Qt\6.10.3\msvc2022_64\bin\lrelease.exe en.ts    -qm en.qm
-C:\Qt\6.10.3\msvc2022_64\bin\lrelease.exe zh_CN.ts -qm zh_CN.qm
-```
-
-* `.qm` 有進版控；改完 `.ts` 一定要重出，否則執行期看不到新譯文。
-* 翻譯條目要跟程式同步時才跑 `lupdate -recursive -extensions py,ui <目錄> -ts <lang>.ts`
-  （選項一定放在來源路徑**之前**，否則 `.py` 會被整批跳過），翻完再 `lrelease`。
-* 2026-11-12 同步結果：程式 890 條字串、`en.ts`／`zh_CN.ts` 各 890 條**全部翻完**
-  （原本 783 條，補了 107 條：85 條新工具字串＋22 條動態字串）。
-
-### 動態字串要包 QT_TRANSLATE_NOOP
-
-`lupdate` 只抓得到 `tr('字面值')`。像「滑桿標籤放在 dict、下拉選項放在 tuple」
-這種執行時才傳進 `tr()` 的，要把字面值包一層，否則永遠不會進 `.ts`：
-
-```python
-_FIELD_LABELS = {
-    'Amp': QtCore.QT_TRANSLATE_NOOP('ThLanguage', '振幅'),   # 真正的 tr() 在建立 UI 時做
-}
-# 有格式化的（'2 層'、'第 2 層'）翻「模板」再代入數字：
-LAYER_COUNT_TEXT = QtCore.QT_TRANSLATE_NOOP('ThLanguage', '%d 層')
-combo.addItem(ThLanguage.tr(LAYER_COUNT_TEXT) % value, value)
-```
-
-`QT_TRANSLATE_NOOP` 執行期原樣回傳字串，不改行為，只是給 lupdate 看。
-`thTentacleWaveUI.py` 的 `AXIS_ITEMS`／`_FIELD_LABELS`／`PRESET_BUTTONS` 等
-都照這個寫。
-
-補充：lupdate 6.10 會把 `.ts` 重排成它自己的格式（縮排 4 空格→0、更新
-`<location>`），所以第一次跑完的 diff 會很大，之後就穩定了。
+1. 在 `zh_TW.json`、`zh_CN.json`、`en.json` 加上同名語意 key（建議
+   `<範圍>.<工具>.<用途>`，例：`wave.ui.tentacle_wave.bake`）。
+2. placeholder 用 named 形式（`{count}`），三語系 placeholder 需一致；
+   格式化時呼叫 `tr('key', count=n)`，不要用字串拼接。
+3. 狀態相依文字用 `setKeyText`／`bindCallback`，不要只存格式化後字串。
+4. 執行 `python docs/tools/ui_i18n_check.py` 與測試。
 
 ## 6. 新工具檢查表
 
@@ -381,7 +370,7 @@ combo.addItem(ThLanguage.tr(LAYER_COUNT_TEXT) % value, value)
   子工具列時不顯示多餘小標題（例如 `選擇: "指定" 物件`、`選擇: "序列" 物件`、
   `選擇: "相對" 頂點` 只保留 toolbox 展開標題，內部用無標題 `ThUiFrameGrp`），
   有多個子工具列或真正需要區分時才保留標題。新分區標題沿用既有
-  `ThLanguage.tr()` 與 en／zh_CN 翻譯條目；測試：`test_curve_cv_smooth.py`、
+  語意 key 與三語 JSON catalog；測試：`test_curve_cv_smooth.py`、
   `test_haircard2curve.py`、`test_ui_layout.py`、`test_ui_panel_widths.py`。
 * 2026-12-16 觸手跟隨面板：把框外的「安裝 / 更新、移除、重置」動作按鈕列移入
   「參數（存在根控制器上）」`QGroupBox` 底部，參數內容與按鈕列之間補一條
@@ -391,3 +380,12 @@ combo.addItem(ThLanguage.tr(LAYER_COUNT_TEXT) % value, value)
   灰掉），改由逐項停用參數控件維持原本「未安裝時移除 disabled、參數與標籤變灰」
   的行為。測試：`test_tentacle_spring_ui.py`、`test_ui_layout.py`、
   `test_ui_panel_widths.py`。
+
+* 2026-12-17 i18n 全量遷移：移除 `.ts/.qm`、`ThLanguage`、`QTranslator` 與
+  `ThQtTranslationManager`，改為 `thRigToolsFiles/i18n/` 集中式 `ThI18n` service、
+  三語 `files/languages/*.json` 語意 key catalog、`bindText/setKeyText/bindCallback`
+  與 combo/list item 綁定；偏好設定的語言 radio 即時切換（原子寫回 `preferences.json`），
+  不需重開工具。所有工具箱（78 個嵌入主視窗＋2 個獨立）與 4 支外部工具 UI、
+  `ThUiOther` 複製視窗、legacy 獨立視窗共用同一 service；狀態列／picker／bake 摘要等
+  改存狀態＋key/params 或 callback 重算。新增 `tests/test_i18n.py` 與
+  `test_ui_snapshot_gui.py` live-switch 驗證。

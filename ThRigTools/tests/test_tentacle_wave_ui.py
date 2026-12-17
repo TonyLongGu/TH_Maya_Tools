@@ -36,6 +36,12 @@ class _FakeBox(object):
     def _statusF(self, text, error=False):
         self.status = (text, bool(error))
 
+    def _statusKeyF(self, key, error=False, **params):
+        self.status = (key, bool(error))
+
+    def _statusProviderF(self, provider, error=False):
+        self.status = (provider, bool(error))
+
 
 class TestTentacleWaveUi(unittest.TestCase):
 
@@ -214,7 +220,7 @@ class TestTentacleWaveUi(unittest.TestCase):
     def test_direction_default_is_reverse(self):
         """播放方向預設反向：未掛載／清空時下拉就顯示「反向」。"""
         self.assertEqual(ui._ATTR_DEFAULTS['waveDirection'], 1)
-        self.assertEqual(dict(ui.DIRECTION_ITEMS)[1], '反向 reverse')
+        self.assertEqual(dict(ui.DIRECTION_ITEMS)[1], 'wave.ui.module.reverse')
 
     def test_refresh_button_width_is_limited(self):
         # ↻ 已於 2026-11-14 換成「重新掃描」（與觸手跟隨面板同名同功能），
@@ -249,18 +255,20 @@ class TestTentacleWaveUi(unittest.TestCase):
         觸手跟隨面板已經在用「重置／重新掃描／移除全部」，波動面板照同一組字，
         使用者不用記兩套說法。
         """
-        self.assertEqual(ui.LABEL_RESET, '重置')
-        self.assertEqual(ui.LABEL_RESCAN, '重新掃描')
-        self.assertEqual(ui.LABEL_REMOVE_ALL, '移除全部')
+        self.assertEqual(ui.LABEL_RESET, 'wave.ui.labels.label_reset')
+        self.assertEqual(ui.LABEL_RESCAN, 'wave.ui.labels.label_rescan')
+        self.assertEqual(ui.LABEL_REMOVE_ALL, 'wave.ui.labels.label_remove_all')
         # 「清空」不再當成按鈕文字用（它是「只重設面板」的舊說法）
         for name in ('_actionSectionF', '_installedSectionF'):
             src = inspect.getsource(
                 getattr(ui.ThUiToolBoxTentacleWave, name))
             self.assertNotIn("'清空'", src, name)
         # 觸手跟隨面板用的是同一組字（跨工具一致性）
-        from thRigToolsFiles import thTentacleSpringUI as springUi
-        for label in (ui.LABEL_RESET, ui.LABEL_RESCAN, ui.LABEL_REMOVE_ALL):
-            self.assertIn(label, inspect.getsource(springUi), label)
+        from thRigToolsFiles.i18n import loadCatalogF
+        zh = loadCatalogF('zh_TW')
+        self.assertEqual(zh[ui.LABEL_RESET], zh['spring.ui.tentacle_spring.reset'])
+        self.assertEqual(zh[ui.LABEL_RESCAN], zh['spring.ui.tentacle_spring.rescan'])
+        self.assertEqual(zh[ui.LABEL_REMOVE_ALL], zh['spring.ui.tentacle_spring.remove_all'])
 
     def test_disabled_controls_have_gray_qss(self):
         """停用（setEnabled(False)）的按鈕／下拉／數值框／滑桿要有專屬灰色。"""
@@ -392,7 +400,7 @@ class TestStatusWrap(unittest.TestCase):
                         build.index('_statusSectionF()'))
 
     def test_status_uses_breakable_text_and_raw_tooltip(self):
-        src = inspect.getsource(ui.ThUiToolBoxTentacleWave._statusF)
+        src = inspect.getsource(ui.ThUiToolBoxTentacleWave._renderStatusF)
         self.assertIn('_breakableTextF', src)
         self.assertIn('setToolTip', src)
 
@@ -402,13 +410,15 @@ class TestTentacleWaveUiBakeAndLayout(unittest.TestCase):
 
     def test_chain_group_title_matches_spring(self):
         src = inspect.getsource(ui.ThUiToolBoxTentacleWave._chainSectionF)
-        self.assertIn("控制器（依選取順序）", src)
-        self.assertNotIn("QGroupBox(ThLanguage.tr('鏈'))", src)
+        self.assertIn("wave.ui.tentacle_wave.controllers_selection_order", src)
+        self.assertNotIn("QGroupBox(tr(", src)
 
     def test_bake_section_has_range_layer_and_buttons(self):
         src = inspect.getsource(ui.ThUiToolBoxTentacleWave._bakeSectionF)
-        for token in ("起始格", "結束格", "bakeLayerCheck", "bakeButton",
-                      "bakeClearButton", "QGroupBox(ThLanguage.tr('烘焙'))"):
+        for token in ("wave.ui.tentacle_wave.start_frame",
+                      "wave.ui.tentacle_wave.end_frame",
+                      "bakeLayerCheck", "bakeButton", "bakeClearButton",
+                      "wave.ui.tentacle_wave.bake"):
             self.assertIn(token, src)
         build = inspect.getsource(ui.ThUiToolBoxTentacleWave._buildUiF)
         self.assertLess(build.index("_actionSectionF()"),
@@ -427,7 +437,7 @@ class TestTentacleWaveUiBakeAndLayout(unittest.TestCase):
         """按「烘焙」沒反應的根因是相位沒 key（2026-11-14 使用者回報）。"""
         src = inspect.getsource(ui.ThUiToolBoxTentacleWave._bakeSectionF)
         self.assertIn("phaseKeyButton", src)
-        self.assertIn("建立相位動畫", src)
+        self.assertIn("wave.ui.tentacle_wave.create_phase_animation", src)
         handler = inspect.getsource(ui.ThUiToolBoxTentacleWave._keyPhaseF)
         self.assertIn("thKeyTentacleWavePhaseF", handler)
         # 烘焙速度要吃「預覽速度」的度／格（2026-11-14 使用者要求）
@@ -435,13 +445,13 @@ class TestTentacleWaveUiBakeAndLayout(unittest.TestCase):
         self.assertIn("speedSlider.value()", handler)
         # 失敗原因要同時寫在按鈕旁那一行，不只狀態列
         bake = inspect.getsource(ui.ThUiToolBoxTentacleWave._bakeF)
-        self.assertIn("_setBakeLabelF", bake)
+        self.assertIn("_setBakeLabelKeyF", bake)
 
     def test_preview_warns_when_amps_are_zero(self):
         """三軸切過去振幅全 0 時，預覽要直接說「看不到動作」，不能靜默。"""
         src = inspect.getsource(ui.ThUiToolBoxTentacleWave._togglePreviewF)
         self.assertIn("_previewAmpTotalF", src)
-        self.assertIn("振幅都是 0", src)
+        self.assertIn("amplitude_of_all_d_layers_is_0", src)
         helper = inspect.getsource(ui._previewAmpTotalF)
         self.assertIn("Enable", helper)
         self.assertIn("AXIS_MODE_SUFFIX", helper)
@@ -449,7 +459,7 @@ class TestTentacleWaveUiBakeAndLayout(unittest.TestCase):
     def test_tri_switch_reports_seeded_amps(self):
         src = inspect.getsource(ui.ThUiToolBoxTentacleWave._triChangedF)
         self.assertIn("seededAmps", src)
-        self.assertIn("三軸振幅原本都是 0", src)
+        self.assertIn("all_tri_amps_were_0_seeded", src)
 
     def test_core_exposes_bake_api(self):
         for name in ("thBakeTentacleWaveF", "thClearTentacleWaveBakeF"):
@@ -593,6 +603,12 @@ class TestTentacleWaveUiApplyAndPickerFixes(unittest.TestCase):
             def _statusF(self, text, error=False):
                 self.status = (text, bool(error))
 
+            def _statusKeyF(self, key, error=False, **params):
+                self.status = (key, bool(error))
+
+            def _statusProviderF(self, provider, error=False):
+                self.status = (provider, bool(error))
+
         def fakeAdd(**kwargs):
             return {
                 "root": kwargs.get("rootCtrl"),
@@ -627,7 +643,7 @@ class TestTentacleWaveUiApplyAndPickerFixes(unittest.TestCase):
 
     def test_picker_label_is_translatable_and_rescan_keeps_manual_chain(self):
         sync = inspect.getsource(ui.ThUiToolBoxTentacleWave._syncInstalledPickerF)
-        self.assertIn("ThLanguage.tr('%02d  %s  ·  %d 節')", sync)
+        self.assertIn("addTrItem(picker, 'wave.ui.tentacle_wave.02d_s_d_joints_fmt'", sync)
         load = inspect.getsource(ui.ThUiToolBoxTentacleWave._loadInstalledFromPickerF)
         guard = load.index("if self._root and cmds.objExists(self._root):")
         syncIdx = load.index("self._syncInstalledPickerF()")

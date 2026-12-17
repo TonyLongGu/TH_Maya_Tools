@@ -83,12 +83,20 @@ class TestUiSnapshot(unittest.TestCase):
         cls.QtWidgets = cls.rig.QtWidgets
         cls.snapshot = _loadSnapshotF()
         cls.previousInstance = cls.rig.ThUiMain.instanceCls
+        try:
+            cls.rig.ThI18n.instance().setLanguage('zh_TW', persist=False)
+        except Exception:
+            pass
         cls.main = cls.rig.ThUiMain()
 
     @classmethod
     def tearDownClass(cls):
         if cls.main is None:
             return
+        try:
+            cls.rig.ThI18n.instance().setLanguage('zh_TW', persist=False)
+        except Exception:
+            pass
         cls.rig.ThUiMain.instanceCls = cls.previousInstance
         cls.main.close()
         cls.main.deleteLater()
@@ -120,6 +128,144 @@ class TestUiSnapshot(unittest.TestCase):
                 lines = _diffF(self.snapshot[name], actual)
                 if lines:
                     self.fail('面板 %s 與快照不同:\n%s' % (name, '\n'.join(lines)))
+
+    def _assertBindingsMatchF(self, lang):
+        rig = self.rig
+        from thRigToolsFiles.i18n import binding as bindingMod
+        from thRigToolsFiles.i18n.catalog import loadCatalogF
+        from thRigToolsFiles.rig.ui.widgets import ThUiFieldLabel
+        catalog = loadCatalogF(lang)
+        checked = 0
+        for (wid, prop), record in list(bindingMod._TEXT_BINDINGS.items()):
+            widget = record['ref']()
+            if widget is None:
+                continue
+            key = record['key']
+            params = record.get('params') or {}
+            expected = rig.tr(key, **params)
+            if prop == 'text':
+                actual = widget.text()
+            elif prop == 'title':
+                actual = widget.title()
+            elif prop == 'toolTip':
+                actual = widget.toolTip()
+            elif prop == 'placeholderText':
+                actual = widget.placeholderText()
+            elif prop == 'plainText':
+                actual = widget.toPlainText()
+            else:
+                continue
+            # 有些狀態標題（例如觸手跟隨「控制器 · 已安裝」）在綁定 base key 後
+            # 再由 callback 補上狀態後綴；允許 actual 以翻譯後 base 開頭。
+            ok = (actual == expected)
+            if not ok and prop == 'title':
+                ok = actual.startswith(expected)
+            if not ok and prop == 'text' and isinstance(widget, ThUiFieldLabel):
+                ok = actual in (expected + ':', expected + '：')
+            self.assertTrue(
+                ok, '%s [%s] 沒有跟隨語言切換（%s）：%r != %r'
+                % (type(widget).__name__, prop, key, actual, expected))
+            checked += 1
+        self.assertGreater(checked, 200)
+        # 所有語意化的工具箱標題都要切換
+        labelled = [b for b in self.main.findChildren(rig.ThUiToolBox)
+                    if getattr(b, '_labelKey', None)]
+        self.assertGreater(len(labelled), 40)
+        for box in labelled:
+            self.assertEqual(box.topBotton.text(), rig.tr(box._labelKey))
+        # combo item 文字依 index/userData 更新
+        for info in list(bindingMod._ITEM_WIDGETS.values()):
+            widget = info['ref']()
+            if widget is None:
+                continue
+            for row in range(widget.count()):
+                if hasattr(widget, 'itemData') and not hasattr(widget, 'item'):
+                    key = widget.itemData(row, bindingMod.ITEM_KEY_ROLE)
+                    if key:
+                        raw = widget.itemData(row, bindingMod.ITEM_PARAMS_ROLE) or ''
+                        import json as _json
+                        params = _json.loads(raw) if raw else {}
+                        self.assertEqual(widget.itemText(row),
+                                         rig.tr(str(key), **params))
+
+    def test_live_switch_updates_ui_without_losing_state(self):
+        rig = self.rig
+        svc = rig.ThI18n.instance()
+        self.QtWidgets.QApplication.processEvents()
+        # 先放一個使用者輸入狀態，確認切語言不會重建 widget／清掉狀態
+        lineEdit = self.main.findChild(self.QtWidgets.QLineEdit)
+        if lineEdit is not None:
+            lineEdit.setText('live-switch-state-probe')
+        beforeBoxes = len(self.main.findChildren(rig.ThUiToolBox))
+        self.assertGreaterEqual(beforeBoxes, 74)
+        copyWin = None
+        legacyWin = None
+        try:
+            # ThUiOther 複製視窗與 legacy 獨立視窗入口也要一起吃即時切換
+            copyWin = rig.ThUiOther(rig.ThUiToolBoxRename, True, parent=self.main)
+            from thRigToolsFiles import thCurveCVSmoothUI as _cvsUi
+            legacyWin = _cvsUi.thShowCurveCVSmoothWindowF(parent=self.main)
+            self.QtWidgets.QApplication.processEvents()
+            beforeBoxes = len(self.main.findChildren(rig.ThUiToolBox))
+            self.assertTrue(svc.setLanguage('en', persist=False))
+            self.QtWidgets.QApplication.processEvents()
+            self._assertBindingsMatchF('en')
+            self.assertEqual(copyWin.toolBox.topBotton.text(),
+                             rig.tr(copyWin.toolBox._labelKey))
+            # 抽查主視窗 mode 按鈕（英文）
+            modeButtons = [b for b in self.main.findChildren(self.QtWidgets.QPushButton)
+                           if b.objectName() == 'modeButton']
+            texts = [b.text() for b in modeButtons]
+            self.assertIn('general', texts)
+            if lineEdit is not None:
+                self.assertEqual(lineEdit.text(), 'live-switch-state-probe')
+            self.assertEqual(len(self.main.findChildren(rig.ThUiToolBox)),
+                             beforeBoxes)
+
+            self.assertTrue(svc.setLanguage('zh_CN', persist=False))
+            self.QtWidgets.QApplication.processEvents()
+            self._assertBindingsMatchF('zh_CN')
+
+            # 偏好設定 radio 走真正 setLanguage 路徑（寫到暫存 prefs，不碰 repo）
+            import json
+            import tempfile
+            author = self.main.findChild(rig.ThUiAuthorInformation)
+            self.assertIsNotNone(author)
+            oldPath = svc.preferencesPath()
+            tmpDir = tempfile.mkdtemp(prefix='thi18n_gui_')
+            self.addCleanup(lambda: __import__('shutil').rmtree(tmpDir, ignore_errors=True))
+            tmpPrefs = os.path.join(tmpDir, 'preferences.json')
+            with open(tmpPrefs, 'w', encoding='utf-8') as f:
+                json.dump({'UI Size': 1, 'Lang': 'zh_CN'}, f)
+            svc.setPreferencesPathF(tmpPrefs)
+            try:
+                author.langMode.setCheckedF(2)  # en
+                author.setLangModeF()
+                self.QtWidgets.QApplication.processEvents()
+                self.assertEqual(svc.language(), 'en')
+                with open(tmpPrefs, 'r', encoding='utf-8') as f:
+                    self.assertEqual(json.load(f)['Lang'], 'en')
+                self._assertBindingsMatchF('en')
+            finally:
+                svc.setPreferencesPathF(oldPath)
+        finally:
+            svc.setLanguage('zh_TW', persist=False)
+            self.QtWidgets.QApplication.processEvents()
+            self._assertBindingsMatchF('zh_TW')
+            if lineEdit is not None:
+                self.assertEqual(lineEdit.text(), 'live-switch-state-probe')
+            if copyWin is not None:
+                try:
+                    copyWin.close()
+                    copyWin.deleteLater()
+                except RuntimeError:
+                    pass
+            if legacyWin is not None:
+                try:
+                    _cvsUi.thCloseCurveCVSmoothWindowF()
+                except Exception:
+                    pass
+            self.QtWidgets.QApplication.processEvents()
 
 
 if __name__ == '__main__':

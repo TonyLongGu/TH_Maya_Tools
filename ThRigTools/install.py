@@ -10,6 +10,7 @@ import maya.mel as mel
 
 # 主工具 + 四支內建工具的核心／UI 模組（清除 sys.modules 與父套件屬性用）
 _TH_INTERNAL_TOOLS = (
+    'thRigToolsFiles.i18n',
     'thRigToolsFiles.thHairCard2Curve',
     'thRigToolsFiles.thHairCard2CurveUI',
     'thRigToolsFiles.thCurveCVSmooth',
@@ -100,12 +101,16 @@ def _closeOldWindowsF():
 
 
 def _clearTranslationsF():
-    """在刪除模組前，先清理 QApplication 中的翻譯器；失敗只印訊息。"""
-    if 'thRigToolsFiles.rig' in sys.modules:
-        try:
-            sys.modules['thRigToolsFiles.rig'].ThLanguage.setLanguageF('zh_TW')
-        except Exception as e:
-            print(f"清理語言失敗: {e}")
+    """在刪除模組前，先把記憶體中的 i18n 狀態重設回預設並清掉綁定。"""
+    try:
+        i18nModule = sys.modules.get('thRigToolsFiles.i18n')
+        if i18nModule is not None:
+            i18nModule.ThI18n.resetInstanceF()
+            clearBindingsF = getattr(i18nModule, 'clearBindingsF', None)
+            if callable(clearBindingsF):
+                clearBindingsF()
+    except Exception as e:
+        print(f"清理語言失敗: {e}")
 
 
 def _clearModuleCacheF():

@@ -121,6 +121,11 @@ import time
 
 import maya.cmds as cmds
 
+try:
+    from .i18n import tr
+except ImportError:  # pragma: no cover - 以頂層模組載入時
+    from thRigToolsFiles.i18n import tr
+
 __all__ = [
     "thAddTentacleWaveF",
     "thRemoveTentacleWaveF",
@@ -889,7 +894,8 @@ def _muteExtraLayersF(rootCtrl, layerCount, warnings=None):
             plug = "%s.%s" % (rootCtrl, name)
             if cmds.keyframe(plug, q=True):
                 if warnings is not None:
-                    warnings.append("%s 有 key，降層時保留原值（只是不參與運算）" % plug)
+                    warnings.append(tr('wave.core.warning.attr_keyed_retained',
+                                       p0=plug))
                 continue
             try:
                 cmds.setAttr(plug, 0.0)
@@ -929,8 +935,8 @@ def _pruneExtraLayersF(rootCtrl, layerCount, warnings=None):
         if keyed:
             keptLayers.append(layer)
             if warnings is not None:
-                warnings.append("第 %d 層有 key（%s），降層時整層保留、只是不參與運算"
-                                % (layer, "、".join(keyed)))
+                warnings.append(tr('wave.core.warning.layer_keyed_retained',
+                                   p0=layer, p1="、".join(keyed)))
             continue
         for name in names:
             cmds.deleteAttr("%s.%s" % (rootCtrl, name))
@@ -997,15 +1003,15 @@ def _ensureAttrsF(rootCtrl, overrides=None, chainLength=None,
                 continue
             if not deleteOnMismatch:
                 if warnings is not None:
-                    warnings.append("%s.%s 的形狀與目前定義不同（型別或上下限），"
-                                    "rebuild 不重建它、已打的 key 保留" % (rootCtrl, name))
+                    warnings.append(tr('wave.core.warning.attr_shape_mismatch',
+                                       p0=rootCtrl, p1=name))
                 continue
             # 有動畫曲線的屬性不能 deleteAttr（會連 key 一起刪）：寧可保留舊形狀
             try:
                 if cmds.keyframe("%s.%s" % (rootCtrl, name), q=True):
                     if warnings is not None:
-                        warnings.append("%s.%s 上有 key，保留舊屬性形狀（不刪除）"
-                                        % (rootCtrl, name))
+                        warnings.append(tr('wave.core.warning.attr_keyed_shape_retained',
+                                           p0=rootCtrl, p1=name))
                     continue
             except Exception:
                 pass
@@ -1805,7 +1811,7 @@ def thRebuildTentacleWaveF(rootCtrl=None, controls=None):
     warnings = []
     channel = meta.get("channel") or "rotate"
     if channel not in _AXIS_CHANNELS:
-        warnings.append("meta 裡的 channel（%s）不認得，這次改用 rotate" % channel)
+        warnings.append(tr('wave.core.warning.unknown_channel', p0=channel))
         channel = "rotate"
     axis = meta.get("axis")
     chainAxis = meta.get("chainAxis")
@@ -1843,9 +1849,8 @@ def thRebuildTentacleWaveF(rootCtrl=None, controls=None):
             # 這條鏈沒有 ``_grp3``（例如直接選一排 transform），走不了 hierarchy：
             # 沿用 meta 記的控制器清單，並說清楚「鏈有增減要自己給 controls」。
             controlsNow = [n for n in oldControls if cmds.objExists(n)]
-            warnings.append(
-                "這條鏈沒有 _grp3 群組，無法從 hierarchy 重走，這次沿用原本的 %d 節控制器"
-                "（鏈若有增減，請用 controls= 明確指定）" % len(controlsNow))
+            warnings.append(tr(
+                'wave.core.warning.no_grp3_fallback', p0=len(controlsNow)))
         else:
             controlsNow = chain["controls"]
             chainTargets = dict((_fullNameF(c), g)
@@ -1928,8 +1933,8 @@ def thRebuildTentacleWaveF(rootCtrl=None, controls=None):
     total = distances[-1] if distances else 0.0
     chainAxisNow = _chainAxisF(chainNodes)
     if chainAxis and chainAxisNow and chainAxisNow != chainAxis:
-        warnings.append("鏈的方向從 %s 變成 %s；為了不換掉驅動通道，仍沿用原本的 axis"
-                        % (chainAxis.upper(), chainAxisNow.upper()))
+        warnings.append(tr('wave.core.warning.axis_direction_changed',
+                           p0=chainAxis.upper(), p1=chainAxisNow.upper()))
 
     # 三軸：以場景上的 wave*AxisMode 為準（使用者可能在 Channel Box 直接改）
     triLayers = _resolveTriLayersF(rootCtrl, layerCount)
@@ -1941,7 +1946,8 @@ def thRebuildTentacleWaveF(rootCtrl=None, controls=None):
                                deleteOnMismatch=False, warnings=warnings,
                                layerCount=layerCount, triLayers=triLayers)
     if addedAttrs:
-        warnings.append("補上原本缺少的屬性（既有屬性沒動）：%s" % ", ".join(addedAttrs))
+        warnings.append(tr('wave.core.message.added_missing_attrs',
+                           p0=", ".join(addedAttrs)))
 
     # ---- 4. 就地更新表達式（先保留舊字串；失敗一定還原，不再先 delete） ----
     oldExprText = cmds.expression(exprName, q=True, s=True) or ""
@@ -2379,7 +2385,7 @@ def thBakeTentacleWaveF(rootCtrl=None, start=None, end=None, layer=False,
     root = _byUuidF(meta.get("rootUuid")) or meta.get("root") or rootCtrl
     if meta.get("bake"):
         return {"ok": False, "reason": "bake_exists",
-                "message": "已經有一份烘焙結果，請先 thClearTentacleWaveBakeF 清掉",
+                "message": tr('wave.core.message.bake_exists'),
                 "bake": dict(meta["bake"])}
     frameStart = int(start if start is not None
                      else cmds.playbackOptions(q=True, min=True))
@@ -2391,7 +2397,7 @@ def thBakeTentacleWaveF(rootCtrl=None, start=None, end=None, layer=False,
     targets = _bakeTargetsF(meta)
     if not targets:
         return {"ok": False, "reason": "no_targets",
-                "message": "找不到表達式驅動的節點，請按「重建」後再烘焙"}
+                "message": tr('wave.core.message.no_bake_targets')}
 
     channels, conflicts = {}, {}
     for target in targets:
@@ -2404,10 +2410,9 @@ def thBakeTentacleWaveF(rootCtrl=None, start=None, end=None, layer=False,
                 conflicts.setdefault(_shortNameF(target), {})[axis] = len(hits)
     if conflicts and not layer and not overwrite:
         return {"ok": False, "reason": "existing_keys",
-                "message": ("這些節點在 %s–%s 之間已經有關鍵影格，"
-                            "請勾「烘到獨立 anim layer」或先自行處理：%s"
-                            % (frameStart, frameEnd,
-                               ", ".join(sorted(conflicts)))),
+                "message": tr('wave.core.message.existing_keys_conflict',
+                               p0=frameStart, p1=frameEnd,
+                               p2=", ".join(sorted(conflicts))),
                 "conflicts": sorted(conflicts)}
 
     current = cmds.currentTime(q=True)
@@ -2441,9 +2446,8 @@ def thBakeTentacleWaveF(rootCtrl=None, start=None, end=None, layer=False,
 
     if static:
         return {"ok": False, "reason": "static",
-                "message": ("%s–%s 之間波動沒有任何變化（相位沒被打 key？），"
-                            "烘出來會是靜止的，所以不烘焙。"
-                            % (frameStart, frameEnd))}
+                "message": tr('wave.core.message.static_no_bake',
+                               p0=frameStart, p1=frameEnd)}
 
     layerCreated = None
     exprText = cmds.expression(exprName, q=True, s=True) or ""
@@ -2558,7 +2562,8 @@ def thClearTentacleWaveBakeF(rootCtrl=None):
     """清掉本工具烤出來的關鍵影格，還原烘焙前的數值與表達式。"""
     exprName, meta = _findExprF(rootCtrl)
     if not meta or not meta.get("bake"):
-        return {"ok": True, "cleared": False, "message": "沒有烘焙結果"}
+        return {"ok": True, "cleared": False,
+                "message": tr('wave.core.message.no_bake_result')}
     bake = meta["bake"]
     removedLayer = None
     layer = bake.get("layer")
@@ -2604,7 +2609,7 @@ def thClearTentacleWaveBakeF(rootCtrl=None):
     text = bake.get("expression")
     if text and cmds.objExists(exprName):
         cmds.expression(exprName, e=True, s=text)
-    message = ("動畫層 %s 已不存在（可能被手動刪除）：未改動 Base key" % layer
+    message = (tr('wave.core.message.anim_layer_missing', p0=layer)
                if layerMissing else "")
     return {"ok": True, "cleared": True, "layer": removedLayer,
             "layerMissing": layerMissing, "message": message,
@@ -2832,7 +2837,7 @@ def thRemoveAllTentacleWavesF():
     remaining = list(thGetInstalledTentacleWaveRootsF())
     if _orphanWaveExpressionsF():
         failed.append({"root": "<orphan>",
-                       "error": "仍有孤立波動 expression 無法清除"})
+                       "error": tr('wave.core.message.orphan_expression_cleanup_failed')})
     return {"ok": not failed, "count": len(removed), "removed": removed,
             "failed": failed, "remaining": remaining}
 

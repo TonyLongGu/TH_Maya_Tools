@@ -199,7 +199,7 @@ class ThDrivenKeySystem:
             data[k]['obj'] = objList
             data[k]['grp'] = grpList
         self.saveSysDataF(data)
-        sys.stdout.write(ThLanguage.tr('更新完成!'))
+        sys.stdout.write(tr('rig.core_ctrl.th_driven_key_system.update_completed'))
 
     def _sysF(self):
         """創建紀錄用 grp"""

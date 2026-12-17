@@ -143,7 +143,7 @@ def thRunSmokeF(outDir=None):
                 sys.modules.pop(name, None)
         import thRigToolsFiles.thTentacleWave as tw
         import thRigToolsFiles.thTentacleWaveUI as ui
-        from thRigToolsFiles.rig.core import ThLanguage
+        from thRigToolsFiles.rig.core import ThI18n
         state['module'] = ui
 
         for widget in list(QtWidgets.QApplication.instance().topLevelWidgets()):
@@ -274,8 +274,8 @@ def thRunSmokeF(outDir=None):
                               (box.rescanButton, ui.LABEL_RESCAN),
                               (box.removeAllButton, ui.LABEL_REMOVE_ALL)):
             record('按鈕文字＝%s' % const,
-                   widget.text() == ThLanguage.tr(const),
-                   '%r vs %r' % (widget.text(), ThLanguage.tr(const)))
+                   widget.text() == ThI18n.instance().tr(const),
+                   '%r vs %r' % (widget.text(), ThI18n.instance().tr(const)))
 
     except Exception:
         manifest['traceback'] = traceback.format_exc()

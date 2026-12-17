@@ -723,18 +723,12 @@ class CurveCVSmoothUiTest(unittest.TestCase):
         self.assertFalse(hasattr(self.box, 'statusLabel'))
         self.assertFalse(hasattr(self.box, 'resultEdit'))
 
-    def test_all_cjk_strings_use_language_tr(self):
+    def test_ui_strings_live_in_semantic_key_catalog(self):
         with open(self.ui.__file__, encoding='utf-8') as handle:
             source = handle.read()
         tree = ast.parse(source)
         allowed = set()
         for node in ast.walk(tree):
-            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-                    and node.func.attr in ('tr', 'QT_TRANSLATE_NOOP')):
-                for arg in node.args:
-                    for sub in ast.walk(arg):
-                        if isinstance(sub, ast.Constant):
-                            allowed.add(id(sub))
             if isinstance(node, ast.Raise):
                 for sub in ast.walk(node):
                     if isinstance(sub, ast.Constant):
@@ -755,7 +749,9 @@ class CurveCVSmoothUiTest(unittest.TestCase):
                     and id(node) not in allowed
                     and any('\u4e00' <= char <= '\u9fff' for char in node.value)):
                 bad.append(node.value)
-        self.assertEqual(bad, [], '有中文字串沒有經過 ThLanguage.tr()')
+        self.assertEqual(bad, [], 'UI 字串必須走語意 key catalog，不可硬寫中文')
+        self.assertNotIn('ThLanguage', source)
+        self.assertNotIn('QT_TRANSLATE_NOOP', source)
 
     # ------------------------------------------------------------ 操作
 

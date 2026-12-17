@@ -9,44 +9,7 @@ from .core_data import readNotesF, writeNotesF  # noqa: F401
 from .. import th_theme as _th_theme  # 主題 QSS 在 thRigToolsFiles/th_theme.py（不 import maya）
 
 # ————————————————————————————————————————————————————————————————————————————————
-# Language
-
-class ThLanguage:
-    """
-    語言類別。
-    包含語言設定的功能。
-    """
-
-    _translator = None
-    lang = 'zh_TW'
-
-    @classmethod
-    def setLanguageF(cls, lang):
-        """設置並載入語言檔"""
-        cls.lang = lang
-        # 如果已經有安裝過翻譯器，先移除
-        if cls._translator:
-            QtWidgets.QApplication.removeTranslator(cls._translator)
-        # 如果是中文(預設語言)，就不需要載入翻譯檔，直接返回
-        if lang == 'zh_TW':
-            print("[Language] 使用預設中文介面")
-            return
-        #
-        cls._translator = QtCore.QTranslator()
-        #
-        langPath = thGetResourcePathF('files', 'languages', f'{lang}.qm')
-        #
-        if cls._translator.load(langPath):
-            QtWidgets.QApplication.installTranslator(cls._translator)
-            print(f"[Language] 成功載入語言: {langPath}")
-        else:
-            print(f"[Language] 載入失敗或找不到語言檔: {langPath}")
-
-    @classmethod
-    def tr(cls, tx, context="ThLanguage"):
-        """調用 Qt 標準翻譯介面"""
-        return QtCore.QCoreApplication.translate(context, tx)
-
+# Language：集中式 i18n 在 thRigToolsFiles/i18n（由 _boot 星號匯入 ThI18n/tr/bindText）
 
 # ————————————————————————————————————————————————————————————————————————————————
 # QSS
@@ -100,9 +63,9 @@ def thUnlockDefaultNodesF():
     for node in nodes:
         try:
             cmds.lockNode(node, l=False, lockUnpublished=False)
-            print(f"[解鎖] {node}")
+            print(f"{tr('rig.core.message.unlocked')}{node}")
         except Exception as e:
-            print(f"[跳過] {node}: {e}")
+            print(f"{tr('rig.core.message.skip')}{node}: {e}")
 
 
 def thSwapPositionsF(sourceObj, targetObj):
@@ -122,12 +85,12 @@ def thCopyAndConnectAttributesF(sourceObj, attrList, targetObj):
         targetAttr = f"{targetObj}.{attr}"
         # 確保來源屬性存在
         if not cmds.objExists(sourceAttr):
-            print(f"[警告] 屬性不存在: {sourceAttr}")
+            print(f"{tr('rig.core.message.warning_attribute_does_not_exist')}{sourceAttr}")
             continue
         # 支援類型: 常見數值與布林
         attrType = cmds.getAttr(sourceAttr, type=True)
         if attrType not in ['double', 'float', 'long', 'short', 'byte', 'bool']:
-            print(f"[跳過] 不支援的屬性類型: {sourceAttr} ({attrType})")
+            print(f"{tr('rig.core.message.skip_unsupported_attribute_type')}{sourceAttr} ({attrType})")
             continue
         # 嘗試取得 min, max, defaultValue
         minVal = None
@@ -163,7 +126,7 @@ def thCopyAndConnectAttributesF(sourceObj, attrList, targetObj):
             try:
                 cmds.addAttr(targetObj, **addKwargs)
             except Exception as e:
-                print(f"[錯誤] 新增屬性失敗: {targetAttr} ({str(e)})")
+                print(f"{tr('rig.core.message.error_failed_to_add_attribute')}{targetAttr} ({str(e)})")
                 continue
         # 建立連接
         try:
@@ -171,7 +134,7 @@ def thCopyAndConnectAttributesF(sourceObj, attrList, targetObj):
                 cmds.connectAttr(targetAttr, sourceAttr, force=True)
                 cmds.setAttr(sourceAttr, lock=True)
         except Exception as e:
-            print(f"[錯誤] 無法連接 {targetAttr} 到 {sourceAttr}：{e}")
+            print(f"{tr('rig.core.message.error_cannot_connect')}{targetAttr}{tr('rig.core.message.to_2')}{sourceAttr}：{e}")
 
 
 def thGetSoftSelectWeightDataF():
@@ -207,7 +170,7 @@ def thSortByHierarchyF(objs=None, autoSelect=True):
         objs = cmds.ls(objs, long=True)  # 轉為完整路徑以避免同名物件混淆
     #
     if not objs:
-        cmds.warning("請先選取控制器或指定物件列表。")
+        cmds.warning(tr('rig.core.message.please_select_controllers_or_specify_an'))
         return []
 
     # 計算每個物件的層級深度（由 root 至當前的階層數）
@@ -259,19 +222,19 @@ def thSetRendAttr():
 
 def thPrintUserScriptNodesF():
     userScriptNodes = [n for n in cmds.ls(type='script') if not n.startswith(('sceneConfiguration', 'uiConfiguration'))]
-    print("自訂的 scriptNode：", userScriptNodes)
+    print(tr('rig.core.message.custom_scriptnode'), userScriptNodes)
 
 
 def thFlattenModelToUvF():
     selected = cmds.ls(selection=True)
     if not selected:
-        cmds.warning("請選擇一個 polygon 模型")
+        cmds.warning(tr('rig.core.message.please_select_a_polygon_model'))
         return
     #
     transformNode = selected[0]
     shapeNodes = cmds.listRelatives(transformNode, shapes=True, type='mesh', fullPath=True)
     if not shapeNodes:
-        cmds.warning("找不到 mesh 形狀")
+        cmds.warning(tr('rig.core.message.mesh_shape_not_found'))
         return
     #
     meshShape = shapeNodes[0]
@@ -296,7 +259,7 @@ def thFlattenModelToUvF():
         # 將頂點移動到對應的 UV 平面位置（Z 設為 0）
         cmds.move(u, v, 0, '%s.vtx[%d]' % (transformNode, i), absolute=True, worldSpace=True)
     #
-    print("模型已根據 UV 攤平成幾何形狀")
+    print(tr('rig.core.message.the_model_was_flattened_into_geometry_ba'))
 
 
 def thClearCgAbBlastPanelOptChangeCallbackF():
@@ -318,10 +281,10 @@ def copyCurveShapeF(sourceCtrl, targetCtrl):
     sourceShapes = cmds.listRelatives(sourceCtrl, shapes=True, fullPath=True)
     targetShapes = cmds.listRelatives(targetCtrl, shapes=True, fullPath=True)
     if not sourceShapes:
-        cmds.warning(f"{sourceCtrl} 沒有找到曲線形狀！")
+        cmds.warning(f"{sourceCtrl}{tr('rig.core.message.no_curve_shape_found')}")
         return
     if not targetShapes:
-        cmds.warning(f"{targetCtrl} 沒有找到曲線形狀！")
+        cmds.warning(f"{targetCtrl}{tr('rig.core.message.no_curve_shape_found')}")
         return
     #
     sourceShape = sourceShapes[0]
@@ -330,7 +293,7 @@ def copyCurveShapeF(sourceCtrl, targetCtrl):
     sourceCvs = cmds.ls(f"{sourceShape}.cv[*]", fl=True)
     targetCvs = cmds.ls(f"{targetShape}.cv[*]", fl=True)
     if len(sourceCvs) != len(targetCvs):
-        cmds.warning(f"{sourceCtrl} 和 {targetCtrl} 的曲線 CV 數量不同，無法複製！")
+        cmds.warning(f"{sourceCtrl}{tr('rig.core.message.and')}{targetCtrl}{tr('rig.core.message.have_different_numbers_of_curve_cvs_cann')}")
         return
     #
     for i in range(len(sourceCvs)):
@@ -947,7 +910,7 @@ def thKeyTangentModeF(mode):
     """更改 set key tangent"""
     cmds.keyTangent(g=True, itt=mode)
     cmds.keyTangent(g=True, ott=mode)
-    sys.stdout.write(ThLanguage.tr('設定 key 模式: {}').format(mode))
+    sys.stdout.write(tr('rig.core.th_key_tangent_mode_f.set_key_mode_format', p0=mode))
 
 
 def thSwitchJointScaleAttrF(joints):
@@ -1155,7 +1118,7 @@ def thBatchOffsetF(objList, conAttr, objFollow, onOff=True, reverse=False, offse
     valStart, valEnd = (0, 1) if onOff else (1, 0)
     total = len(objList)
     if total == 0:
-        cmds.warning("objList 為空")
+        cmds.warning(tr('rig.core.message.objlist_is_empty'))
         return
     # 初始 driven keyframe 設定
     cmds.setAttr(objFollow, 0)
@@ -2298,13 +2261,13 @@ class ThMatrixSetPose:
 
         for obj in cls.objList:
             if not cmds.objExists(obj):
-                print(f"⚠️ 物件不存在，跳過: {obj}")
+                print(f"{tr('rig.core.message.object_does_not_exist_skipped')}{obj}")
                 continue
             try:
                 matrix = cmds.xform(obj, q=True, m=True, ws=worldSpace)
                 cls.dataDict[obj] = matrix
             except Exception as e:
-                print(f"❌ 無法取得矩陣：{obj}，錯誤：{e}")
+                print(f"{tr('rig.core.message.failed_to_get_matrix')}{obj}{tr('rig.core.message.error')}{e}")
 
     @classmethod
     def setF(cls, worldSpace=True):
@@ -2313,17 +2276,17 @@ class ThMatrixSetPose:
         :param worldSpace: 是否使用世界空間（預設 True）
         """
         if not cls.dataDict:
-            print("⚠️ 尚未儲存任何矩陣")
+            print(tr('rig.core.message.no_matrices_saved_yet'))
             return
 
         for obj, matrix in cls.dataDict.items():
             if not cmds.objExists(obj):
-                print(f"⚠️ 物件不存在，跳過: {obj}")
+                print(f"{tr('rig.core.message.object_does_not_exist_skipped')}{obj}")
                 continue
             try:
                 cmds.xform(obj, m=matrix, ws=worldSpace)
             except Exception as e:
-                print(f"❌ 套用矩陣失敗：{obj}，錯誤：{e}")
+                print(f"{tr('rig.core.message.failed_to_apply_matrix')}{obj}{tr('rig.core.message.error')}{e}")
 
 
 class ThDeformEdit:
@@ -2378,15 +2341,15 @@ class ThAttrTypeConverter:
         fullAttr = f"{obj}.{attrName}"
         #
         if not cmds.objExists(fullAttr):
-            print(f"[錯誤] 屬性不存在: {fullAttr}")
+            print(f"{tr('rig.core.message.error_attribute_does_not_exist')}{fullAttr}")
             return
         #
         currentType = cmds.getAttr(fullAttr, type=True)
         if toType == 'int' and currentType not in ['float', 'double']:
-            print(f"[跳過] {fullAttr} 不是 float/double，無需轉換為 int")
+            print(f"{tr('rig.core.message.skip')}{fullAttr}{tr('rig.core.message.is_not_float_double_no_need_to_convert_t')}")
             return
         if toType == 'float' and currentType not in ['long', 'short', 'byte', 'int']:
-            print(f"[跳過] {fullAttr} 不是整數型別，無需轉換為 float")
+            print(f"{tr('rig.core.message.skip')}{fullAttr}{tr('rig.core.message.is_not_an_integer_type_no_need_to_conver')}")
             return
         # 儲存值與限制
         try:
@@ -2406,7 +2369,7 @@ class ThAttrTypeConverter:
         try:
             cmds.deleteAttr(fullAttr)
         except Exception as e:
-            print(f"[錯誤] 刪除屬性失敗: {e}")
+            print(f"{tr('rig.core.message.error_failed_to_delete_attribute')}{e}")
             return
         # 設定目標類型
         if toType == 'int':
@@ -2431,22 +2394,22 @@ class ThAttrTypeConverter:
             cmds.addAttr(obj, **addKwargs)
             cmds.setAttr(fullAttr, newValue)
         except Exception as e:
-            print(f"[錯誤] 建立新屬性失敗: {e}")
+            print(f"{tr('rig.core.message.error_failed_to_create_new_attribute')}{e}")
             return
         # 還原連接
         for src in sourceConn:
             try:
                 cmds.connectAttr(src, fullAttr, force=True)
             except Exception as e:
-                print(f"[警告] 無法從 {src} 連接到 {fullAttr}: {e}")
+                print(f"{tr('rig.core.message.warning_cannot_from')}{src}{tr('rig.core.message.to_connect_to')}{fullAttr}: {e}")
         #
         for dst in destConn:
             try:
                 cmds.connectAttr(fullAttr, dst, force=True)
             except Exception as e:
-                print(f"[警告] 無法從 {fullAttr} 連接到 {dst}: {e}")
+                print(f"{tr('rig.core.message.warning_cannot_from')}{fullAttr}{tr('rig.core.message.to_connect_to')}{dst}: {e}")
         #
-        print(f"[完成] 已將 {fullAttr} 轉為 {newAttrType}")
+        print(f"{tr('rig.core.message.done_converted')}{fullAttr}{tr('rig.core.message.to')}{newAttrType}")
 
 
 class ThVlSysSkinDrivenConstraint:
@@ -3229,7 +3192,7 @@ class ThDefToBlendShape:
                   'createdList': [], 'rewiredList': []}
         shape = self._shapeF(mesh)
         if not shape:
-            result['reason'] = '非 mesh 模型'
+            result['reason'] = tr('rig.core.message.reason_not_mesh_model')
             return result
         #
         hisList = self._histF(shape)
@@ -3245,21 +3208,21 @@ class ThDefToBlendShape:
         useCluster = bool(self.ifCluster and clusterList)
         useWave = bool(self.ifNonLinear and waveList)
         if not useCluster and not useWave:
-            result['reason'] = '沒有可轉換的 nonLinear / cluster'
+            result['reason'] = tr('rig.core.message.reason_no_convertible_deformer')
             return result
         #
         nlName, clName = self.nameRuleF(mesh)
         if useWave and cmds.objExists(nlName):
-            result['reason'] = '{} 已存在'.format(nlName)
+            result['reason'] = tr('rig.core.message.reason_node_already_exists', p0=nlName)
             return result
         if useCluster and cmds.objExists(clName):
-            result['reason'] = '{} 已存在'.format(clName)
+            result['reason'] = tr('rig.core.message.reason_node_already_exists', p0=clName)
             return result
         #
         baseSrc = self._baseSrcF(clusterList if useCluster else [],
                                  waveList if useWave else [])
         if not baseSrc:
-            result['reason'] = '找不到 base 幾何來源'
+            result['reason'] = tr('rig.core.message.reason_no_base_geometry_source')
             return result
         result['baseSrc'] = baseSrc
         #
@@ -3287,10 +3250,10 @@ class ThDefToBlendShape:
         """輸出結果摘要"""
         for r in self.resultList:
             if r['status'] == 'done':
-                print('{}：完成（target={}，maxVtxDelta={}）'.format(
+                print(tr('rig.core.message.done_target_maxvtxdelta').format(
                     r['mesh'], r.get('targetList'), r.get('maxVtxDelta')))
             elif r['status'] == 'skip':
-                print('{}：略過（{}）'.format(r['mesh'], r.get('reason')))
+                print(tr('rig.core.message.skipped').format(r['mesh'], r.get('reason')))
             else:
                 print('{}：{}'.format(r['mesh'], r['status']))
                 if r.get('error'):
@@ -3356,7 +3319,7 @@ class ThSplitAttrData:
                     try:
                         cmds.addAttr(obj, **addKwargs)
                     except Exception as e:
-                        print(f"[錯誤] 新增屬性失敗: {targetAttr} ({str(e)})")
+                        print(f"{tr('rig.core.message.error_failed_to_add_attribute')}{targetAttr} ({str(e)})")
                         continue
                 #
                 if self.mode == '+':
@@ -3396,7 +3359,7 @@ class ThDelNoneConGrp:
                     ungroupList.append(grp)
                 except:
                     continue
-        sys.stdout.write(ThLanguage.tr('刪除了: {} 個物件').format(len(ungroupList)))
+        sys.stdout.write(tr('rig.core.th_del_none_con_grp.delete_object_format', p0=len(ungroupList)))
 
 
 class ThSelectIsTypeCtrl:
@@ -3467,8 +3430,7 @@ class ThSwitchSkinAll:
         if errorList:
             cmds.select(errorList, r=True)
         sys.stdout.write(
-            ThLanguage.tr('設定 "{}" 屬性值為: {}, 無法執行的物件數量為: {}').format(
-                attr, ThSwitchSkinAll.envelope, len(errorList)))
+            tr('rig.core.th_switch_skin_all.set_attr_error_format', p0=attr, p1=ThSwitchSkinAll.envelope, p2=len(errorList)))
 
 
 class ThSetListAttrDataToSelect:
@@ -3707,30 +3669,30 @@ def thCreateVlScaleClusterF(vls=None, scaleValue=1.0, parentGrp='vl_grp', ifReor
     if isinstance(objs, str):
         objs = [objs]
     if not objs:
-        cmds.warning(ThLanguage.tr('請選擇 vl 模型'))
+        cmds.warning(tr('rig.core.th_create_vl_scale_cluster_f.select_a_vl_model'))
         return []
     clusterList = []
     for obj in objs:
         shape = obj if cmds.nodeType(obj) == 'mesh' else _thVlScaleLiveShapeF(obj)
         if not shape:
-            cmds.warning(f'{obj}: {ThLanguage.tr("找不到 live mesh")}')
+            cmds.warning(f'{obj}: {tr('rig.core.th_create_vl_scale_cluster_f.live_mesh_not_found')}')
             continue
         vl = (cmds.listRelatives(shape, p=True, f=True) or [shape])[0]
         vlName = vl.split('|')[-1]
         # 避免重複建立（不刪除既有節點）
         exists = cmds.ls(f'{vlName}_vlCluster*') or []
         if exists:
-            cmds.warning(f'{vlName}: {ThLanguage.tr("已存在 vlCluster，請先確認")} -> {exists}')
+            cmds.warning(f'{vlName}: {tr('rig.core.th_create_vl_scale_cluster_f.vlcluster_already_exists_please_confirm_first')} -> {exists}')
             continue
         # 每 3 個頂點一組
         vtxSets = _thVlScaleVtxSetsF(shape)
         leftover = cmds.polyEvaluate(shape, v=True) % 3
         if not vtxSets:
-            cmds.warning(f'{vlName}: {ThLanguage.tr("頂點數不足，無法建立 cluster")}')
+            cmds.warning(f'{vlName}: {tr('rig.core.th_create_vl_scale_cluster_f.not_enough_vertices_to_create_cluster')}')
             continue
         if leftover:
             cmds.warning(
-                f'{vlName}: {ThLanguage.tr("頂點數不是 3 的倍數，已忽略最後 {} 個頂點").format(leftover)}')
+                f'{vlName}: {tr('rig.core.th_create_vl_scale_cluster_f.vertex_count_is_not_a_multiple_of_3_ignored_the_format', p0=leftover)}')
         # 建立 cluster
         handles, nodes = [], []
         for ids in vtxSets:
@@ -3781,7 +3743,7 @@ def thCreateVlScaleClusterF(vls=None, scaleValue=1.0, parentGrp='vl_grp', ifReor
             restFollicles = [x for x in restFollicles if x[0] != nearest]
         if len(usedGroups) != len(handles):
             cmds.warning(
-                f'{vlName}: {ThLanguage.tr("僅對應到 {} / {} 個 cluster 的 follicle").format(len(usedGroups), len(handles))}')
+                f'{vlName}: {tr('rig.core.th_create_vl_scale_cluster_f.only_matched_clusters_to_follicles_format', p0=len(usedGroups), p1=len(handles))}')
         # 群組
         grp = cmds.group(handles, n=f'{vlName}_scaleCluster_grp')
         if parentGrp and cmds.objExists(parentGrp):
@@ -3796,7 +3758,7 @@ def thCreateVlScaleClusterF(vls=None, scaleValue=1.0, parentGrp='vl_grp', ifReor
         # 排序變形器
         if ifReorder:
             _thVlScaleReorderF(vl, nodes)
-        print(f'{vlName}: {ThLanguage.tr("建立 cluster 完成，共")} {len(handles)}')
+        print(f'{vlName}: {tr('rig.core.th_create_vl_scale_cluster_f.cluster_created_total')} {len(handles)}')
         clusterList.extend(handles)
     if clusterList:
         cmds.select(clusterList, r=True)
@@ -4412,7 +4374,7 @@ class ThSaveObjsAttrData:
                 except RuntimeError as err:
                     errorList.append([obj, attr, str(err)])
         if errorList:
-            cmds.warning('無法還原下列屬性: {}'.format(errorList))
+            cmds.warning(tr('rig.core.message.unable_to_restore_the_following_attribut').format(errorList))
         return errorList
 
     @staticmethod
@@ -4782,8 +4744,8 @@ class ThInitUi:
         cls._loadPreferencesF()
         # 設定 UI 大小
         ThUiConfig.setPxSizeF(cls.preferences['UI Size'])
-        # 設定語言
-        ThLanguage.setLanguageF(cls.preferences['Lang'])
+        # 設定語言（啟動時不重寫偏好檔；偏好設定 UI 切換時才會 persist）
+        ThI18n.instance().setLanguage(cls.preferences['Lang'], persist=False)
 
 
 

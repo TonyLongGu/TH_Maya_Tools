@@ -57,6 +57,11 @@ import maya.api.OpenMaya as om
 import maya.cmds as cmds
 
 try:
+    from .i18n import tr
+except ImportError:  # pragma: no cover - 以頂層模組載入時
+    from thRigToolsFiles.i18n import tr
+
+try:
     import numpy as np
 except Exception:                                        # Maya 一定有 numpy，保險用
     np = None
@@ -488,8 +493,9 @@ def thConvertHairCardMeshF(mesh, samples=DEFAULT_SAMPLES, min_len=DEFAULT_MIN_LE
     skipped = 0
     cancelled = False
 
-    cmds.progressWindow(title="髮片轉曲線", progress=0,
-                        status="%s：%d 張卡片" % (mesh, len(shells)),
+    cmds.progressWindow(title=tr('hair.core.message.progress_title'), progress=0,
+                        status=tr('hair.core.message.progress_status_cards',
+                                  p0=mesh, p1=len(shells)),
                         isInterruptable=True)
     try:
         for index, shell in enumerate(shells):
@@ -500,7 +506,9 @@ def thConvertHairCardMeshF(mesh, samples=DEFAULT_SAMPLES, min_len=DEFAULT_MIN_LE
                 break
             cmds.progressWindow(edit=True,
                                 progress=int(100.0 * index / max(1, len(shells))),
-                                status="%s：第 %d / %d 張" % (mesh, index + 1, len(shells)))
+                                status=tr('hair.core.message.progress_status_card_index',
+                                          p0=mesh, p1=index + 1,
+                                          p2=len(shells)))
             line = _centerline(points, edges, shell, samples=samples)
             if not line or _length(line) < max(min_len, 0.0):
                 skipped += 1
@@ -530,9 +538,7 @@ def thConvertHairCardMeshF(mesh, samples=DEFAULT_SAMPLES, min_len=DEFAULT_MIN_LE
         "cancelled": cancelled,
     }
     if verbose:
-        print("[HairCard2Curve] {mesh}: {curves} 條（跳過 {skipped}）、"
-              "長度 {length_min}~{length_max}、離卡面中位 {offset_median}、"
-              "最大 {offset_max}".format(**stats))
+        print(tr('hair.core.message.haircard2curve_mesh_curves_curves_skippe').format(**stats))
     return stats
 
 
@@ -549,7 +555,7 @@ def thConvertSelectedHairCardsF(samples=DEFAULT_SAMPLES, min_len=DEFAULT_MIN_LEN
         raise ValueError("samples 至少要有 2 點，收到 %r" % (samples,))
     selection = cmds.ls(selection=True, long=True) or []
     if not selection:
-        cmds.warning("先選取要轉換的髮片 mesh。")
+        cmds.warning(tr('hair.core.message.select_the_hair_card_mesh_to_convert_fir'))
         return []
 
     meshes = []
@@ -561,14 +567,15 @@ def thConvertSelectedHairCardsF(samples=DEFAULT_SAMPLES, min_len=DEFAULT_MIN_LEN
             if node not in meshes:
                 meshes.append(node)
     if not meshes:
-        cmds.warning("選取裡沒有可用的 poly mesh。")
+        cmds.warning(tr('hair.core.message.no_usable_poly_mesh_in_selection'))
 
     results = []
     cmds.undoInfo(openChunk=True, chunkName="haircard2curve")
     try:
         for count, mesh in enumerate(meshes):
-            cmds.progressWindow(title="髮片轉曲線", progress=0,
-                                status="%d / %d：%s" % (count + 1, len(meshes), mesh),
+            cmds.progressWindow(title=tr('hair.core.message.progress_title'), progress=0,
+                                status=tr('hair.core.message.progress_status_mesh',
+                                          p0=count + 1, p1=len(meshes), p2=mesh),
                                 isInterruptable=True)
             try:
                 results.append(thConvertHairCardMeshF(
@@ -589,7 +596,7 @@ def thConvertSelectedHairCardsF(samples=DEFAULT_SAMPLES, min_len=DEFAULT_MIN_LEN
                     "error": str(exc),
                 })
                 if verbose:
-                    print("[HairCard2Curve] 失敗：%s（%s）" % (mesh, exc))
+                    print(tr('hair.core.message.haircard2curve_failed_s_s') % (mesh, exc))
             finally:
                 cmds.progressWindow(endProgress=True)
     finally:
@@ -598,9 +605,9 @@ def thConvertSelectedHairCardsF(samples=DEFAULT_SAMPLES, min_len=DEFAULT_MIN_LEN
     total = sum(r["curves"] for r in results)
     failed = [r for r in results if r.get("error")]
     if verbose:
-        print("[HairCard2Curve] 完成：%d 個 mesh、共 %d 條曲線%s" % (
+        print(tr('hair.core.message.haircard2curve_done_d_meshes_d_curves_s') % (
             len(results), total,
-            ("、%d 個失敗" % len(failed)) if failed else ""))
+            (tr('hair.core.message.d_failed') % len(failed)) if failed else ""))
     return results
 
 
@@ -678,7 +685,7 @@ def thSelectCurveEndpointCVsF(end=CURVE_END_HEAD, verbose=True):
                          % (CURVE_END_HEAD, CURVE_END_TAIL, end))
     shapes = thFindCurveShapesF()
     if not shapes:
-        cmds.warning("選取裡沒有 NURBS 曲線，選取沒有變更。")
+        cmds.warning(tr('hair.core.message.no_nurbs_curves_in_selection_selection_u'))
         return []
     targets = []
     for shape in shapes:
@@ -686,6 +693,7 @@ def thSelectCurveEndpointCVsF(end=CURVE_END_HEAD, verbose=True):
         targets.append("%s.cv[%d]" % (shape, index))
     cmds.select(targets, replace=True)
     if verbose:
-        label = "頭" if end == CURVE_END_HEAD else "尾"
-        print("[HairCard2Curve] 已選取 %d 條曲線的%s頂點" % (len(targets), label))
+        label = (tr('hair.core.message.endpoint_head')
+                 if end == CURVE_END_HEAD else tr('hair.core.message.endpoint_tail'))
+        print(tr('hair.core.message.haircard2curve_selected_s_vertices_of_d') % (len(targets), label))
     return targets

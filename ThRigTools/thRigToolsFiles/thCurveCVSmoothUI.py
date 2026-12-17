@@ -47,7 +47,19 @@ try:
     from thRigToolsFiles.rig.ui.widgets import (
         QtCore,
         QtWidgets,
-        ThLanguage,
+        ThI18n,
+        tr,
+        bindText,
+        setKeyText,
+        bindCallback,
+        addTrItem,
+        setItemKeyText,
+        registerTrWidget,
+        thTrLabelF,
+        thTrGroupBoxF,
+        thTrCheckBoxF,
+        thTrRadioButtonF,
+        thTrListItemF,
         ThUiConfig,
         ThUiDoubleSpinBox,
         ThUiFormLayout,
@@ -87,7 +99,7 @@ class ThUiToolBoxCurveCVSmooth(ThUiToolBox):
     """
 
     def __init__(self, parent=None, check=False):
-        super().__init__(label=ThLanguage.tr('CV 點平滑'), check=check)
+        super().__init__(label_key='cvs.ui.curve_cv_smooth.curve_cv_smooth', check=check)
         # 右上角「+」：在 ThUiMain 裡可以另開小視窗（repo 既有慣例）
         self.topBotton.connShowOtherWinF(self.__class__)
         if parent is not None:
@@ -107,7 +119,7 @@ class ThUiToolBoxCurveCVSmooth(ThUiToolBox):
         按鈕與參數在同一個 thUiSectionF 框內，之後若要加同級的
         「平滑進階選項」直接再呼叫一次 thUiSectionF 即可，不必外層小標題。
         """
-        grpBox, layout1 = thUiSectionF(self.layout, ThLanguage.tr('平滑選項'))
+        grpBox, layout1 = thUiSectionF(self.layout, title_key='cvs.ui.curve_cv_smooth.smoothing_options')
         self.smoothOptionsSection = grpBox
 
         layout2 = ThUiFormLayout()
@@ -118,7 +130,7 @@ class ThUiToolBoxCurveCVSmooth(ThUiToolBox):
 
         # 1) 強度 λ：滑桿＋數值框（同一個欄位格；數值框固定寬）
         layout2.setWidget(0, QtWidgets.QFormLayout.LabelRole,
-                          QtWidgets.QLabel(ThLanguage.tr('強度 λ:')))
+                          thTrLabelF('cvs.ui.curve_cv_smooth.strength'))
         layout3 = QtWidgets.QHBoxLayout()
         layout3.setContentsMargins(0, 0, 0, 0)
         layout3.setSpacing(2 * ThUiConfig.pxSize)
@@ -126,8 +138,7 @@ class ThUiToolBoxCurveCVSmooth(ThUiToolBox):
 
         self.lambdaSlider = ThUiSlider(QtCore.Qt.Horizontal)
         self.lambdaSlider.setRange(0, 1000)
-        self.lambdaSlider.setToolTip(ThLanguage.tr(
-            '每次平滑的強度 λ（建議 0.05–0.8）；越大一次移動越多'))
+        setKeyText(self.lambdaSlider, 'cvs.ui.curve_cv_smooth.smoothing_strength_per_click_suggested_0_05_0_8', 'toolTip')
         layout3.addWidget(self.lambdaSlider, 1)
 
         self.lambdaSpin = ThUiDoubleSpinBox(
@@ -136,19 +147,15 @@ class ThUiToolBoxCurveCVSmooth(ThUiToolBox):
         self.lambdaSpin.setSingleStep(0.05)
         self.lambdaSpin.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
         self.lambdaSpin.setFixedWidth(ThUiConfig.pxF(58))
-        self.lambdaSpin.setToolTip(ThLanguage.tr(
-            '目前強度 λ；預設 0.5，可直接輸入 0.01–1.00'))
+        setKeyText(self.lambdaSpin, 'cvs.ui.curve_cv_smooth.current_strength_default_0_5_type_0_01_1_00_dire', 'toolTip')
         layout3.addWidget(self.lambdaSpin, 0)
 
         # 2) 端點保護
         layout2.setWidget(1, QtWidgets.QFormLayout.LabelRole,
-                          QtWidgets.QLabel(ThLanguage.tr('端點保護:')))
-        self.protectCheck = QtWidgets.QCheckBox(
-            ThLanguage.tr('固定根端與尾端 CV'))
+                          thTrLabelF('cvs.ui.curve_cv_smooth.protect_endpoints'))
+        self.protectCheck = thTrCheckBoxF('cvs.ui.curve_cv_smooth.hold_root_and_tail_cvs')
         self.protectCheck.setChecked(cvs.DEFAULT_PROTECT_ENDPOINTS)
-        self.protectCheck.setToolTip(ThLanguage.tr(
-            '開啟時，曲線第一個（根端）與最後一個 CV 即使被選到也不移動，'
-            '避免 XGen guide 根端移位'))
+        setKeyText(self.protectCheck, 'cvs.ui.curve_cv_smooth.when_on_the_first_root_and_last_cv_of_each_curve', 'toolTip')
         layout2.setWidget(1, QtWidgets.QFormLayout.FieldRole,
                           self.protectCheck)
 
@@ -162,21 +169,16 @@ class ThUiToolBoxCurveCVSmooth(ThUiToolBox):
 
         # 動作按鈕列放在同一個「平滑選項」區塊的表單下方
         _, buttons = thUiButtonRowF(layout1, [
-            (ThLanguage.tr('平滑選取'), self._runF, 1),
-            (ThLanguage.tr('重置'), self._resetF),
+            ('cvs.ui.curve_cv_smooth.smooth_selection', self._runF, 1),
+            ('cvs.ui.curve_cv_smooth.reset', self._resetF),
         ])
         self.runButton, self.resetButton = buttons
         self.resetButton.setMinimumWidth(ThUiConfig.pxF(48))
-        self.runButton.setToolTip(ThLanguage.tr(
-            '對目前選取的 NURBS 曲線 CV 套用一次 Laplacian 平滑；'
-            '可重複點擊累積，一次 undo 還原一次'))
-        self.resetButton.setToolTip(ThLanguage.tr(
-            '選項回到預設值（λ=0.5、端點保護開啟）；只重置這個面板，場景不會被改'))
+        setKeyText(self.runButton, 'cvs.ui.curve_cv_smooth.apply_one_laplacian_smoothing_step_to_the_select', 'toolTip')
+        setKeyText(self.resetButton, 'cvs.ui.curve_cv_smooth.restore_default_options_0_5_endpoint_protection', 'toolTip')
 
     def _helpSectionF(self):
-        self.helpLabel = ThUiLabelAnnotation(ThLanguage.tr(
-            '每次按一下套用一次平滑，可重複點擊累積；一次 undo 還原一次。'
-            '只移動選取的 CV，不改 degree／knots／CV 數／連線。'))
+        self.helpLabel = ThUiLabelAnnotation(tr_key='cvs.ui.curve_cv_smooth.each_click_applies_one_smoothing_step_and_can_be')
         self.helpLabel.setMinimumWidth(0)
         self.helpLabel.setSizePolicy(
             QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
@@ -240,7 +242,7 @@ class ThUiToolBoxCurveCVSmooth(ThUiToolBox):
         self.protectCheck.setChecked(cvs.DEFAULT_PROTECT_ENDPOINTS)
         self._syncing = False
         self._syncSliderFromSpinF()
-        self._printF(ThLanguage.tr('已重置選項（場景內容沒有動）'))
+        self._printF(tr('cvs.ui.curve_cv_smooth.options_reset_scene_unchanged'))
 
     def _runF(self):
         lam = float(self.lambdaSpin.value())
@@ -249,31 +251,24 @@ class ThUiToolBoxCurveCVSmooth(ThUiToolBox):
             stats = cvs.thSmoothSelectedCurveCVsF(
                 lam=lam, protect_endpoints=protect, verbose=False)
         except Exception as exc:  # pragma: no cover - 失敗要講清楚原因
-            self._printF(ThLanguage.tr('平滑失敗：%s') % exc)
+            self._printF(tr('cvs.ui.curve_cv_smooth.smoothing_failed_s_fmt', p0=exc))
             return
         status = stats.get('status')
         if status == 'no_selection':
-            self._printF(ThLanguage.tr(
-                '沒有選取。請先選 NURBS 曲線的 CV（可多選）。'))
+            self._printF(tr('cvs.ui.curve_cv_smooth.nothing_selected_select_the_cvs_of_one_or_more_n'))
             return
         if status == 'no_curve_cv':
-            self._printF(ThLanguage.tr(
-                '選取裡沒有 NURBS 曲線的 CV。請選取曲線的 CV 元件。'))
+            self._printF(tr('cvs.ui.curve_cv_smooth.no_nurbs_curve_cvs_in_selection_select_curve_cv'))
             return
         if status == 'no_movable':
-            self._printF(ThLanguage.tr(
-                '沒有可移動的 CV（可能只選到受保護的端點，或曲線 CV 太少）。'))
+            self._printF(tr('cvs.ui.curve_cv_smooth.no_movable_cvs_only_protected_endpoints_were_sel'))
             return
         if status == 'no_change':
-            self._printF(ThLanguage.tr('沒有 CV 需要移動（可能已經平滑）。'))
+            self._printF(tr('cvs.ui.curve_cv_smooth.no_cvs_need_to_move_already_smooth'))
             return
-        protectText = (ThLanguage.tr('開') if protect
-                       else ThLanguage.tr('關'))
-        self._printF(ThLanguage.tr(
-            '平滑完成：影響 %d 條曲線、移動 %d 個 CV、最大位移 %.4f、'
-            'λ=%.2f、端點保護 %s')
-            % (stats.get('curves', 0), stats.get('moved_cvs', 0),
-               stats.get('max_displacement', 0.0), lam, protectText))
+        protectText = (tr('cvs.ui.curve_cv_smooth.on') if protect
+                       else tr('cvs.ui.curve_cv_smooth.off'))
+        self._printF(tr('cvs.ui.curve_cv_smooth.smoothing_done_d_curve_s_affected_d_cv_s_moved_m_fmt', p0=stats.get('curves', 0), p1=stats.get('moved_cvs', 0), p2=stats.get('max_displacement', 0.0), p3=lam, p4=protectText))
 
     def _printF(self, text):
         """操作反饋一律 print 到 Maya Script Editor（stdout），加工具前綴。"""

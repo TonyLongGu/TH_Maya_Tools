@@ -85,6 +85,11 @@ import time
 import maya.cmds as cmds
 from maya.api import OpenMaya as om2
 
+try:
+    from .i18n import tr
+except ImportError:  # pragma: no cover - 以頂層模組載入時
+    from thRigToolsFiles.i18n import tr
+
 __version__ = "1.2.6"
 
 __all__ = [
@@ -123,11 +128,6 @@ MOTION_EPS_ROT = 0.5     # 判定「有動作」的旋轉門檻（度）
 MOTION_EPS_MOVE = 0.01   # 判定「有動作」的位移門檻（單位）
 AXIS_MODES = ["free", "x", "y", "z", "xy", "xz", "yz"]
 
-def QT_TRANSLATE_NOOP(context, sourceText):
-    """給 lupdate 掃描用的 no-op（本核心不 import Qt，執行期原樣回傳）。"""
-    return sourceText
-
-
 #: 情境預設：(id, 顯示名稱, {屬性: 值})。
 #: 只列可調的 6 個參數；`springEnabled` 與烘焙狀態不列入，套用時不會被打開或關掉。
 #: 數值是在 10 節（每節 2 單位）測試鏈、24 fps、根部平移 0→14→0 的案例上量的，
@@ -135,19 +135,19 @@ def QT_TRANSLATE_NOOP(context, sourceText):
 #:   air  76° / 20°  、water 28° / 10°  、honey 20° / 3.8°
 #:   space 67° / 30° 、taut 1.4° / 0.2°
 SPRING_PRESETS = (
-    ("air", QT_TRANSLATE_NOOP("ThLanguage", "一般大氣"), {
+    ("air", 'spring.core.module.standard_air', {
         "springStiffness": 0.50, "springDamping": 0.35, "springGain": 0.15,
         "springTipWeight": 0.85, "springMaxAngle": 45.0, "springMaxSpeed": 480.0}),
-    ("water", QT_TRANSLATE_NOOP("ThLanguage", "水中"), {
+    ("water", 'spring.core.module.underwater', {
         "springStiffness": 0.30, "springDamping": 1.20, "springGain": 0.20,
         "springTipWeight": 0.65, "springMaxAngle": 55.0, "springMaxSpeed": 240.0}),
-    ("honey", QT_TRANSLATE_NOOP("ThLanguage", "濃稠液體"), {
+    ("honey", 'spring.core.module.thick_liquid', {
         "springStiffness": 0.10, "springDamping": 1.80, "springGain": 0.45,
         "springTipWeight": 0.55, "springMaxAngle": 60.0, "springMaxSpeed": 90.0}),
-    ("space", QT_TRANSLATE_NOOP("ThLanguage", "無重力"), {
+    ("space", 'spring.core.module.zero_gravity', {
         "springStiffness": 0.40, "springDamping": 0.05, "springGain": 0.12,
         "springTipWeight": 0.80, "springMaxAngle": 45.0, "springMaxSpeed": 720.0}),
-    ("taut", QT_TRANSLATE_NOOP("ThLanguage", "硬挺"), {
+    ("taut", 'spring.core.module.stiff', {
         "springStiffness": 1.20, "springDamping": 1.00, "springGain": 0.12,
         "springTipWeight": 0.50, "springMaxAngle": 20.0, "springMaxSpeed": 480.0}),
 )
@@ -472,16 +472,15 @@ def _validateChainF(chain):
     seen = []
     for ctrl in chain:
         if ctrl in seen:
-            warnings.append("清單有重複的控制器：%s（只取第一次）" % ctrl)
+            warnings.append(tr('spring.core.warning.duplicate_controller', p0=ctrl))
         seen.append(ctrl)
     if len(chain) > 1:
         for index in range(len(chain) - 1):
             parent, child = chain[index], chain[index + 1]
             if not _isAncestorF(parent, child):
-                warnings.append(
-                    "第 %d 節 %s 不是第 %d 節 %s 的上層；清單要照「根 → 尾」"
-                    "一層一層排，否則跟隨方向會不對" % (index + 1, parent,
-                                                        index + 2, child))
+                warnings.append(tr(
+                    'spring.core.warning.chain_not_ancestor',
+                    p0=index + 1, p1=parent, p2=index + 2, p3=child))
     return warnings
 
 
@@ -1427,15 +1426,15 @@ def thAddTentacleSpringF(rootCtrl=None, controls=None, replace=True,
         motion = resolution["motion"]
         followers = list(resolution["followers"])
     elif not cmds.objExists(driver):
-        warnings.append("找不到驅動來源 %s，改用 %s" % (driver, root))
+        warnings.append(tr('spring.core.warning.driver_missing_fallback',
+                           p0=driver, p1=root))
         driver = root
         followers = chain[1:]
     else:
         mode = "self" if driver == chain[0] else "ancestor"
         followers = chain[1:] if driver == chain[0] else list(chain)
     if mode == "none":
-        warnings.append("選取的控制器與其上層在播放範圍內都沒有動作；"
-                        "參數已建立，但不會有模擬、也無法烘焙。")
+        warnings.append(tr('spring.core.warning.no_motion_source'))
         # 沒有動作來源：圖仍然建立（方便事後直接按安裝/更新），但引擎保持 inert，
         # 不寫任何節點，避免「只有第一節在抖」被誤認成模擬效果。
         if not followers:
@@ -1584,8 +1583,7 @@ def thAddTentacleSpringF(rootCtrl=None, controls=None, replace=True,
         raise
 
     if not engine["timers"]:
-        warnings.append("沒有 Qt 事件迴圈（batch／mayapy）：播放期間不會自動 tick；"
-                        "GUI 內執行才有即時效果，或改用烘焙。")
+        warnings.append(tr('spring.core.warning.no_qt_event_loop'))
 
     return {
         "ok": True,
@@ -1706,7 +1704,8 @@ def thValidateTentacleSpringChainF(chain):
     names = list(chain or [])
     warnings = [c for c in names if not cmds.objExists(c)]
     if warnings:
-        return ["這些控制器不存在：%s" % "、".join(warnings)]
+        return [tr('spring.core.warning.missing_controllers',
+                   p0="、".join(warnings))]
     return _validateChainF(names)
 
 
@@ -2013,7 +2012,7 @@ def thBakeTentacleSpringF(rootCtrl=None, start=None, end=None, layer=False,
 
     if meta.get("bake"):
         return {"ok": False, "reason": "bake_exists",
-                "message": "已經有一份烘焙結果，請先 thClearTentacleSpringBakeF 清掉",
+                "message": tr('spring.core.message.bake_exists'),
                 "bake": dict(meta["bake"])}
 
     # 重開場景／S 空時先重建 live state（batch 不建 timer）
@@ -2022,21 +2021,19 @@ def thBakeTentacleSpringF(rootCtrl=None, start=None, end=None, layer=False,
     driver = _refreshDriverF(root, meta, frameStart, frameEnd)
     if driver is not None and driver["mode"] == "none":
         return {"ok": False, "reason": "driver_static",
-                "message": ("選取的控制器與其上層在 %s–%s 之間都沒有動作"
-                            "（世界矩陣沒有變化），不烘焙。" % (frameStart, frameEnd)),
+                "message": tr('spring.core.message.driver_static_range',
+                               p0=frameStart, p1=frameEnd),
                 "driver": driver}
     driver = _driverCheckF(root, frameStart, frameEnd)
     if not driver["drives"]:
         hint = ""
         if driver["animatedAncestors"]:
-            hint = ("你的動畫其實打在更上層（%s）；把它放進鏈裡當根，"
-                    "或在 %s 上做旋轉，才會有二次動態。"
-                    % ("、".join(driver["animatedAncestors"]), root))
+            hint = tr('spring.core.message.animation_on_ancestor_hint',
+                      p0="、".join(driver["animatedAncestors"]), p1=root)
         return {"ok": False, "reason": "driver_static",
-                "message": ("根 %s 在 %s–%s 之間沒有動作（旋轉最大 %.3f°、位移見 driver），"
-                            "沒有東西可以跟隨，所以不烘焙。%s"
-                            % (root, frameStart, frameEnd,
-                               driver["rotationDeg"], hint)),
+                "message": tr('spring.core.message.root_no_motion',
+                               p0=root, p1=frameStart, p2=frameEnd,
+                               p3=driver["rotationDeg"], p4=hint),
                 "driver": driver}
 
     state = _ensureLiveStateF(root, meta) or S.get(root) or _stateFromMetaF(root, meta)
@@ -2055,9 +2052,9 @@ def thBakeTentacleSpringF(rootCtrl=None, start=None, end=None, layer=False,
 
     if conflicts and not layer and not overwrite:
         return {"ok": False, "reason": "existing_keys",
-                "message": ("這些控制器在 %s–%s 之間已經有關鍵影格，"
-                            "請改用 layer=True 或先自行處理：%s"
-                            % (frameStart, frameEnd, ", ".join(sorted(conflicts)))),
+                "message": tr('spring.core.message.existing_keys_conflict',
+                               p0=frameStart, p1=frameEnd,
+                               p2=", ".join(sorted(conflicts))),
                 "conflicts": sorted(conflicts)}
 
     undoOpened = False
@@ -2184,7 +2181,7 @@ def thClearTentacleSpringBakeF(rootCtrl=None):
     meta = _readMetaF(node) if node else None
     if not meta or not meta.get("bake"):
         return {"ok": True, "root": root, "cleared": False,
-                "message": "沒有烘焙結果"}
+                "message": tr('spring.core.message.no_bake_result')}
     bake = meta["bake"]
     removedLayer = None
     layer = bake.get("layer")
@@ -2235,7 +2232,7 @@ def thClearTentacleSpringBakeF(rootCtrl=None):
         state["meta"] = meta
         state["frozen"] = False
         _resetSimF(root, restorePose=False)
-    message = ("動畫層 %s 已不存在（可能被手動刪除）：未改動 Base key" % layer
+    message = (tr('spring.core.message.anim_layer_missing', p0=layer)
                if layerMissing else "")
     return {"ok": True, "root": root, "cleared": True, "layer": removedLayer,
             "layerMissing": layerMissing, "message": message}
@@ -2270,7 +2267,7 @@ def thRemoveTentacleSpringF(rootCtrl=None, clearBake=True):
     if not meta:
         _teardownF(root, removeData=True)
         return {"ok": True, "root": root, "removed": False,
-                "message": "這條鏈沒有安裝過跟隨模擬"}
+                "message": tr('spring.core.message.not_installed')}
 
     cleared = None
     if clearBake and meta.get("bake"):

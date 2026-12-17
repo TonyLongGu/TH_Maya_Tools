@@ -19,7 +19,6 @@ import os
 import re
 import sys
 import unittest
-import xml.etree.ElementTree as ET
 
 TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
 THRIG_DIR = os.path.dirname(TESTS_DIR)                      # <repo>\ThRigTools
@@ -29,6 +28,7 @@ LANGUAGES_DIR = os.path.join(
     THRIG_DIR, 'thRigToolsFiles', 'files', 'languages')
 
 import thRigToolsFiles.thTentacleWaveUI as twUi  # noqa: E402
+from thRigToolsFiles.i18n import loadCatalogF, validateCatalogsF  # noqa: E402
 
 
 def _sourceF(relPath):
@@ -70,8 +70,8 @@ class TestSingleSubtoolbarTitles(unittest.TestCase):
     def test_namespace_select_has_no_inner_small_title(self):
         source = _sourceF('thRigToolsFiles/rig/ui/toolboxes_2.py')
         clsSrc = _classSourceF(source, 'ThUiToolBoxNamespaceSelect')
-        self.assertIn('選擇: "指定" 物件', clsSrc,
-                      'toolbox 展開標題「選擇: "指定" 物件」不可被拿掉')
+        self.assertIn('ui.toolboxes_2.namespace_select.select_specify_object', clsSrc,
+                      'toolbox 展開標題的語意 key 不可被拿掉')
         self.assertNotIn('QGroupBox(', clsSrc,
                          '單一子工具列面板不可再加 QGroupBox 小標題')
         self.assertEqual(clsSrc.count('ThUiFrameGrp()'), 2,
@@ -80,9 +80,11 @@ class TestSingleSubtoolbarTitles(unittest.TestCase):
     def test_sel_range_and_select_index_keep_only_toolbox_title(self):
         cases = (
             ('thRigToolsFiles/rig/ui/toolboxes_6.py',
-             'ThUiToolBoxSelRangeNameObj', '選擇: "序列" 物件', 1),
+             'ThUiToolBoxSelRangeNameObj',
+             'ui.toolboxes_6.sel_range_name_obj.select_sequence_object', 1),
             ('thRigToolsFiles/rig/ui/toolboxes_2.py',
-             'ThUiToolBoxSelectIndex', '選擇: "相對" 頂點', 1),
+             'ThUiToolBoxSelectIndex',
+             'ui.toolboxes_2.select_index.select_relative_vretex', 1),
         )
         for relPath, className, title, frameCount in cases:
             clsSrc = _classSourceF(_sourceF(relPath), className)
@@ -94,13 +96,15 @@ class TestSingleSubtoolbarTitles(unittest.TestCase):
                              '%s 的無標題區塊數變了' % className)
 
     def test_smooth_and_conversion_sections_have_no_extra_nested_title(self):
-        for relPath, title, sectionCount in (
-                ('thRigToolsFiles/thCurveCVSmoothUI.py', '平滑選項', 1),
-                ('thRigToolsFiles/thHairCard2CurveUI.py', '轉換選項', 2)):
+        for relPath, key in (
+                ('thRigToolsFiles/thCurveCVSmoothUI.py',
+                 'cvs.ui.curve_cv_smooth.smoothing_options'),
+                ('thRigToolsFiles/thHairCard2CurveUI.py',
+                 'hair.ui.hair_card2_curve.conversion_options')):
             source = _sourceF(relPath)
-            pattern = r"thUiSectionF\(\s*self\.layout,\s*ThLanguage\.tr\('%s'\)\)" % title
+            pattern = r"thUiSectionF\(\s*self\.layout,\s*title_key='%s'\)" % re.escape(key)
             self.assertEqual(len(re.findall(pattern, source)), 1,
-                             '%s 的「%s」框只能有一個' % (relPath, title))
+                             '%s 的「%s」框只能有一個' % (relPath, key))
             self.assertNotIn('class _ThUi', source)
         smooth = _sourceF('thRigToolsFiles/thCurveCVSmoothUI.py')
         self.assertEqual(smooth.count('QGroupBox('), 0,
@@ -123,9 +127,11 @@ class TestSingleSubtoolbarTitles(unittest.TestCase):
                         hair.index('thUiButtonRowF(layout1,'),
                         '分隔線應在表單之後、按鈕列之前')
         titles = re.findall(
-            r"thUiSectionF\(\s*self\.layout,\s*ThLanguage\.tr\('([^']+)'\)",
+            r"thUiSectionF\(\s*self\.layout,\s*title_key='([^']+)'",
             hair)
-        self.assertEqual(titles, ['轉換選項', '曲線頂點選取'])
+        self.assertEqual(titles, [
+            'hair.ui.hair_card2_curve.conversion_options',
+            'hair.ui.hair_card2_curve.curve_endpoint_selection'])
         tree = ast.parse(hair)
         sectionCalls = [node for node in ast.walk(tree)
                         if isinstance(node, ast.Call)
@@ -141,8 +147,9 @@ class TestTentacleSpringParamActionRow(unittest.TestCase):
 
     def test_action_row_and_separator_are_in_param_group(self):
         source = _sourceF('thRigToolsFiles/thTentacleSpringUI.py')
-        self.assertEqual(source.count("ThLanguage.tr('參數（存在根控制器上）')"), 1,
-                         '參數框標題只能建立一次')
+        self.assertEqual(
+            source.count("thTrGroupBoxF('spring.ui.tentacle_spring.parameters_stored_on_root_controller')"),
+            1, '參數框標題只能建立一次')
         action = re.search(
             r'\n    def _actionSectionF\(self\):(.*?)(?=\n    def |\n    # ---|\Z)',
             source, re.S)
@@ -165,50 +172,45 @@ class TestTentacleSpringParamActionRow(unittest.TestCase):
 
 
 class TestOptionTitlesTranslated(unittest.TestCase):
-    """新區段標題與既有翻譯都要在 en／zh_CN `.ts` 裡有非空譯文。"""
+    """新區段標題在三語 JSON catalog 有譯文，且 catalog 通過一致性驗證。"""
 
-    TITLES = ('平滑選項', '轉換選項', '曲線頂點選取')
     EXPECTED = {
-        'en.ts': {
-            '平滑選項': 'Smoothing Options',
-            '轉換選項': 'Conversion Options',
-            '曲線頂點選取': 'Curve Endpoint Selection',
+        'zh_TW': {
+            'cvs.ui.curve_cv_smooth.smoothing_options': '平滑選項',
+            'hair.ui.hair_card2_curve.conversion_options': '轉換選項',
+            'hair.ui.hair_card2_curve.curve_endpoint_selection': '曲線頂點選取',
         },
-        'zh_CN.ts': {
-            '平滑選項': '平滑选项',
-            '轉換選項': '转换选项',
-            '曲線頂點選取': '曲线顶点选取',
+        'en': {
+            'cvs.ui.curve_cv_smooth.smoothing_options': 'Smoothing Options',
+            'hair.ui.hair_card2_curve.conversion_options': 'Conversion Options',
+            'hair.ui.hair_card2_curve.curve_endpoint_selection': 'Curve Endpoint Selection',
+        },
+        'zh_CN': {
+            'cvs.ui.curve_cv_smooth.smoothing_options': '平滑选项',
+            'hair.ui.hair_card2_curve.conversion_options': '转换选项',
+            'hair.ui.hair_card2_curve.curve_endpoint_selection': '曲线顶点选取',
         },
     }
 
-    def _translationsF(self, langFile):
-        tree = ET.parse(os.path.join(LANGUAGES_DIR, langFile))
-        result = {}
-        for message in tree.iter('message'):
-            source = message.findtext('source')
-            translation = message.findtext('translation')
-            if source is not None and translation:
-                result[source] = translation
-        return result
+    def test_catalogs_have_section_title_translations(self):
+        for lang, expected in self.EXPECTED.items():
+            catalog = loadCatalogF(lang)
+            for key, value in expected.items():
+                self.assertEqual(catalog.get(key), value,
+                                 '%s 的 %s 譯文不符' % (lang, key))
 
-    def test_en_and_zh_cn_have_section_title_translations(self):
-        for langFile in ('en.ts', 'zh_CN.ts'):
-            translations = self._translationsF(langFile)
-            for source in self.TITLES:
-                self.assertIn(source, translations,
-                              '%s 缺少標題「%s」' % (langFile, source))
-                self.assertTrue(translations[source].strip(),
-                                '%s 的「%s」譯文空白' % (langFile, source))
-            for source, expected in self.EXPECTED[langFile].items():
-                self.assertEqual(translations.get(source), expected,
-                                 '%s 的「%s」譯文與預期不符'
-                                 % (langFile, source))
-
-    def test_qm_files_exist_for_both_languages(self):
-        for langFile in ('en.qm', 'zh_CN.qm'):
+    def test_catalog_files_exist_and_validate(self):
+        for langFile in ('zh_TW.json', 'zh_CN.json', 'en.json'):
             path = os.path.join(LANGUAGES_DIR, langFile)
             self.assertTrue(os.path.isfile(path), '缺少 %s' % langFile)
             self.assertGreater(os.path.getsize(path), 0, '%s 是空檔' % langFile)
+        self.assertEqual(validateCatalogsF(), [])
+
+    def test_legacy_ts_qm_removed(self):
+        for langFile in ('en.ts', 'zh_CN.ts', 'en.qm', 'zh_CN.qm'):
+            path = os.path.join(LANGUAGES_DIR, langFile)
+            self.assertFalse(os.path.isfile(path),
+                             '舊翻譯檔 %s 應已移除（改用 JSON catalog）' % langFile)
 
 
 if __name__ == "__main__":

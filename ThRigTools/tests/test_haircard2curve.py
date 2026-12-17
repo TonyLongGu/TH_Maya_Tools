@@ -566,18 +566,12 @@ class HairCard2CurveLayoutTest(unittest.TestCase):
     def _rawCjkStringsF(source):
         """找出沒有經過翻譯機制的字串（docstring 與 exception 訊息不算）。
 
-        允許：``ThLanguage.tr(...)``、``QT_TRANSLATE_NOOP(...)``（模組層常數，
-        lupdate 掃描用）、docstring、``raise ...(...)`` 的訊息。
+        新架構：所有 UI 文案存於語意 key catalog，程式碼不應再出現中文 UI 字串；
+        只允許 docstring、``raise ...(...)`` 的訊息。
         """
         tree = ast.parse(source)
         allowed = set()
         for node in ast.walk(tree):
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) \
-                    and node.func.attr in ('tr', 'QT_TRANSLATE_NOOP'):
-                for arg in node.args:
-                    for sub in ast.walk(arg):
-                        if isinstance(sub, ast.Constant):
-                            allowed.add(id(sub))
             if isinstance(node, ast.Raise):
                 for sub in ast.walk(node):
                     if isinstance(sub, ast.Constant):
@@ -1116,16 +1110,18 @@ class HairCard2CurveLayoutTest(unittest.TestCase):
         self.assertNotIn('class _ThUi', source,
                          '不要私自子類框架 widget（要客製就回報框架）')
 
-    def test_user_strings_go_through_language_tr(self):
-        """所有中文字串都要走 ThLanguage.tr()（docstring 除外）。"""
+    def test_user_strings_go_through_semantic_key_catalog(self):
+        """UI 文案全部在語意 key catalog，程式碼不硬寫中文（docstring 除外）。"""
         with open(self.ui.__file__, encoding='utf-8') as handle:
             source = handle.read()
         self.assertEqual(self._rawCjkStringsF(source), [],
-                         '有中文字串沒有經過 ThLanguage.tr()')
+                         '有中文字串沒有走語意 key catalog')
+        self.assertNotIn('ThLanguage', source)
+        self.assertNotIn('QT_TRANSLATE_NOOP', source)
 
     def test_raw_string_scanner_is_not_vacuous(self):
-        """掃描器本身要被驗證：tr() 外的中文字串一定要抓得到。"""
-        sample = "x = '中文'\ny = ThLanguage.tr('中文')\n"
+        """掃描器本身要被驗證：程式碼裡的中文字串一定要抓得到。"""
+        sample = "x = '中文'\ny = tr('some.key')\n"
         self.assertEqual(self._rawCjkStringsF(sample), ['中文'])
 
 

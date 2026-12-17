@@ -22,8 +22,8 @@ RIG_DIR = os.path.join(TH_TOOLS_DIR, 'thRigToolsFiles', 'rig')
 REPO_DIR = os.path.dirname(TH_TOOLS_DIR)
 NAV_DOC = os.path.join(REPO_DIR, 'docs', 'RIG_PY_NAVIGATION.md')
 
-EXPECTED_PUBLIC_NAMES = 400          # dir(rig) 非 dunder；Slice 16 新增 4 個 ui builder
-EXPECTED_TOP_LEVEL_SYMBOLS = 359     # 241 class + 118 頂層函數（Slice 16 widgets 新增 4 個 builder）
+EXPECTED_PUBLIC_NAMES = 423          # dir(rig) 非 dunder；含集中式 i18n API（ThI18n/tr/bindText...）
+EXPECTED_TOP_LEVEL_SYMBOLS = 358     # 240 class + 118 頂層函數（ThLanguage 已移除，i18n 在獨立套件）
 
 EXPECTED_SIGNATURES = {
     'thListToMelF': '(list_)',
@@ -75,15 +75,16 @@ class TestImportContract(unittest.TestCase):
                          'dir(rig) 非 dunder 名稱數變了（階段 1 為 %d）' % EXPECTED_PUBLIC_NAMES)
 
     def test_key_entry_points_exist(self):
-        for name in ('ThLanguage', 'ThUiConfig', 'ThUiMain', 'ThUiProgressBar', 'ThInitUi'):
+        for name in ('ThI18n', 'ThUiConfig', 'ThUiMain', 'ThUiProgressBar', 'ThInitUi'):
             self.assertTrue(hasattr(rig, name), '缺少對外名稱 %s' % name)
+        self.assertFalse(hasattr(rig, 'ThLanguage'), '舊 ThLanguage facade 應已移除')
 
     def test_ast_top_level_symbol_count(self):
         classes, funcs, per_file = count_top_level_symbols()
         self.assertEqual(classes + funcs, EXPECTED_TOP_LEVEL_SYMBOLS,
                          'rig/ 頂層符號總數變了：%d class + %d func = %d，預期 %d'
                          % (classes, funcs, classes + funcs, EXPECTED_TOP_LEVEL_SYMBOLS))
-        self.assertEqual((classes, funcs), (241, 118),
+        self.assertEqual((classes, funcs), (240, 118),
                          'class／func 組成變了，逐檔：%s' % per_file)
 
     def test_navigation_doc_agrees(self):

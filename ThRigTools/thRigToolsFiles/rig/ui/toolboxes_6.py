@@ -15,7 +15,7 @@ from .toolboxes_5 import *  # noqa: F401,F403  # 前一段的基底類別
 class ThUiToolBoxDefToSkin(ThUiToolBox):
     def __init__(self, parent=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('變形器轉換蒙皮權重'), check=check)
+            label_key='ui.toolboxes_6.def_to_skin.deformer_transforms_skin_weights', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         self.topBotton.addDemoF('https://youtu.be/h1VQygjGJm8?si=fQqBoCaUOs8Z6ree&t=136')
         parent.addWidget(self)
@@ -39,14 +39,14 @@ class ThUiToolBoxDefToSkin(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('模型列表:'))
+        label = thTrLabelF('ui.toolboxes_6.def_to_skin.models')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.meshList = ThUiLineBoxList()
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.meshList)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('骨骼鍊:'))
+        label = thTrLabelF('ui.toolboxes_6.def_to_skin.joints')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.jointList = ThUiLineBoxList()
@@ -55,7 +55,7 @@ class ThUiToolBoxDefToSkin(ThUiToolBox):
         self.meshList.inputButton.clicked.connect(lambda: self.inpJointListF(self.jointList))
         #
         fIndex += 1
-        button = ThUiAppPushButton(ThLanguage.tr('讀取存檔'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.def_to_skin.read_data')
         button.clicked.connect(self.getSaveDataF)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, button)
         #
@@ -64,7 +64,7 @@ class ThUiToolBoxDefToSkin(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('縮放骨骼:*'))
+        label = thTrLabelF('ui.toolboxes_6.def_to_skin.scale_joint')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.scaleValueJointList = ThUiLineBoxList()
@@ -86,7 +86,7 @@ class ThUiToolBoxDefToSkin(ThUiToolBox):
         self.scaleValueJointListWidget.setLayout(layout1_1)
         #
         fIndex1_1 += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('值:'))
+        label = thTrLabelF('ui.toolboxes_6.def_to_skin.value')
         layout1_1.setWidget(fIndex1_1, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.scaleValue = ThUiDoubleSpinBox(value_=2)
@@ -98,13 +98,12 @@ class ThUiToolBoxDefToSkin(ThUiToolBox):
         #
         fIndex += 1
         label = ThUiLabelAnnotation(
-            ThLanguage.tr(
-                '* 本功能是將每根骨骼移動一段距離獲取頂點位置差異轉換為權重數據'))
+            tr_key='ui.toolboxes_6.def_to_skin.this_function_is_to_move_each_joint_a_certain_di')
         self.topBotton.addHelpTextF(label)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, label)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('方向:'))
+        label = thTrLabelF('ui.toolboxes_6.def_to_skin.direction')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.dirList = [['x', 'x'], ['y', 'y'], ['z', 'z']]
@@ -112,14 +111,14 @@ class ThUiToolBoxDefToSkin(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.dir)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('距離:'))
+        label = thTrLabelF('ui.toolboxes_6.def_to_skin.distance')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.offset = ThUiSpinBox(value_=50)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.offset)
         #
         fIndex += 1
-        self.ifNewMesh = QtWidgets.QCheckBox(ThLanguage.tr('複製出新模型(!undo)'))
+        self.ifNewMesh = thTrCheckBoxF('ui.toolboxes_6.def_to_skin.copy_new_model_undo')
         self.ifNewMesh.setChecked(True)
         self.ifNewMesh.stateChanged.connect(self.setIfNewMeshF)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifNewMesh)
@@ -129,17 +128,17 @@ class ThUiToolBoxDefToSkin(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
         fIndex += 1
-        self.ifDelLattice = QtWidgets.QCheckBox(ThLanguage.tr('刪除 lattice'))
+        self.ifDelLattice = thTrCheckBoxF('ui.toolboxes_6.def_to_skin.delete_lattice')
         self.ifDelLattice.setChecked(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifDelLattice)
         #
         fIndex += 1
-        self.ifDelDeltaMush = QtWidgets.QCheckBox(ThLanguage.tr('刪除 deltaMush'))
+        self.ifDelDeltaMush = thTrCheckBoxF('ui.toolboxes_6.def_to_skin.delete_deltamush')
         self.ifDelDeltaMush.setChecked(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifDelDeltaMush)
         #
         fIndex += 1
-        self.ifDelTension = QtWidgets.QCheckBox(ThLanguage.tr('刪除 tension'))
+        self.ifDelTension = thTrCheckBoxF('ui.toolboxes_6.def_to_skin.delete_tension')
         self.ifDelTension.setChecked(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifDelTension)
         #
@@ -148,14 +147,14 @@ class ThUiToolBoxDefToSkin(ThUiToolBox):
         layout2.setSpacing(2 * ThUiConfig.pxSize)
         layout1.addLayout(layout2)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.def_to_skin.apply')
         button.clicked.connect(self.applyF)
         layout2.addWidget(button)
         #
         line = ThUiSeparationLine('V')
         layout2.addWidget(line)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('返回 "編輯指定骨骼"'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.def_to_skin.back_to_edit_spe')
         button.clicked.connect(self.applyBackF)
         layout2.addWidget(button)
         #
@@ -171,11 +170,11 @@ class ThUiToolBoxDefToSkin(ThUiToolBox):
         layout1A.setSpacing(2 * ThUiConfig.pxSize)
         self.copyWeightWidget.setLayout(layout1A)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('導回權重'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.def_to_skin.import_weight')
         button.clicked.connect(self.copyWeightApp1F)
         layout1A.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('導回權重(!undo)'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.def_to_skin.import_weight_undo')
         button.clicked.connect(self.copyWeightApp2F)
         layout1A.addWidget(button)
         # def ui
@@ -277,7 +276,7 @@ class ThUiToolBoxDefToSkin(ThUiToolBox):
 class ThUiToolBoxLoopValueRangeLimit(ThUiToolBox):
     def __init__(self, parent=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('列表屬性值 0 到 1 循環'), check=check)
+            label_key='ui.toolboxes_6.loop_value_range_limit.list_attr_value_0_to_1_loop', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         self.topBotton.addDemoF('https://youtu.be/0JwI3NR357A?t=81')
         parent.addWidget(self)
@@ -301,34 +300,34 @@ class ThUiToolBoxLoopValueRangeLimit(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('輸出列表:'))
+        label = thTrLabelF('ui.toolboxes_6.loop_value_range_limit.out_list')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.list_ = ThUiLineBoxList(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.list_)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('輸出屬性:'))
+        label = thTrLabelF('ui.toolboxes_6.loop_value_range_limit.out_attr')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.attr = ThUiLineBoxAttr(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.attr)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制器與屬性:'))
+        label = thTrLabelF('ui.toolboxes_6.loop_value_range_limit.ctrl_and_attr')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.ctrlAttr = ThUiLineBoxObjAttr(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ctrlAttr)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('速度:'))
+        label = thTrLabelF('ui.toolboxes_6.loop_value_range_limit.speed')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.sleep = ThUiDoubleSpinBox(value_=.1)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.sleep)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.loop_value_range_limit.apply')
         button.clicked.connect(self.applyF)
         layout1.addWidget(button)
 
@@ -341,11 +340,11 @@ class ThUiToolBoxLoopValueRangeLimit(ThUiToolBox):
 class ThUiToolBoxTimeFrameConvert(ThUiToolBox):
     def __init__(self, parent=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('時間/ 影格換算'), check=check)
+            label_key='ui.toolboxes_6.time_frame_convert.time_frame_conversion', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         parent.addWidget(self)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('影格 -> 時間'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_6.time_frame_convert.frame_time')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -364,7 +363,7 @@ class ThUiToolBoxTimeFrameConvert(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('影格數/ FPS:'))
+        label = thTrLabelF('ui.toolboxes_6.time_frame_convert.frames_fps')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         layout3 = QtWidgets.QHBoxLayout()
@@ -378,11 +377,11 @@ class ThUiToolBoxTimeFrameConvert(ThUiToolBox):
         self.ffFps = ThUiSpinBox(value_=30)
         layout3.addWidget(self.ffFps, 25)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('打印'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.time_frame_convert.print')
         button.clicked.connect(self.ffApplyF)
         layout3.addWidget(button, 35)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('時間 -> 影格'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_6.time_frame_convert.time_frame')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -401,7 +400,7 @@ class ThUiToolBoxTimeFrameConvert(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('時/ 分/ 秒/ 格:'))
+        label = thTrLabelF('ui.toolboxes_6.time_frame_convert.hour_minute')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         layout3 = QtWidgets.QHBoxLayout()
@@ -429,13 +428,13 @@ class ThUiToolBoxTimeFrameConvert(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.tfFps)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('添加(格):'))
+        label = thTrLabelF('ui.toolboxes_6.time_frame_convert.add_frame')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.addFrame = ThUiSpinBox(value_=0)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.addFrame)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('打印'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.time_frame_convert.print')
         button.clicked.connect(self.tfApplyF)
         layout1.addWidget(button)
 
@@ -452,7 +451,7 @@ class ThUiToolBoxTimeFrameConvert(ThUiToolBox):
 class ThUiToolBoxAlignAndKey(ThUiToolBox):
     def __init__(self, parent=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('對位並 key'), check=check)
+            label_key='ui.toolboxes_6.align_and_key.align_and_key', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         self.topBotton.addDemoF('https://youtu.be/oJBAc7gUz3E')
         parent.addWidget(self)
@@ -476,7 +475,7 @@ class ThUiToolBoxAlignAndKey(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('屬性:'))
+        label = thTrLabelF('ui.toolboxes_6.align_and_key.attr')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         layout3 = QtWidgets.QHBoxLayout()
@@ -493,12 +492,12 @@ class ThUiToolBoxAlignAndKey(ThUiToolBox):
         layout3.addWidget(self.foR)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('模式:'))
+        label = thTrLabelF('ui.toolboxes_6.align_and_key.mode')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
-        self.foSetModeList = [[ThLanguage.tr('逐格'), 'frame'],
-            [ThLanguage.tr('自訂範圍'), 'range']]
-        self.foSetMode = ThUiRadioButtonBox([n[0] for n in self.foSetModeList], 0, 'H')
+        self.foSetModeList = [['ui.toolboxes_6.align_and_key.frame_by_frame', 'frame'],
+            ['ui.toolboxes_6.align_and_key.custom_range', 'range']]
+        self.foSetMode = ThUiRadioButtonBox([n[0] for n in self.foSetModeList], 0, 'H', tr_keys=True)
         self.foSetMode.bg.buttonClicked.connect(self.foSetModeF)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.foSetMode)
         #
@@ -514,11 +513,11 @@ class ThUiToolBoxAlignAndKey(ThUiToolBox):
         layout1_1.setSpacing(2 * ThUiConfig.pxSize)
         self.foFrameW.setLayout(layout1_1)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('往前'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.align_and_key.forward')
         button.clicked.connect(lambda: self.foApplyF(-1))
         layout1_1.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('往後'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.align_and_key.later')
         button.clicked.connect(lambda: self.foApplyF(1))
         layout1_1.addWidget(button)
         #
@@ -536,7 +535,7 @@ class ThUiToolBoxAlignAndKey(ThUiToolBox):
         self.foRangeW.setLayout(layout1_1)
         #
         fIndex_1 += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('開始/ 結束:'))
+        label = thTrLabelF('ui.toolboxes_6.align_and_key.start_end')
         layout1_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
         #
         layout1_2 = QtWidgets.QHBoxLayout()
@@ -723,7 +722,7 @@ class ThUiToolBoxSolverDisplay(ThUiToolBox):
 class ThUiToolBoxEditSelectJointSkinWeight(ThUiToolBox):
     def __init__(self, parent=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('編輯指定骨骼權重'), check=check)
+            label_key='ui.toolboxes_6.edit_select_joint_skin_weight.edit_specified_joint_weights', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         self.topBotton.addDemoF('https://youtu.be/h1VQygjGJm8')
         parent.addWidget(self)
@@ -747,31 +746,31 @@ class ThUiToolBoxEditSelectJointSkinWeight(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('模型:'))
+        label = thTrLabelF('ui.toolboxes_6.edit_select_joint_skin_weight.model')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.mesh = ThUiLineBox()
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.mesh)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('骨骼鍊:'))
+        label = thTrLabelF('ui.toolboxes_6.edit_select_joint_skin_weight.joints')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.jointList = ThUiLineBoxList()
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.jointList)
         #
         fIndex += 1
-        button = ThUiAppPushButton(ThLanguage.tr('讀取存檔'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.edit_select_joint_skin_weight.read_data')
         button.clicked.connect(self.getSaveDataF)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, button)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('權重模式:'))
+        label = thTrLabelF('ui.toolboxes_6.edit_select_joint_skin_weight.weight_mode')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
-        self.weightModeList = [[ThLanguage.tr('從原模型複製(my)(較慢)'), 'myFunc'],
-            [ThLanguage.tr('從原模型複製(maya)(較快)'), 'name'], [ThLanguage.tr('重新 skin'), 'skin']]
-        self.weightMode = ThUiRadioButtonBox([n[0] for n in self.weightModeList], 1, 'V')
+        self.weightModeList = [['ui.toolboxes_6.edit_select_joint_skin_weight.copy_original_my', 'myFunc'],
+            ['ui.toolboxes_6.edit_select_joint_skin_weight.copy_original_maya', 'name'], ['ui.toolboxes_6.edit_select_joint_skin_weight.re_skin', 'skin']]
+        self.weightMode = ThUiRadioButtonBox([n[0] for n in self.weightModeList], 1, 'V', tr_keys=True)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.weightMode)
         #
         layout2 = QtWidgets.QHBoxLayout()
@@ -779,15 +778,15 @@ class ThUiToolBoxEditSelectJointSkinWeight(ThUiToolBox):
         layout2.setSpacing(2 * ThUiConfig.pxSize)
         layout1.addLayout(layout2)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('開始編輯'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.edit_select_joint_skin_weight.start_editing')
         button.clicked.connect(self.editF)
         layout2.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('導回權重(測試)'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.edit_select_joint_skin_weight.import_weight_test')
         button.clicked.connect(self.modifyF)
         layout2.addWidget(button)
         #
-        label = ThUiLabelAnnotation(ThLanguage.tr('* 將權重導回原始模型'))
+        label = ThUiLabelAnnotation(tr_key='ui.toolboxes_6.edit_select_joint_skin_weight.import_the_weights_into_the_original_model')
         self.topBotton.addHelpTextF(label)
         layout1.addWidget(label)
         #
@@ -796,22 +795,22 @@ class ThUiToolBoxEditSelectJointSkinWeight(ThUiToolBox):
         layout2.setSpacing(2 * ThUiConfig.pxSize)
         layout1.addLayout(layout2)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('導回權重'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.edit_select_joint_skin_weight.import_weight')
         button.clicked.connect(lambda: self.copyWeightAppF(False))
         layout2.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('導回權重(!undo)'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.edit_select_joint_skin_weight.import_weight_undo')
         button.clicked.connect(lambda: self.copyWeightAppF(True))
         layout2.addWidget(button)
         #
         line = ThUiSeparationLine('H')
         layout1.addWidget(line)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('返回'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.edit_select_joint_skin_weight.undo')
         button.clicked.connect(self.undoF)
         layout1.addWidget(button)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('{ Create deltaMush }'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_6.edit_select_joint_skin_weight.create_deltamush')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -847,7 +846,7 @@ class ThUiToolBoxEditSelectJointSkinWeight(ThUiToolBox):
         button.clicked.connect(lambda: self.createDeltaMushF(20))
         layout2.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('刪除'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.edit_select_joint_skin_weight.del')
         button.clicked.connect(self.deleteF)
         layout2.addWidget(button)
         #
@@ -873,11 +872,11 @@ class ThUiToolBoxEditSelectJointSkinWeight(ThUiToolBox):
         line = ThUiSeparationLine('V')
         layout2.addWidget(line)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('返回'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.edit_select_joint_skin_weight.undo')
         button.clicked.connect(self.unSetSmoothAttrF)
         layout2.addWidget(button, 20)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('複製權重'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.edit_select_joint_skin_weight.copy_weight')
         button.clicked.connect(self.copySmoothWeightF)
         layout2.addWidget(button, 40)
         #
@@ -1098,7 +1097,7 @@ class ThUiToolBoxEditSelectJointSkinWeight(ThUiToolBox):
 class ThUiToolBoxSelRangeNameObj(ThUiToolBox):
     def __init__(self, parent=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('選擇: "序列" 物件'), check=check)
+            label_key='ui.toolboxes_6.sel_range_name_obj.select_sequence_object', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         self.topBotton.addDemoF('https://youtu.be/VdAR3zq885s')
         parent.addWidget(self)
@@ -1122,7 +1121,7 @@ class ThUiToolBoxSelRangeNameObj(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('區間:'))
+        label = thTrLabelF('ui.toolboxes_6.sel_range_name_obj.interval')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         layout3 = QtWidgets.QHBoxLayout()
@@ -1138,13 +1137,12 @@ class ThUiToolBoxSelRangeNameObj(ThUiToolBox):
         #
         fIndex += 1
         label = ThUiLabelAnnotation(
-            ThLanguage.tr(
-                '* {} 符號代表插入數字序列位置'))
+            tr_key='ui.toolboxes_6.sel_range_name_obj.symbol_represents_the_position_where_the_sequenc')
         self.topBotton.addHelpTextF(label)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, label)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('命名:'))
+        label = thTrLabelF('ui.toolboxes_6.sel_range_name_obj.name')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.name = QtWidgets.QLineEdit()
@@ -1153,11 +1151,11 @@ class ThUiToolBoxSelRangeNameObj(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.name)
         #
         fIndex += 1
-        self.ifReverse = QtWidgets.QCheckBox(ThLanguage.tr('反轉選擇順序'))
+        self.ifReverse = thTrCheckBoxF('ui.toolboxes_6.sel_range_name_obj.reverse_selection_order')
         self.ifReverse.setChecked(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifReverse)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.sel_range_name_obj.apply')
         button.clicked.connect(self.applyF)
         layout1.addWidget(button)
 
@@ -1177,7 +1175,7 @@ class ThUiToolBoxSelRangeNameObj(ThUiToolBox):
             if not cmds.objExists(obj):
                 errorName.append(obj)
         if errorName:
-            cmds.warning(ThLanguage.tr('找不到: {}').format(errorName))
+            cmds.warning(tr('ui.toolboxes_6.sel_range_name_obj.not_found_format', p0=errorName))
         else:
             cmds.select(objList, r=True)
         # 是否反轉選擇順序
@@ -1188,7 +1186,7 @@ class ThUiToolBoxSelRangeNameObj(ThUiToolBox):
 class ThUiToolBoxBsScaleWeight(ThUiToolBox, ThUiBsFunc):
     def __init__(self, parenr=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('bs: 縮放權重值'), check=check)
+            label_key='ui.toolboxes_6.bs_scale_weight.bs_scaling_weight_value', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         self.topBotton.addDemoF('https://youtu.be/4gUle8loWVc')
         parenr.addWidget(self)
@@ -1212,14 +1210,14 @@ class ThUiToolBoxBsScaleWeight(ThUiToolBox, ThUiBsFunc):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('輸出模型:'))
+        label = thTrLabelF('ui.toolboxes_6.bs_scale_weight.out_mesh')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.inputMesh = ThUiLineBox(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.inputMesh)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('輸出節點:'))
+        label = thTrLabelF('ui.toolboxes_6.bs_scale_weight.out_node')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.inputNode = ThUiLineBox(False)
@@ -1227,20 +1225,20 @@ class ThUiToolBoxBsScaleWeight(ThUiToolBox, ThUiBsFunc):
         self.inputMesh.inputButton.clicked.connect(lambda: self.sbsInBsNodeF(self.inputNode, True))
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('輸出屬性列表:'))
+        label = thTrLabelF('ui.toolboxes_6.bs_scale_weight.out_attrs')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.attrList = ThUiLineBoxAttrList(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.attrList)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('偏移:'))
+        label = thTrLabelF('ui.toolboxes_6.bs_scale_weight.offset')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.scale = ThUiDoubleSpinBox(ecimals=4, value_=1)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.scale)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.bs_scale_weight.apply')
         button.clicked.connect(self.applyF)
         layout1.addWidget(button)
 
@@ -1263,7 +1261,7 @@ class ThUiToolBoxBsScaleWeight(ThUiToolBox, ThUiBsFunc):
 class ThUiToolBoxModifyPivotBoundingBox(ThUiToolBox):
     def __init__(self, parenr=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('軸心移動到邊界'), check=check)
+            label_key='ui.toolboxes_6.modify_pivot_bounding_box.pivot_to_border', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         self.topBotton.addDemoF('https://youtu.be/vC9ce3gIN6U')
         parenr.addWidget(self)
@@ -1287,7 +1285,7 @@ class ThUiToolBoxModifyPivotBoundingBox(ThUiToolBox):
         layout1.addLayout(layout2, 40)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('方向:'))
+        label = thTrLabelF('ui.toolboxes_6.modify_pivot_bounding_box.direction')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         layout3 = QtWidgets.QHBoxLayout()
@@ -1303,7 +1301,7 @@ class ThUiToolBoxModifyPivotBoundingBox(ThUiToolBox):
         self.mode.setInputMaxWidthF()
         layout3.addWidget(self.mode)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('選擇物件執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.modify_pivot_bounding_box.select_obj_apply')
         button.clicked.connect(self.applyF)
         layout3.addWidget(button, 60)
 
@@ -1319,7 +1317,7 @@ class ThUiToolBoxModifyPivotBoundingBox(ThUiToolBox):
 class ThUiToolBoxSmoothIkAnim(ThUiToolBox):
     def __init__(self, parenr=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('順化 ik 動畫曲線'), check=check)
+            label_key='ui.toolboxes_6.smooth_ik_anim.smooth_ik_animation_curve', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         self.topBotton.addDemoF('https://youtu.be/dmgXa03CSm4')
         parenr.addWidget(self)
@@ -1337,8 +1335,7 @@ class ThUiToolBoxSmoothIkAnim(ThUiToolBox):
         grpBox.setLayout(layout1)
         #
         label = ThUiLabelAnnotation(
-            ThLanguage.tr(
-                '* 依序選擇下列物件導入列表: 三根骨骼(由父到子)、IK控制器，共四個為一組'))
+            tr_key='ui.toolboxes_6.smooth_ik_anim.select_the_following_object_import_source_list_i')
         layout1.addWidget(label)
         #
         fIndex = -1
@@ -1348,35 +1345,35 @@ class ThUiToolBoxSmoothIkAnim(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('輸入列表:'))
+        label = thTrLabelF('ui.toolboxes_6.smooth_ik_anim.inp_list')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.refList = ThUiLineBoxList(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.refList)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('根控制器:'))
+        label = thTrLabelF('ui.toolboxes_6.smooth_ik_anim.root_ctrl')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.mainCtrl = ThUiLineBox(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.mainCtrl)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('順化次數:'))
+        label = thTrLabelF('ui.toolboxes_6.smooth_ik_anim.smooth_loop')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.smoothLoop = ThUiSpinBox(value_=2)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.smoothLoop)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('最大長度衰減:'))
+        label = thTrLabelF('ui.toolboxes_6.smooth_ik_anim.max_len_decay')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.sumDisValueScale = ThUiDoubleSpinBox(ecimals=4, value_=1)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.sumDisValueScale)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('開始/ 結束:'))
+        label = thTrLabelF('ui.toolboxes_6.smooth_ik_anim.start_end')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         layout3 = QtWidgets.QHBoxLayout()
@@ -1412,11 +1409,11 @@ class ThUiToolBoxSmoothIkAnim(ThUiToolBox):
         layout2.setSpacing(2 * ThUiConfig.pxSize)
         layout1.addLayout(layout2)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.smooth_ik_anim.apply')
         button.clicked.connect(self.applyF)
         layout2.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('刪除定位器'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.smooth_ik_anim.delete_loc')
         button.clicked.connect(self.deleteF)
         layout2.addWidget(button)
 
@@ -1445,7 +1442,7 @@ class ThUiToolBoxSmoothIkAnim(ThUiToolBox):
 class ThUiToolBoxArkitCustomFace(ThUiToolBox):
     def __init__(self, parenr=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('ARKIT: 定義表情'), check=check)
+            label_key='ui.toolboxes_6.arkit_custom_face.arkit_define_face_shapes', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         self.topBotton.addDemoF('https://youtu.be/gGL4C1DQ0N4?si=Dgq1tAGpK_Y74en_')
         parenr.addWidget(self)
@@ -1462,7 +1459,7 @@ class ThUiToolBoxArkitCustomFace(ThUiToolBox):
         layout1.setSpacing(2 * ThUiConfig.pxSize)
         grpBox.setLayout(layout1)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('下載 iPhone shapes'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.arkit_custom_face.download_iphone_shapes')
         button.clicked.connect(
             lambda: webbrowser.open(
                 'https://drive.google.com/file/d/10CaKpguKYK7nHrb3pKoX6ZKYDuiN-4Ab/view?usp=sharing'))
@@ -1488,12 +1485,12 @@ class ThUiToolBoxArkitCustomFace(ThUiToolBox):
         #
         fIndex += 1
         label = ThUiLabelAnnotation(
-            ThLanguage.tr('* 執行後會創建控制器'))
+            tr_key='ui.toolboxes_6.arkit_custom_face.after_execution_controllers_will_be_created')
         self.topBotton.addHelpTextF(label)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, label)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('模型列表:'))
+        label = thTrLabelF('ui.toolboxes_6.arkit_custom_face.models')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.meshList = ThUiLineBoxList()
@@ -1502,12 +1499,12 @@ class ThUiToolBoxArkitCustomFace(ThUiToolBox):
         #
         fIndex += 1
         label = ThUiLabelAnnotation(
-            ThLanguage.tr('* 執行後會將 51 表情動畫 bake 到關鍵影格'))
+            tr_key='ui.toolboxes_6.arkit_custom_face.after_execution_the_51_facial_animations_will_be')
         self.topBotton.addHelpTextF(label)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, label)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制器列表:'))
+        label = thTrLabelF('ui.toolboxes_6.arkit_custom_face.ctrl_list')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.ctrlList = ThUiLineBoxList()
@@ -1515,7 +1512,7 @@ class ThUiToolBoxArkitCustomFace(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ctrlList)
         #
         fIndex += 1
-        button = ThUiAppPushButton(ThLanguage.tr('加載'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.arkit_custom_face.load')
         button.clicked.connect(self.loadF)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, button)
         #
@@ -1527,15 +1524,15 @@ class ThUiToolBoxArkitCustomFace(ThUiToolBox):
         layout2.setSpacing(2 * ThUiConfig.pxSize)
         layout1.addLayout(layout2)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('從 frame 創建 BS'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.arkit_custom_face.from_frame_create_bs')
         button.clicked.connect(self.bakeAnimF)
         layout2.addWidget(button, 60)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('回到關鍵偵'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.arkit_custom_face.back_to_key')
         button.clicked.connect(thDoUndoF(thGetSysMessageF(lambda: ThArkitCustomFace().saveCtrlF())))
         layout2.addWidget(button, 40)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('{ 其他工具 }'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_6.arkit_custom_face.other_tool')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -1547,14 +1544,14 @@ class ThUiToolBoxArkitCustomFace(ThUiToolBox):
         layout1.setSpacing(2 * ThUiConfig.pxSize)
         grpBox.setLayout(layout1)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('刪除 key'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.arkit_custom_face.delete_key')
         button.clicked.connect(thDoUndoF(thGetSysMessageF(lambda: ThArkitCustomFace().deleteCtrlKeyF())))
         layout1.addWidget(button)
         #
         line = ThUiSeparationLine('H')
         layout1.addWidget(line)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('加載動畫檔(csv)'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.arkit_custom_face.load_animation_file_csv')
         button.clicked.connect(lambda: ThArkitCustomFace().openArkitFileF())
         layout1.addWidget(button)
 
@@ -1566,8 +1563,7 @@ class ThUiToolBoxArkitCustomFace(ThUiToolBox):
     def loadF(self):
         if not cmds.objExists(f'ARKIT_ctrl_grp'):
             cmds.warning(
-                ThLanguage.tr(
-                    '1.場景中找不到控制器; 2.該功能無法在 reference 下使用'))
+                tr('ui.toolboxes_6.arkit_custom_face.1_the_controller_cannot_be_found_in_the_scene_2'))
             return
         gsd = ThGrpSaveData('ARKIT_ctrl_grp')
         data = gsd.getF()
@@ -1596,7 +1592,7 @@ class ThUiLiveLinkFace(ThUiToolBox):
         self.topBotton.addDemoF('https://youtu.be/gGL4C1DQ0N4?si=Dgq1tAGpK_Y74en_')
         parenr.addWidget(self)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('evaluation mode'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_6.live_link_face.evaluation_mode')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QHBoxLayout()
@@ -1620,7 +1616,7 @@ class ThUiLiveLinkFace(ThUiToolBox):
         button.clicked.connect(lambda: self.evaluationModeF('parallel'))
         layout1.addWidget(button)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('連線 "iPhone"'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_6.live_link_face.connect_iphone')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -1639,28 +1635,28 @@ class ThUiLiveLinkFace(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('port:'))
+        label = thTrLabelF('ui.toolboxes_6.live_link_face.port')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.port = ThUiSpinBox(value_=22222)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.port)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('初始影格:'))
+        label = thTrLabelF('ui.toolboxes_6.live_link_face.start_frame')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.startFrame = ThUiSpinBox(value_=1)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.startFrame)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('命名空間:'))
+        label = thTrLabelF('ui.toolboxes_6.live_link_face.namespace')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.namespace = QtWidgets.QLineEdit()
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.namespace)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制頭部:*'))
+        label = thTrLabelF('ui.toolboxes_6.live_link_face.ctrl_head')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.headCtrl = ThUiLineBox(False)
@@ -1775,18 +1771,18 @@ class ThUiLiveLinkFace(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
         fIndex += 1
-        self.isTongue = QtWidgets.QCheckBox(ThLanguage.tr('控制舌頭'))
+        self.isTongue = thTrCheckBoxF('ui.toolboxes_6.live_link_face.control_tongue')
         self.isTongue.setChecked(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.isTongue)
         #
         line = ThUiSeparationLine('H')
         layout1.addWidget(line)
         #
-        self.appBtn = ThUiAppPushButton(ThLanguage.tr('連線'))
+        self.appBtn = ThUiAppPushButton(tr_key='ui.toolboxes_6.live_link_face.connect')
         self.appBtn.clicked.connect(self.appF)
         layout1.addWidget(self.appBtn)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('key 到關鍵影格'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_6.live_link_face.key_to_key_frame')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QHBoxLayout()
@@ -1798,18 +1794,18 @@ class ThUiLiveLinkFace(ThUiToolBox):
         layout1.setSpacing(2 * ThUiConfig.pxSize)
         grpBox.setLayout(layout1)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.live_link_face.apply')
         button.clicked.connect(self.keyF)
         layout1.addWidget(button)
         #
         line = ThUiSeparationLine('V')
         layout1.addWidget(line)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('烘焙到控制器'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.live_link_face.bake_to_controller')
         button.clicked.connect(self.bakeToCtrlKeyF)
         layout1.addWidget(button)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('創建表達式'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_6.live_link_face.create_expression')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -1827,12 +1823,12 @@ class ThUiLiveLinkFace(ThUiToolBox):
         layout1.addLayout(layout2)
         layout2.addStretch(1)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('存檔'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.live_link_face.save')
         button.setObjectName('sizeBtn_45')
         button.clicked.connect(self.saveF)
         layout2.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('加載'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.live_link_face.load')
         button.setObjectName('sizeBtn_45')
         button.clicked.connect(self.loadF)
         layout2.addWidget(button)
@@ -1847,21 +1843,21 @@ class ThUiLiveLinkFace(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('註解:*'))
+        label = thTrLabelF('ui.toolboxes_6.live_link_face.annotation')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.annotation = QtWidgets.QLineEdit()
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.annotation)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('忽略值:'))
+        label = thTrLabelF('ui.toolboxes_6.live_link_face.ignore_value')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.ignoreValue = ThUiDoubleSpinBox(ecimals=2, value_=.05)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ignoreValue)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('鏡像控制器:'))
+        label = thTrLabelF('ui.toolboxes_6.live_link_face.mirror_controller')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         layout3 = QtWidgets.QHBoxLayout()
@@ -1869,11 +1865,11 @@ class ThUiLiveLinkFace(ThUiToolBox):
         layout3.setSpacing(2 * ThUiConfig.pxSize)
         layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('L -> R'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.live_link_face.l_r')
         button.clicked.connect(lambda: self.mirrorAttrF('right'))
         layout3.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('R -> L'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.live_link_face.r_l')
         button.clicked.connect(lambda: self.mirrorAttrF('left'))
         layout3.addWidget(button)
         #
@@ -1885,11 +1881,11 @@ class ThUiLiveLinkFace(ThUiToolBox):
         layout2.setSpacing(2 * ThUiConfig.pxSize)
         layout1.addLayout(layout2)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('開始'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.live_link_face.start')
         button.clicked.connect(lambda: ThLiveLinkFace.getExpressionF('start'))
         layout2.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('to'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.live_link_face.to')
         button.setObjectName('sizeBtn_20')
         button.clicked.connect(lambda: ThLiveLinkFace.toExpressionF('start'))
         layout2.addWidget(button)
@@ -1897,12 +1893,12 @@ class ThUiLiveLinkFace(ThUiToolBox):
         line = ThUiSeparationLine('V')
         layout2.addWidget(line)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('to'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.live_link_face.to')
         button.setObjectName('sizeBtn_20')
         button.clicked.connect(lambda: ThLiveLinkFace.toExpressionF('end'))
         layout2.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('結束'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.live_link_face.end')
         button.clicked.connect(lambda: ThLiveLinkFace.getExpressionF('end'))
         layout2.addWidget(button)
         #
@@ -1914,15 +1910,15 @@ class ThUiLiveLinkFace(ThUiToolBox):
         layout2.setSpacing(2 * ThUiConfig.pxSize)
         layout1.addLayout(layout2)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('創建'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.live_link_face.create')
         button.clicked.connect(self.addExWidgetF)
         layout2.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('刷新'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.live_link_face.refresh')
         button.clicked.connect(self.createExWidgetF)
         layout2.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('默認'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.live_link_face.default')
         button.clicked.connect(self.defExWidgetF)
         layout2.addWidget(button)
         #
@@ -2049,19 +2045,19 @@ class ThUiLiveLinkFace(ThUiToolBox):
             line = ThUiSeparationLine('V')
             layout2.addWidget(line)
             #
-            button = ThUiAppPushButton(ThLanguage.tr('開始'))
+            button = ThUiAppPushButton(tr_key='ui.toolboxes_6.live_link_face.start')
             button.clicked.connect(
                 thDoUndoF(thGetSysMessageF(lambda x=i: ThLiveLinkFace.toExpressionListF('start', x))))
             layout2.addWidget(button)
             #
-            button = ThUiAppPushButton(ThLanguage.tr('結束'))
+            button = ThUiAppPushButton(tr_key='ui.toolboxes_6.live_link_face.end')
             button.clicked.connect(thDoUndoF(thGetSysMessageF(lambda x=i: ThLiveLinkFace.toExpressionListF('end', x))))
             layout2.addWidget(button)
             #
             line = ThUiSeparationLine('V')
             layout2.addWidget(line)
             #
-            button = ThUiAppPushButton(ThLanguage.tr('刪除'))
+            button = ThUiAppPushButton(tr_key='ui.toolboxes_6.live_link_face.del')
             button.setObjectName('sizeBtn_45')
             button.clicked.connect(partial(self.delExWidgetF, i))
             layout2.addWidget(button)
@@ -2099,7 +2095,7 @@ class ThUiLiveLinkFace(ThUiToolBox):
     def bakeToCtrlKeyF(self):
         if ThLiveLinkFace.isApp:
             ThLiveLinkFace.endF()
-            self.appBtn.setText(ThLanguage.tr('連線'))
+            setKeyText(self.appBtn, 'ui.toolboxes_6.live_link_face.connect', 'text')
         ThLiveLinkFace.bakeToCtrlKeyF(
             self.namespace.text().strip())
 
@@ -2108,7 +2104,7 @@ class ThUiLiveLinkFace(ThUiToolBox):
     def keyF(self):
         if ThLiveLinkFace.isApp:
             ThLiveLinkFace.endF()
-            self.appBtn.setText(ThLanguage.tr('連線'))
+            setKeyText(self.appBtn, 'ui.toolboxes_6.live_link_face.connect', 'text')
         ThLiveLinkFace.keyF(
             self.namespace.text().strip())
 
@@ -2118,8 +2114,7 @@ class ThUiLiveLinkFace(ThUiToolBox):
         if isAttrList:
             result = QtWidgets.QMessageBox.question(
                 self, 'Check',
-                ThLanguage.tr(
-                    '場景中缺少系統需要的控制器，是否自動創建?'),
+                tr('ui.toolboxes_6.live_link_face.the_required_controller_is_missing_in_the_scene'),
                 QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
             if result == QtWidgets.QMessageBox.Yes:
                 for i, n in enumerate(isAttrList):
@@ -2132,11 +2127,11 @@ class ThUiLiveLinkFace(ThUiToolBox):
         cmds.playbackOptions(e=True, playbackSpeed=1, maxPlaybackSpeed=0)  # 實時撥放速度
         if ThLiveLinkFace.isApp:
             ThLiveLinkFace.endF()
-            self.appBtn.setText(ThLanguage.tr('連線'))
+            setKeyText(self.appBtn, 'ui.toolboxes_6.live_link_face.connect', 'text')
         else:
             port = self.port.value()
             if len(str(port)) != 5:
-                cmds.warning(ThLanguage.tr('port 需要 5 位數'))
+                cmds.warning(tr('ui.toolboxes_6.live_link_face.port_must_be_5_digits'))
                 return
             # 執行
             if ThLiveLinkFace.appF(
@@ -2144,13 +2139,13 @@ class ThUiLiveLinkFace(ThUiToolBox):
                     self.namespace.text().strip(),
                     self.startFrame.value(),
                     self.isTongue.isChecked()):
-                self.appBtn.setText(ThLanguage.tr('停止'))
+                setKeyText(self.appBtn, 'ui.toolboxes_6.live_link_face.stop', 'text')
 
 
 class ThUiObjAverager(ThUiToolBox):
     def __init__(self, parent=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('物件等距對齊'), check=check)
+            label_key='ui.toolboxes_6.obj_averager.objs_averager', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         parent.addWidget(self)
         #
@@ -2173,14 +2168,14 @@ class ThUiObjAverager(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('軸向:'))
+        label = thTrLabelF('ui.toolboxes_6.obj_averager.axial')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.axialList = [['x', 'x'], ['y', 'y'], ['z', 'z']]
         self.axial = ThUiCheckBox([n[0] for n in self.axialList], [True, True, True], 'H')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.axial)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('選擇物件執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.obj_averager.select_obj_apply')
         button.clicked.connect(thDoUndoF(thGetSysMessageF(self.applyF)))
         layout1.addWidget(button)
 
@@ -2201,11 +2196,11 @@ class ThUiObjAverager(ThUiToolBox):
 class ThUiToolBoxTexturePathSwitcher(ThUiToolBox):
     def __init__(self, parent=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('texture path switcher'), check=check)
+            label_key='ui.toolboxes_6.texture_path_switcher.texture_path_switcher', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         parent.addWidget(self)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('switch'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_6.texture_path_switcher.switch')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -2245,11 +2240,11 @@ class ThUiToolBoxTexturePathSwitcher(ThUiToolBox):
         self.newPrefix = QtWidgets.QLineEdit()
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.newPrefix)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.texture_path_switcher.apply')
         button.clicked.connect(self.switchF)
         layout1.addWidget(button)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('undo'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_6.texture_path_switcher.undo')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -2262,7 +2257,7 @@ class ThUiToolBoxTexturePathSwitcher(ThUiToolBox):
         grpBox.setLayout(layout1)
         #
         label = ThUiLabelAnnotation(
-            ThLanguage.tr('* select system list apply'))
+            tr_key='ui.toolboxes_6.texture_path_switcher.select_system_list_apply')
         layout1.addWidget(label)
         #
         layout2 = QtWidgets.QHBoxLayout()
@@ -2270,11 +2265,11 @@ class ThUiToolBoxTexturePathSwitcher(ThUiToolBox):
         layout2.setSpacing(2 * ThUiConfig.pxSize)
         layout1.addLayout(layout2)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('to old'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.texture_path_switcher.to_old')
         button.clicked.connect(lambda: self.undoF('old'))
         layout2.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('to new'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.texture_path_switcher.to_new')
         button.clicked.connect(lambda: self.undoF('new'))
         layout2.addWidget(button)
 
@@ -2355,7 +2350,7 @@ class ThUiToolBoxEditAdv(ThUiToolBox):
         self.topBotton.addDemoF('')
         parent.addWidget(self)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('mirror "slider" value'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_6.edit_adv.mirror_slider_value')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -2374,18 +2369,18 @@ class ThUiToolBoxEditAdv(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('方向:'))
+        label = thTrLabelF('ui.toolboxes_6.edit_adv.direction')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.lrList = [['L -> R', '_R'], ['R -> L', '_L']]
         self.lr = ThUiRadioButtonBox([x[0] for x in self.lrList], 0, 'H')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.lr)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.edit_adv.apply')
         button.clicked.connect(self.applyF)
         layout1.addWidget(button)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('select "middleProfile"'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_6.edit_adv.select_middleprofile')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -2397,7 +2392,7 @@ class ThUiToolBoxEditAdv(ThUiToolBox):
         layout1.setSpacing(2 * ThUiConfig.pxSize)
         grpBox.setLayout(layout1)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.edit_adv.apply')
         button.clicked.connect(self.selectMiddleProfileF)
         layout1.addWidget(button)
 
@@ -2442,14 +2437,14 @@ class ThUiToolBoxVlSys(ThUiToolBox):
         layout1.setSpacing(2 * ThUiConfig.pxSize)
         grpBox.setLayout(layout1)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('create vl'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.vl_sys.create_vl')
         button.clicked.connect(self.createVlF)
         layout1.addWidget(button)
         #
         line = ThUiSeparationLine('H')
         layout1.addWidget(line)
         #
-        label = ThUiLabelAnnotation(ThLanguage.tr('根據皮膚重量施加約束'))
+        label = ThUiLabelAnnotation(tr_key='ui.toolboxes_6.vl_sys.apply_constraint_based_on_skin_weight')
         layout1.addWidget(label)
         #
         layout2 = QtWidgets.QHBoxLayout()
@@ -2461,7 +2456,7 @@ class ThUiToolBoxVlSys(ThUiToolBox):
         self.setFuncListF()
         layout2.addWidget(self.funcComboBox)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_6.vl_sys.apply')
         button.setObjectName('sizeBtn_45')
         button.clicked.connect(self.appFuncListOpenF)
         layout2.addWidget(button)
@@ -2474,24 +2469,20 @@ class ThUiToolBoxVlSys(ThUiToolBox):
 
     def setFuncListF(self):
         self.funcList = [
-            [ThLanguage.tr(
-                '應用 VL 系統，依據 weight 設定 parent constrain — (選擇物件列表，最後加選 VL 執行)'),
+            ['ui.toolboxes_6.vl_sys.use_vl_system_to_apply_parent_constraint_based_o',
                 'ThVlSysSkinDrivenConstraint(cmds.ls(sl=True)[-1], cmds.ls(sl=True)[:-1], conMode="parent").applyConstraintsF()',
                 ''],
-            [ThLanguage.tr(
-                '應用 VL 系統，依據 weight 設定 point constrain — (選擇物件列表，最後加選 VL 執行)'),
+            ['ui.toolboxes_6.vl_sys.use_vl_system_to_apply_point_constraint_based_on',
                 'ThVlSysSkinDrivenConstraint(cmds.ls(sl=True)[-1], cmds.ls(sl=True)[:-1], conMode="point").applyConstraintsF()',
                 ''],
-            [ThLanguage.tr(
-                '應用 VL 系統，依據 weight 設定 rotate constrain — (選擇物件列表，最後加選 VL 執行)'),
+            ['ui.toolboxes_6.vl_sys.use_vl_system_to_apply_rotate_constraint_based_o',
                 'ThVlSysSkinDrivenConstraint(cmds.ls(sl=True)[-1], cmds.ls(sl=True)[:-1], conMode="rotate").applyConstraintsF()',
                 ''],
-            [ThLanguage.tr(
-                '應用 VL 系統，依據 weight 設定 scale constrain — (選擇物件列表，最後加選 VL 執行)'),
+            ['ui.toolboxes_6.vl_sys.use_vl_system_to_apply_scale_constraint_based_on',
                 'ThVlSysSkinDrivenConstraint(cmds.ls(sl=True)[-1], cmds.ls(sl=True)[:-1], conMode="scale").applyConstraintsF()',
                 ''], ]
         for label in self.funcList:
-            self.funcComboBox.addItem(label[0])
+            addLabelItem(self.funcComboBox, label[0])
         self.funcComboBox.setInputMaxWidthF()
 
     @thDoUndoF

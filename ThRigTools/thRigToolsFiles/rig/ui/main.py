@@ -53,6 +53,15 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         QtCore.QTimer.singleShot(0, self._initF)
         # UI Size > 1 時量完 QSS 字型後把視窗撐到最長按鈕不被裁
         QtCore.QTimer.singleShot(0, self._fitWidthF)
+        bindCallback(self, self._onLanguageChangedF)
+
+    def _onLanguageChangedF(self):
+        """即時切換語言後重算版面（英文通常比中文長）。"""
+        self.layout.invalidate()
+        self.layout.activate()
+        self.updateGeometry()
+        if ThUiConfig.pxSize > 1:
+            self._fitWidthF()
 
     def _initF(self):
         # 分割窗口比例：最後一格（log）約 10%，其餘格平分剩下的 90%（依實際格數）
@@ -82,7 +91,7 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         self.log.setReadOnly(True)
         layout1.addWidget(self.log)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('清除'))
+        button = ThUiAppPushButton(tr_key='ui.main.main.clear')
         button.clicked.connect(lambda: self.log.clear())
         layout1.addWidget(button)
 
@@ -129,19 +138,20 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         layout1.setSpacing(2 * ThUiConfig.pxSize)
         layout0.addLayout(layout1)
         #
-        modeButtonNameList = [
-            ThLanguage.tr('通用'),
-            ThLanguage.tr('骨骼'),
-            ThLanguage.tr('控制器'),
-            ThLanguage.tr('動畫')]
+        # 穩定 mode id → 語意 key；不再用譯文當 dict key
+        modeButtonDefs = [
+            ('common', 'ui.main.main.general'),
+            ('skin', 'ui.main.main.joint'),
+            ('ctrl', 'ui.main.main.ctrl'),
+            ('anim', 'ui.main.main.animation')]
         #
         foldButtonDef = ThUiPushButton('▲')
         foldButtonDef.setObjectName('foldButton')
         layout1.addWidget(foldButtonDef, 12)
         #
         modeButtonList = []
-        for n in modeButtonNameList:
-            button = ThUiPushButton(n)
+        for _modeId, _modeKey in modeButtonDefs:
+            button = ThUiPushButton(tr_key=_modeKey)
             button.setObjectName('modeButton')
             layout1.addWidget(button, 22)
             modeButtonList.append(button)
@@ -163,16 +173,16 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         # 工具列
         btnWidgetDict = {}
         modeFuncList = [self.commonModeF, self.skinModeF, self.ctrlModeF, self.dynamicModeF]
-        for _i, _btnName in enumerate(modeButtonNameList):
+        for _i, (_modeId, _modeKey) in enumerate(modeButtonDefs):
             widgetLisat = modeFuncList[_i](layout1)
-            btnWidgetDict[_btnName] = [modeButtonList[_i], widgetLisat]
+            btnWidgetDict[_modeId] = [modeButtonList[_i], widgetLisat]
         # 創建模組切換功能
         for _btn in modeButtonList:
             _btn.clicked.connect(partial(self.switchModeF, _btn, btnWidgetDict))
         # 創建一鍵收合
         allWidgetData = {_: _.check for _ in btnWidgetDict.values() for _ in _[1]}
         foldButtonDef.clicked.connect(partial(self.setFoldButtonDefF, allWidgetData))
-        foldButtonDef.clicked.connect(partial(self.setFoldButtonDefChF, btnWidgetDict[ThLanguage.tr('通用')][1][1]))
+        foldButtonDef.clicked.connect(partial(self.setFoldButtonDefChF, btnWidgetDict['common'][1][1]))
         # 彈簧
         spacerItem = QtWidgets.QSpacerItem(
             0, 0, QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Expanding)
@@ -566,19 +576,19 @@ class ThUiCtrlStyleListData:
         # 換行不留空行，需要時在空行前加 #
         # 改為函數後，當 ComboBox 呼叫此函數時，翻譯器早已安裝好了
         return [
-            [ThLanguage.tr('圓環'), 'circle'],
-            [ThLanguage.tr('球體'), 'ball'],
-            [ThLanguage.tr('平方體'), 'square'],
-            [ThLanguage.tr('立方體'), 'cube'],
-            [ThLanguage.tr('三角形'), 'triangle'],
-            [ThLanguage.tr('六角形'), 'hexagon'],
-            [ThLanguage.tr('手柄'), 'handles'],
-            [ThLanguage.tr('十字體'), 'x'],
-            [ThLanguage.tr('菱形體'), 'cones'],
-            [ThLanguage.tr('指向性(四向, 箭頭)'), 'arrow'],
-            [ThLanguage.tr('指向性(四向, 三角形)'), 'angle1'],
-            [ThLanguage.tr('指向性(四向, 梯形)'), 'angle2'],
-            [ThLanguage.tr('指向性(四向, 正方形)'), 'angle3'],
+            ['ui.main.ctrl_style_list_data.circle', 'circle'],
+            ['ui.main.ctrl_style_list_data.ball', 'ball'],
+            ['ui.main.ctrl_style_list_data.square', 'square'],
+            ['ui.main.ctrl_style_list_data.cube', 'cube'],
+            ['ui.main.ctrl_style_list_data.triangle', 'triangle'],
+            ['ui.main.ctrl_style_list_data.hexagon', 'hexagon'],
+            ['ui.main.ctrl_style_list_data.handle', 'handles'],
+            ['ui.main.ctrl_style_list_data.cross', 'x'],
+            ['ui.main.ctrl_style_list_data.rhombus', 'cones'],
+            ['ui.main.ctrl_style_list_data.directionality_four_directions_arrows', 'arrow'],
+            ['ui.main.ctrl_style_list_data.directivity_quad_triangular', 'angle1'],
+            ['ui.main.ctrl_style_list_data.directivity_four_directions_trapezoid', 'angle2'],
+            ['ui.main.ctrl_style_list_data.directivity_four_directions_square', 'angle3'],
             ['locator', 'locator'],
             ['joint', 'joint']]
 
@@ -615,7 +625,7 @@ class ThUiLineBox(QtWidgets.QWidget):
             line = ThUiSeparationLine('V')
             layout1.addWidget(line)
             #
-            button = ThUiAppPushButton(ThLanguage.tr('選'))
+            button = ThUiAppPushButton(tr_key='ui.main.line_box.sel')
             button.setObjectName('sizeBtn_20')
             button.clicked.connect(self.selectF)
             layout1.addWidget(button)
@@ -635,7 +645,7 @@ class ThUiLineBox(QtWidgets.QWidget):
         if '|' in data:
             result = QtWidgets.QMessageBox.question(
                 self, 'Check',
-                ThLanguage.tr('所選對象包含重複名稱，\n是否要執行重命名?'),
+                tr('ui.main.line_box.the_selected_object_contains_a_duplicate_name_do'),
                 QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
             if result == QtWidgets.QMessageBox.Yes:
                 trdnCls = ThRemoveDuplicateNames([data])
@@ -683,7 +693,7 @@ class ThUiLineBoxList(ThUiLineBox):
         if isRename:
             result = QtWidgets.QMessageBox.question(
                 self, 'Check',
-                ThLanguage.tr('所選對象包含重複名稱，\n是否要執行重命名?'),
+                tr('ui.main.line_box_list.the_selected_object_contains_a_duplicate_name_do'),
                 QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
             if result == QtWidgets.QMessageBox.Yes:
                 trdnCls = ThRemoveDuplicateNames(dataList)
@@ -710,7 +720,7 @@ class ThUiLineBoxList(ThUiLineBox):
                 errorList.append(n)
         cmds.select(doList, r=True)
         if errorList:
-            cmds.warning(ThLanguage.tr('找不到: {}').format(errorList))
+            cmds.warning(tr('ui.main.line_box_list.not_found_format', p0=errorList))
 
     def showObjectF(self):
         cmds.showHidden(self.dataList)
@@ -770,8 +780,7 @@ class ThUiLineBoxObjAttr(ThUiLineBox):
                 if '|' in selectList[0]:
                     result = QtWidgets.QMessageBox.question(
                         self, 'Check',
-                        ThLanguage.tr(
-                            '所選對象包含重複名稱，\n是否要執行重命名?'),
+                        tr('ui.main.line_box_obj_attr.the_selected_object_contains_a_duplicate_name_do'),
                         QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No)
                     if result == QtWidgets.QMessageBox.Yes:
                         trdnCls = ThRemoveDuplicateNames([selectList[0]])
@@ -802,7 +811,7 @@ class ThUiLineBoxObjAttr(ThUiLineBox):
 class ThUiToolBoxDeleteDvKey(ThUiToolBox):
     def __init__(self, parent=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('刪除 Driven key 工具'), check=check)
+            label_key='ui.main.delete_dv_key.delete_driven_key_tool', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         self.topBotton.addDemoF('')
         parent.addWidget(self)
@@ -811,7 +820,7 @@ class ThUiToolBoxDeleteDvKey(ThUiToolBox):
         self.splitter.setOrientation(QtCore.Qt.Horizontal)
         self.layout.addWidget(self.splitter)
         # ctrl attr list
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('ctrl attr list'))
+        grpBox = thTrGroupBoxF('ui.main.delete_dv_key.ctrl_attr_list')
         self.splitter.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -838,12 +847,12 @@ class ThUiToolBoxDeleteDvKey(ThUiToolBox):
             QtWidgets.QSizePolicy.Minimum,
             QtWidgets.QSizePolicy.Fixed)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('刪除'))
+        button = ThUiAppPushButton(tr_key='ui.main.delete_dv_key.del')
         button.setSizePolicy(sizePolicy)
         button.clicked.connect(self._delF)
         layout2.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('select grp'))
+        button = ThUiAppPushButton(tr_key='ui.main.delete_dv_key.select_grp')
         button.setSizePolicy(sizePolicy)
         button.clicked.connect(lambda: self._selectListObjF('grp'))
         layout2.addWidget(button)
@@ -852,7 +861,7 @@ class ThUiToolBoxDeleteDvKey(ThUiToolBox):
         self.splitter2_1.setOrientation(QtCore.Qt.Vertical)
         self.splitter.addWidget(self.splitter2_1)
         # objects
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('objects'))
+        grpBox = thTrGroupBoxF('ui.main.delete_dv_key.objects')
         self.splitter2_1.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -870,7 +879,7 @@ class ThUiToolBoxDeleteDvKey(ThUiToolBox):
         self.objList.clicked.connect(lambda: self._selectListObj2F(self.objList))
         layout1.addWidget(self.objList)
         # groups
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('groups'))
+        grpBox = thTrGroupBoxF('ui.main.delete_dv_key.groups')
         self.splitter2_1.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()

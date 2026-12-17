@@ -37,7 +37,7 @@ class ThUiToolBoxIkElasticity(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('命名:'))
+        label = thTrLabelF('ui.toolboxes_4.ik_elasticity.name')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.addLabel = QtWidgets.QLineEdit()
@@ -49,14 +49,14 @@ class ThUiToolBoxIkElasticity(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('骨骼鍊:'))
+        label = thTrLabelF('ui.toolboxes_4.ik_elasticity.joints')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.jointList = ThUiLineBoxList(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.jointList)
         #
         fIndex += 1
-        button = ThUiAppPushButton(ThLanguage.tr('導入骨骼鍊'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.ik_elasticity.get_joints')
         button.clicked.connect(self.inpJointsF)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, button)
         #
@@ -77,11 +77,11 @@ class ThUiToolBoxIkElasticity(ThUiToolBox):
         layout3.setSpacing(2 * ThUiConfig.pxSize)
         layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('創建 curve'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.ik_elasticity.create_curve')
         button.clicked.connect(self.createCurveF)
         layout3.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('編輯 curve'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.ik_elasticity.edit_curve')
         button.clicked.connect(cmds.RebuildCurveOptions)
         layout3.addWidget(button)
         #
@@ -90,28 +90,28 @@ class ThUiToolBoxIkElasticity(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('主要控制器:*'))
+        label = thTrLabelF('ui.toolboxes_4.ik_elasticity.main_ctrl')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.mainCtrl = ThUiLineBox(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.mainCtrl)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制器大小:'))
+        label = thTrLabelF('ui.toolboxes_4.ik_elasticity.ctrl_size')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.ctrlSize = ThUiDoubleSpinBox(value_=1)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ctrlSize)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制器數量:'))
+        label = thTrLabelF('ui.toolboxes_4.ik_elasticity.ctrl_quantity')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.ctrlQuantity = ThUiSpinBox(value_=3)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ctrlQuantity)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制器顏色:'))
+        label = thTrLabelF('ui.toolboxes_4.ik_elasticity.ctrl_color')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         layout3 = QtWidgets.QHBoxLayout()
@@ -122,7 +122,7 @@ class ThUiToolBoxIkElasticity(ThUiToolBox):
         self.ctrlColor = ThUiSpinBox(value_=4)
         layout3.addWidget(self.ctrlColor, 40)
         #
-        self.ctrlColorButton = ThUiAppPushButton(ThLanguage.tr('顏色選擇器'))
+        self.ctrlColorButton = ThUiAppPushButton(tr_key='ui.toolboxes_4.ik_elasticity.color_picker')
         layout3.addWidget(self.ctrlColorButton, 60)
         #
         fIndex += 1
@@ -136,7 +136,7 @@ class ThUiToolBoxIkElasticity(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
         fIndex += 1
-        self.ifJointLenIsCtrl = QtWidgets.QCheckBox(ThLanguage.tr('控制器數量等於骨骼數量'))
+        self.ifJointLenIsCtrl = thTrCheckBoxF('ui.toolboxes_4.ik_elasticity.ctrl_quantity_equal_joints')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifJointLenIsCtrl)
         #
         fIndex += 1
@@ -183,14 +183,14 @@ class ThUiToolBoxIkElasticity(ThUiToolBox):
         line = ThUiSeparationLine('H')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.ik_elasticity.apply')
         button.clicked.connect(self.applyF)
         layout1.addWidget(button)
         #
         self.setIfElasticityF()
         self.setIfParentF()
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('{ 編輯當前創建內容 }'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_4.ik_elasticity.edit_current_creation')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -209,7 +209,7 @@ class ThUiToolBoxIkElasticity(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('選擇:'))
+        label = thTrLabelF('ui.toolboxes_4.ik_elasticity.select')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         layout3 = QtWidgets.QHBoxLayout()
@@ -217,15 +217,15 @@ class ThUiToolBoxIkElasticity(ThUiToolBox):
         layout3.setSpacing(2 * ThUiConfig.pxSize)
         layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('骨骼鍊'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.ik_elasticity.joints_2')
         button.clicked.connect(lambda: cmds.select(self.ike.joints, r=True))
         layout3.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('控制器'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.ik_elasticity.ctrl')
         button.clicked.connect(lambda: cmds.select(self.ike.ikCtrl, r=True))
         layout3.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('轉換為頂點'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.ik_elasticity.to_vertex')
         button.clicked.connect(lambda: mel.eval('selectCurveCV("all")'))
         layout3.addWidget(button)
         #
@@ -262,11 +262,11 @@ class ThUiToolBoxIkElasticity(ThUiToolBox):
         line = ThUiSeparationLine('V')
         layout3.addWidget(line)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.ik_elasticity.apply')
         button.clicked.connect(self.parentCtrlF)
         layout3.addWidget(button)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('{ 創建於選擇骨骼列表 }'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_4.ik_elasticity.created_from_select_joints')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -279,8 +279,7 @@ class ThUiToolBoxIkElasticity(ThUiToolBox):
         grpBox.setLayout(layout1)
         #
         label = ThUiLabelAnnotation(
-            ThLanguage.tr(
-                '* 本功能依據以上設定\n但排除"骨骼鍊"、"curve"屬性'))
+            tr_key='ui.toolboxes_4.ik_elasticity.this_function_is_based_on_the_above_settings_but')
         self.topBotton.addHelpTextF(label)
         layout1.addWidget(label)
         #
@@ -291,7 +290,7 @@ class ThUiToolBoxIkElasticity(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('限制層級數:'))
+        label = thTrLabelF('ui.toolboxes_4.ik_elasticity.limit_levels')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         layout3 = QtWidgets.QHBoxLayout()
@@ -305,7 +304,7 @@ class ThUiToolBoxIkElasticity(ThUiToolBox):
         line = ThUiSeparationLine('V')
         layout3.addWidget(line)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('選擇根骨骼列表執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.ik_elasticity.select_root_joints_apply')
         button.clicked.connect(self.selectHierarchyF)
         layout3.addWidget(button, 70)
         #
@@ -334,7 +333,7 @@ class ThUiToolBoxIkElasticity(ThUiToolBox):
         self.hairCurve = ThUiLineBox(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.hairCurve)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.ik_elasticity.apply')
         button.clicked.connect(self.applyHairF)
         layout1.addWidget(button)
 
@@ -452,7 +451,7 @@ class ThUiToolBoxDefSoft(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('命名:'))
+        label = thTrLabelF('ui.toolboxes_4.def_soft.name')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.addLabel = QtWidgets.QLineEdit()
@@ -460,17 +459,17 @@ class ThUiToolBoxDefSoft(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.addLabel)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('定位器:'))
+        label = thTrLabelF('ui.toolboxes_4.def_soft.locator')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.locator = ThUiLineBox(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.locator)
         #
         fIndex += 1
-        self.ifCtrl = QtWidgets.QCheckBox(ThLanguage.tr('創建控制器'))
+        self.ifCtrl = thTrCheckBoxF('ui.toolboxes_4.def_soft.create_controller')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifCtrl)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('選擇物件執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.def_soft.select_obj_apply')
         button.clicked.connect(self.applyF)
         layout1.addWidget(button)
 
@@ -484,7 +483,7 @@ class ThUiToolBoxDefSoft(ThUiToolBox):
 class ThUiToolBoxAimCtrl(ThUiToolBox):
     def __init__(self, parent=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('目標控制器'), check=check)
+            label_key='ui.toolboxes_4.aim_ctrl.aim_controller', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         self.topBotton.addDemoF('https://youtu.be/x1thU-Woi2A')
         parent.addWidget(self)
@@ -508,7 +507,7 @@ class ThUiToolBoxAimCtrl(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('命名:'))
+        label = thTrLabelF('ui.toolboxes_4.aim_ctrl.name')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.addLabel = QtWidgets.QLineEdit()
@@ -516,7 +515,7 @@ class ThUiToolBoxAimCtrl(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.addLabel)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('軸向:'))
+        label = thTrLabelF('ui.toolboxes_4.aim_ctrl.axial')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.axialList = [['x', 'x'], ['y', 'y'], ['z', 'z']]
@@ -525,31 +524,31 @@ class ThUiToolBoxAimCtrl(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.axial)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('目標物距離:'))
+        label = thTrLabelF('ui.toolboxes_4.aim_ctrl.target_distance')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.offset = ThUiDoubleSpinBox(value_=5)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.offset)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制器大小:'))
+        label = thTrLabelF('ui.toolboxes_4.aim_ctrl.ctrl_size')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.ctrlSize = ThUiDoubleSpinBox(value_=1)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ctrlSize)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('父物件:*'))
+        label = thTrLabelF('ui.toolboxes_4.aim_ctrl.father_obj')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.father = ThUiLineBox(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.father)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('選擇中心物件執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.aim_ctrl.select_center_object_apply')
         button.clicked.connect(self.applyF)
         layout1.addWidget(button)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('{ 合併目標控制器 }'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_4.aim_ctrl.merge_target_controller')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -568,7 +567,7 @@ class ThUiToolBoxAimCtrl(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('命名:'))
+        label = thTrLabelF('ui.toolboxes_4.aim_ctrl.name')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.addMainLabel = QtWidgets.QLineEdit()
@@ -576,14 +575,14 @@ class ThUiToolBoxAimCtrl(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.addMainLabel)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('父物件:*'))
+        label = thTrLabelF('ui.toolboxes_4.aim_ctrl.father_obj')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.mainFather = ThUiLineBox(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.mainFather)
         self.father.inputButton.clicked.connect(self.mainFather.setDataF)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('選擇控制器執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.aim_ctrl.select_controller_apply')
         button.clicked.connect(self.applyMainF)
         layout1.addWidget(button)
 
@@ -612,12 +611,12 @@ class ThUiToolBoxAimCtrl(ThUiToolBox):
 class ThUiToolBoxSequentialStartDual(ThUiToolBox):
     def __init__(self, parent=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('序列控制器: "雙"'), check=check)
+            label_key='ui.toolboxes_4.sequential_start_dual.sequence_controller_dual', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         self.topBotton.addDemoF('https://youtu.be/mEUgq_7qH1s')
         parent.addWidget(self)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('雙物件控制序列(constrain)'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_4.sequential_start_dual.double_obj_ctrl_sequence_constrain')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -636,7 +635,7 @@ class ThUiToolBoxSequentialStartDual(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('輸出列表:'))
+        label = thTrLabelF('ui.toolboxes_4.sequential_start_dual.out_list')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.toInpList = ThUiLineBoxList(False)
@@ -647,21 +646,21 @@ class ThUiToolBoxSequentialStartDual(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制器一:'))
+        label = thTrLabelF('ui.toolboxes_4.sequential_start_dual.ctrl_1')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.toCtrl1 = ThUiLineBox(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.toCtrl1)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制器二:'))
+        label = thTrLabelF('ui.toolboxes_4.sequential_start_dual.ctrl_2')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.toCtrl2 = ThUiLineBox(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.toCtrl2)
         #
         fIndex += 1
-        button = ThUiAppPushButton(ThLanguage.tr('交換列表位置'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.sequential_start_dual.swap_list')
         button.clicked.connect(self.toExchangeListF)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, button)
         #
@@ -670,25 +669,25 @@ class ThUiToolBoxSequentialStartDual(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('屬性控制器:*'))
+        label = thTrLabelF('ui.toolboxes_4.sequential_start_dual.attr_ctrl')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.toCombineCtrl = ThUiLineBox(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.toCombineCtrl)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制模式:'))
+        label = thTrLabelF('ui.toolboxes_4.sequential_start_dual.ctrl_mode')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.toCtrlModeList = [['soft', 'soft'], ['connect', 'connect']]
         self.toCtrlMode = ThUiRadioButtonBox([n[0] for n in self.toCtrlModeList], 1, 'H')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.toCtrlMode)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.sequential_start_dual.apply')
         button.clicked.connect(self.toApplyF)
         layout1.addWidget(button)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('雙列表控制序列(constrain)'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_4.sequential_start_dual.double_list_ctrl_sequence_constrain')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -707,7 +706,7 @@ class ThUiToolBoxSequentialStartDual(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('輸出列表:'))
+        label = thTrLabelF('ui.toolboxes_4.sequential_start_dual.out_list')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.tlInpList = ThUiLineBoxList(False)
@@ -718,21 +717,21 @@ class ThUiToolBoxSequentialStartDual(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制器列表一:'))
+        label = thTrLabelF('ui.toolboxes_4.sequential_start_dual.controllers_1')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.tlOutList1 = ThUiLineBoxList(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.tlOutList1)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制器列表二:'))
+        label = thTrLabelF('ui.toolboxes_4.sequential_start_dual.controllers_2')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.tlOutList2 = ThUiLineBoxList(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.tlOutList2)
         #
         fIndex += 1
-        button = ThUiAppPushButton(ThLanguage.tr('交換列表位置'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.sequential_start_dual.swap_list')
         button.clicked.connect(self.tlExchangeListF)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, button)
         #
@@ -741,30 +740,30 @@ class ThUiToolBoxSequentialStartDual(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('屬性控制器:*'))
+        label = thTrLabelF('ui.toolboxes_4.sequential_start_dual.attr_ctrl')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.tlCombineCtrl = ThUiLineBox(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.tlCombineCtrl)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('效果:'))
+        label = thTrLabelF('ui.toolboxes_4.sequential_start_dual.effect')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
-        self.tlCtrlModeList = [[ThLanguage.tr('拉鍊'), 'zipper'],
-            [ThLanguage.tr('氣泡'), 'pipe']]
-        self.tlCtrlMode = ThUiRadioButtonBox([n[0] for n in self.tlCtrlModeList], 0, 'H')
+        self.tlCtrlModeList = [['ui.toolboxes_4.sequential_start_dual.zipper', 'zipper'],
+            ['ui.toolboxes_4.sequential_start_dual.bubble', 'pipe']]
+        self.tlCtrlMode = ThUiRadioButtonBox([n[0] for n in self.tlCtrlModeList], 0, 'H', tr_keys=True)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.tlCtrlMode)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制模式:'))
+        label = thTrLabelF('ui.toolboxes_4.sequential_start_dual.ctrl_mode')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.tlConModeList = [['soft', 'soft'], ['key', 'key']]
         self.tlConMode = ThUiRadioButtonBox([n[0] for n in self.tlConModeList], 0, 'H')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.tlConMode)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.sequential_start_dual.apply')
         button.clicked.connect(self.tlApplyF)
         layout1.addWidget(button)
 
@@ -801,12 +800,12 @@ class ThUiToolBoxSequentialStartDual(ThUiToolBox):
 class ThUiToolBoxSequentialStartSingle(ThUiToolBox):
     def __init__(self, parent=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('序列控制器: "單"'), check=check)
+            label_key='ui.toolboxes_4.sequential_start_single.sequence_controller_single', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         self.topBotton.addDemoF('https://youtu.be/LDX_yKDZQwY')
         parent.addWidget(self)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('單屬性控制序列(connect/ key)'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_4.sequential_start_single.single_attr_ctrl_sequence_connect_key')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -825,21 +824,21 @@ class ThUiToolBoxSequentialStartSingle(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制器與屬性:'))
+        label = thTrLabelF('ui.toolboxes_4.sequential_start_single.ctrl_and_attr')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.aCtrlAttr = ThUiLineBoxObjAttr()
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.aCtrlAttr)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('輸出屬性:'))
+        label = thTrLabelF('ui.toolboxes_4.sequential_start_single.out_attr')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.aInpAttr = ThUiLineBoxAttr(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.aInpAttr)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制模式:'))
+        label = thTrLabelF('ui.toolboxes_4.sequential_start_single.ctrl_mode')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.aConModeList = [['connect', 'node'], ['key', 'key']]
@@ -867,7 +866,7 @@ class ThUiToolBoxSequentialStartSingle(ThUiToolBox):
         layout1_1.addLayout(layout2_1)
         #
         fIndex_1 += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('權重屬性:'))
+        label = thTrLabelF('ui.toolboxes_4.sequential_start_single.weight_attr')
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.aConnOffsetAttr = ThUiLineBoxObjAttr()
@@ -885,29 +884,29 @@ class ThUiToolBoxSequentialStartSingle(ThUiToolBox):
         layout1_1.setSpacing(2 * ThUiConfig.pxSize)
         self.aKeyWidget.setLayout(layout1_1)
         #
-        self.aKeyOn = QtWidgets.QCheckBox(ThLanguage.tr('順序開啟'))
+        self.aKeyOn = thTrCheckBoxF('ui.toolboxes_4.sequential_start_single.sequence_on')
         self.aKeyOn.setChecked(True)
         layout1_1.addWidget(self.aKeyOn)
         #
         line = ThUiSeparationLine('V')
         layout1_1.addWidget(line)
         #
-        self.aKeyReverse = QtWidgets.QCheckBox(ThLanguage.tr('反轉列表'))
+        self.aKeyReverse = thTrCheckBoxF('ui.toolboxes_4.sequential_start_single.reverse_list')
         layout1_1.addWidget(self.aKeyReverse)
         #
         line = ThUiSeparationLine('V')
         layout1_1.addWidget(line)
         #
-        self.aKeyClamp10 = QtWidgets.QCheckBox(ThLanguage.tr('clamp 10'))
+        self.aKeyClamp10 = thTrCheckBoxF('ui.toolboxes_4.sequential_start_single.clamp_10')
         self.aKeyClamp10.setChecked(False)
         layout1_1.addWidget(self.aKeyClamp10)
         self.setAConModeF()
         #
-        button = ThUiAppPushButton(ThLanguage.tr('選擇物件執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.sequential_start_single.select_obj_apply')
         button.clicked.connect(self.aApplyF)
         layout1.addWidget(button)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('單屬性控制序列(deform)'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_4.sequential_start_single.single_attr_ctrl_sequence_deform')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -926,7 +925,7 @@ class ThUiToolBoxSequentialStartSingle(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('命名:'))
+        label = thTrLabelF('ui.toolboxes_4.sequential_start_single.name')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.softAddLabel = QtWidgets.QLineEdit()
@@ -934,7 +933,7 @@ class ThUiToolBoxSequentialStartSingle(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.softAddLabel)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('輸出屬性:'))
+        label = thTrLabelF('ui.toolboxes_4.sequential_start_single.out_attr')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.softInpAttr = ThUiLineBoxAttrList(False)
@@ -965,30 +964,30 @@ class ThUiToolBoxSequentialStartSingle(ThUiToolBox):
         layout1_1.addLayout(layout2_1)
         #
         fIndex_1 += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('效果:'))
+        label = thTrLabelF('ui.toolboxes_4.sequential_start_single.effect')
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
         #
-        self.softConModeList = [[ThLanguage.tr('拉鍊'), 'zipper'],
-            [ThLanguage.tr('氣泡'), 'pipe']]
+        self.softConModeList = [['ui.toolboxes_4.sequential_start_single.zipper', 'zipper'],
+            ['ui.toolboxes_4.sequential_start_single.bubble', 'pipe']]
         self.softConMode = ThUiRadioButtonBox(
-            [n[0] for n in self.softConModeList], 0, 'H')
+            [n[0] for n in self.softConModeList], 0, 'H', tr_keys=True)
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.softConMode)
         #
         fIndex_1 += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制器數量:'))
+        label = thTrLabelF('ui.toolboxes_4.sequential_start_single.ctrl_quantity')
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.softQuantity = ThUiSpinBox(value_=1)
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.softQuantity)
         #
         fIndex_1 += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('初始值:'))
+        label = thTrLabelF('ui.toolboxes_4.sequential_start_single.initial_value')
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.softDefault = ThUiSpinBox(value_=1)
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.softDefault)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('選擇物件執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.sequential_start_single.select_obj_apply')
         button.clicked.connect(self.softApplyF)
         layout1.addWidget(button)
 
@@ -1036,7 +1035,7 @@ class ThUiToolBoxSequentialStartSingle(ThUiToolBox):
 class ThUiToolBoxMouthRig(ThUiToolBox):
     def __init__(self, parent=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('拉鍊嘴型'), check=check)
+            label_key='ui.toolboxes_4.mouth_rig.zipper_mouth', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         self.topBotton.addDemoF('https://youtu.be/2a1jCB-FH1M')
         parent.addWidget(self)
@@ -1053,9 +1052,7 @@ class ThUiToolBoxMouthRig(ThUiToolBox):
         layout1.setSpacing(2 * ThUiConfig.pxSize)
         grpBox.setLayout(layout1)
         #
-        helpText = ThLanguage.tr(
-            '* "嘴角" 是處於中間部位，若無則不用讀入UI\n* 讀入順序是從嘴角選到中間部位\n(若左右公用一個中間，則重複讀入)\n(確保左右數量一致)')
-        label = ThUiLabelAnnotation(helpText)
+        label = ThUiLabelAnnotation(tr_key='ui.toolboxes_4.mouth_rig.the_corner_of_the_mouth_is_in_the_middle_if_ther')
         self.topBotton.addHelpTextF(label)
         layout1.addWidget(label)
         #
@@ -1066,7 +1063,7 @@ class ThUiToolBoxMouthRig(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('左/ 右標籤:*'))
+        label = thTrLabelF('ui.toolboxes_4.mouth_rig.left_right_label')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         layout3 = QtWidgets.QHBoxLayout()
@@ -1081,28 +1078,28 @@ class ThUiToolBoxMouthRig(ThUiToolBox):
         layout3.addWidget(self.labelR)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('左上:'))
+        label = thTrLabelF('ui.toolboxes_4.mouth_rig.left_up')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.upLeft = ThUiLineBoxList(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.upLeft)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('右上:'))
+        label = thTrLabelF('ui.toolboxes_4.mouth_rig.right_up')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.upRight = ThUiLineBoxList(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.upRight)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('左下:'))
+        label = thTrLabelF('ui.toolboxes_4.mouth_rig.left_down')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.dnLeft = ThUiLineBoxList(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.dnLeft)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('右下:'))
+        label = thTrLabelF('ui.toolboxes_4.mouth_rig.right_down')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.dnRight = ThUiLineBoxList(False)
@@ -1122,27 +1119,26 @@ class ThUiToolBoxMouthRig(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
         fIndex += 1
-        helpText = ThLanguage.tr('* 包含左右')
-        label = ThUiLabelAnnotation(helpText)
+        label = ThUiLabelAnnotation(tr_key='ui.toolboxes_4.mouth_rig.including_left_and_right')
         self.topBotton.addHelpTextF(label)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, label)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('嘴角:*'))
+        label = thTrLabelF('ui.toolboxes_4.mouth_rig.mouth_corner')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.corner = ThUiLineBoxList(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.corner)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('臉頰(上):*'))
+        label = thTrLabelF('ui.toolboxes_4.mouth_rig.cheeks_up')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.precludeUpList = ThUiLineBoxList(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.precludeUpList)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('臉頰(下):*'))
+        label = thTrLabelF('ui.toolboxes_4.mouth_rig.cheeks_down')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.precludeDnList = ThUiLineBoxList(False)
@@ -1153,14 +1149,14 @@ class ThUiToolBoxMouthRig(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('下顎:'))
+        label = thTrLabelF('ui.toolboxes_4.mouth_rig.jaw')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.jaw = ThUiLineBox(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.jaw)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('下顎父層級:'))
+        label = thTrLabelF('ui.toolboxes_4.mouth_rig.jaw_father')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.head = ThUiLineBox(False)
@@ -1171,7 +1167,7 @@ class ThUiToolBoxMouthRig(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制模式:'))
+        label = thTrLabelF('ui.toolboxes_4.mouth_rig.ctrl_mode')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.conModeList = [['connect', 'connect'], ['soft', 'soft']]
@@ -1183,12 +1179,12 @@ class ThUiToolBoxMouthRig(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
         fIndex += 1
-        self.ifLocator = QtWidgets.QCheckBox(ThLanguage.tr('創建於父層級'))
+        self.ifLocator = thTrCheckBoxF('ui.toolboxes_4.mouth_rig.created_parent_level')
         self.ifLocator.setChecked(True)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifLocator)
         #
         fIndex += 1
-        self.ifCtrl = QtWidgets.QCheckBox(ThLanguage.tr('創建控制器'))
+        self.ifCtrl = thTrCheckBoxF('ui.toolboxes_4.mouth_rig.create_controller')
         self.ifCtrl.setChecked(True)
         self.ifCtrl.stateChanged.connect(self.setIfCtrlWidgetF)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifCtrl)
@@ -1207,7 +1203,7 @@ class ThUiToolBoxMouthRig(ThUiToolBox):
         self.ifCtrlWidget1.setLayout(layout2_1)
         #
         fIndex_1 += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制器:'))
+        label = thTrLabelF('ui.toolboxes_4.mouth_rig.controller')
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.ctrl = ThUiLineBox(False)
@@ -1228,7 +1224,7 @@ class ThUiToolBoxMouthRig(ThUiToolBox):
         self.ifCtrlWidget.setLayout(layout2_1)
         #
         fIndex_1 += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('替換字符:'))
+        label = thTrLabelF('ui.toolboxes_4.mouth_rig.replace')
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.reJoint = QtWidgets.QLineEdit()
@@ -1236,40 +1232,39 @@ class ThUiToolBoxMouthRig(ThUiToolBox):
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.reJoint)
         #
         fIndex_1 += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('嘴唇軸心:*'))
+        label = thTrLabelF('ui.toolboxes_4.mouth_rig.lip_axis')
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.centerRefLoc = ThUiLineBox(False)
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.centerRefLoc)
         #
         fIndex_1 += 1
-        helpText = ThLanguage.tr('* 導入左至右序列定位器')
-        label = ThUiLabelAnnotation(helpText)
+        label = ThUiLabelAnnotation(tr_key='ui.toolboxes_4.mouth_rig.import_left_to_right_sequence_locator')
         self.topBotton.addHelpTextF(label)
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.SpanningRole, label)
         #
         fIndex_1 += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('群組定位器1:*'))
+        label = thTrLabelF('ui.toolboxes_4.mouth_rig.grp_loc_1')
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.mainRotateCtrlList1 = ThUiLineBoxList(False)
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.mainRotateCtrlList1)
         #
         fIndex_1 += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('群組定位器2(上排):*'))
+        label = thTrLabelF('ui.toolboxes_4.mouth_rig.grp_loc_2_up')
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.mainRotateCtrlList21 = ThUiLineBoxList(False)
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.mainRotateCtrlList21)
         #
         fIndex_1 += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('群組定位器2(下排):*'))
+        label = thTrLabelF('ui.toolboxes_4.mouth_rig.grp_loc_2_down')
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.mainRotateCtrlList22 = ThUiLineBoxList(False)
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.mainRotateCtrlList22)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.mouth_rig.apply')
         button.clicked.connect(self.applyF)
         layout1.addWidget(button)
 
@@ -1297,8 +1292,7 @@ class ThUiToolBoxMouthRig(ThUiToolBox):
         for n in checkList2:
             if not n in checkList1:
                 cmds.warning(
-                    ThLanguage.tr(
-                        '臉頰(上, 下)物件不存在於定義(左上, 左下...)列表中'))
+                    tr('ui.toolboxes_4.mouth_rig.cheek_up_down_object_does_not_exist_in_the_defin'))
                 return
         #
         rm = ThRigMouth(
@@ -1329,7 +1323,7 @@ class ThUiToolBoxFaceRig(ThUiToolBox):
 
     def __init__(self, parent=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('創建表情控制器'), check=check)
+            label_key='ui.toolboxes_4.face_rig.create_expression_controller', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         parent.addWidget(self)
         #
@@ -1489,7 +1483,7 @@ class ThUiToolBoxFaceRig(ThUiToolBox):
         line = ThUiSeparationLine('V')
         layout3.addWidget(line)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('編輯設定檔'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.face_rig.edit_system')
         button.clicked.connect(self.fcEditDataF)
         layout3.addWidget(button)
         #
@@ -1844,7 +1838,7 @@ class ThUiToolBoxFaceRig(ThUiToolBox):
 class ThUiToolBoxReelRig(ThUiToolBox):
     def __init__(self, parent=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('卷軸'), check=check)
+            label_key='ui.toolboxes_4.reel_rig.reel', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         self.topBotton.addDemoF('https://youtu.be/BZ-E-otP3Wk')
         parent.addWidget(self)
@@ -1868,21 +1862,19 @@ class ThUiToolBoxReelRig(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('輸出列表:'))
+        label = thTrLabelF('ui.toolboxes_4.reel_rig.out_list')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.objList = ThUiLineBoxList(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.objList)
         #
         fIndex += 1
-        helpText = ThLanguage.tr(
-            '* "主軸" 是指關節朝向下一個骨骼的軸向方向')
-        label = ThUiLabelAnnotation(helpText)
+        label = ThUiLabelAnnotation(tr_key='ui.toolboxes_4.reel_rig.primary_axis_refers_to_the_axial_orientation_of')
         self.topBotton.addHelpTextF(label)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, label)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('主軸:'))
+        label = thTrLabelF('ui.toolboxes_4.reel_rig.primary_axis')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.axisList = [['x', 'x'], ['y', 'y'], ['z', 'z']]
@@ -1891,14 +1883,12 @@ class ThUiToolBoxReelRig(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.primaryAxis)
         #
         fIndex += 1
-        helpText = ThLanguage.tr(
-            '* "方向" 是指要設置捲曲的軸向')
-        label = ThUiLabelAnnotation(helpText)
+        label = ThUiLabelAnnotation(tr_key='ui.toolboxes_4.reel_rig.direction_refers_to_the_axis_along_which_the_cur')
         self.topBotton.addHelpTextF(label)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, label)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('方向:'))
+        label = thTrLabelF('ui.toolboxes_4.reel_rig.direction')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.axial = ThUiRadioButtonBox([n[0] for n in self.axisList], 2, 'H')
@@ -1906,21 +1896,21 @@ class ThUiToolBoxReelRig(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.axial)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('模式:'))
+        label = thTrLabelF('ui.toolboxes_4.reel_rig.mode')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
-        self.modeList = [[ThLanguage.tr('單向'), 'one'], [ThLanguage.tr('雙向'), 'two']]
-        self.mode = ThUiRadioButtonBox([n[0] for n in self.modeList], 1, 'H')
+        self.modeList = [['ui.toolboxes_4.reel_rig.one_way', 'one'], ['ui.toolboxes_4.reel_rig.two_way', 'two']]
+        self.mode = ThUiRadioButtonBox([n[0] for n in self.modeList], 1, 'H', tr_keys=True)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.mode)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.reel_rig.apply')
         button.clicked.connect(self.applyF)
         layout1.addWidget(button)
         #
         line = ThUiSeparationLine('H')
         layout1.addWidget(line)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('連接到控制器(加選控制器執行)'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.reel_rig.connect_to_controller_add_select_ctrl_apply')
         button.clicked.connect(self.connectCtrlApplyF)
         layout1.addWidget(button)
 
@@ -1954,7 +1944,7 @@ class ThUiToolBoxReelRig(ThUiToolBox):
 class ThUiToolBoxObjectCurve(ThUiToolBox):
     def __init__(self, parent=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('依據選擇物件創建 curve'), check=check)
+            label_key='ui.toolboxes_4.object_curve.create_curve_from_select_objects', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         self.topBotton.addDemoF('https://youtu.be/0k8RU7nAe54')
         parent.addWidget(self)
@@ -1976,24 +1966,24 @@ class ThUiToolBoxObjectCurve(ThUiToolBox):
         layout2.setSpacing(2 * ThUiConfig.pxSize)
         layout1.addLayout(layout2)
         #
-        self.ifRebuild = QtWidgets.QCheckBox(ThLanguage.tr('重建曲線'))
+        self.ifRebuild = thTrCheckBoxF('ui.toolboxes_4.object_curve.rebuild_curve')
         self.ifRebuild.setChecked(True)
         self.ifRebuild.stateChanged.connect(lambda n: self.ifCoordinate.setHidden(not n))
         layout2.addWidget(self.ifRebuild)
         #
-        self.ifCoordinate = QtWidgets.QCheckBox(ThLanguage.tr('捕捉頂點'))
+        self.ifCoordinate = thTrCheckBoxF('ui.toolboxes_4.object_curve.capture_point')
         self.ifCoordinate.setChecked(True)
         layout2.addWidget(self.ifCoordinate)
         #
-        self.ifDelete = QtWidgets.QCheckBox(ThLanguage.tr('刪除定位器'))
+        self.ifDelete = thTrCheckBoxF('ui.toolboxes_4.object_curve.delete_loc')
         self.ifDelete.setChecked(False)
         layout2.addWidget(self.ifDelete)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('選擇物件執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.object_curve.select_obj_apply')
         button.clicked.connect(self.applyF)
         layout1.addWidget(button)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('{ 附屬功能 }'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_4.object_curve.auxiliary_function')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -2023,7 +2013,7 @@ class ThUiToolBoxObjectCurve(ThUiToolBox):
 class ThUiToolBoxCurveJoint(ThUiToolBox):
     def __init__(self, parent=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('依據選擇 curve 創建 joint'), check=check)
+            label_key='ui.toolboxes_4.curve_joint.create_joint_on_select_curve', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         self.topBotton.addDemoF('https://youtu.be/2YPrdFNHq6o')
         parent.addWidget(self)
@@ -2047,7 +2037,7 @@ class ThUiToolBoxCurveJoint(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('命名:'))
+        label = thTrLabelF('ui.toolboxes_4.curve_joint.name')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.addLabel = QtWidgets.QLineEdit()
@@ -2055,19 +2045,19 @@ class ThUiToolBoxCurveJoint(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.addLabel)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('數量:'))
+        label = thTrLabelF('ui.toolboxes_4.curve_joint.quantity')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.quantity = ThUiSpinBox(value_=5)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.quantity)
         #
         fIndex += 1
-        self.ifParent = QtWidgets.QCheckBox(ThLanguage.tr('建立 parent'))
+        self.ifParent = thTrCheckBoxF('ui.toolboxes_4.curve_joint.create_parent')
         self.ifParent.setChecked(True)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifParent)
         #
         fIndex += 1
-        self.ifAdsorption = QtWidgets.QCheckBox(ThLanguage.tr('對齊法線'))
+        self.ifAdsorption = thTrCheckBoxF('ui.toolboxes_4.curve_joint.align_normal')
         self.ifAdsorption.setChecked(True)
         self.ifAdsorption.stateChanged.connect(self.setIfAdsorptionWidgetsF)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifAdsorption)
@@ -2086,7 +2076,7 @@ class ThUiToolBoxCurveJoint(ThUiToolBox):
         self.ifAdsorptionWidgets.setLayout(layout2_1)
         #
         fIndex_1 += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('軸向:'))
+        label = thTrLabelF('ui.toolboxes_4.curve_joint.axial')
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.axialList = [['yup', 'yup'], ['zup', 'zup']]
@@ -2094,11 +2084,11 @@ class ThUiToolBoxCurveJoint(ThUiToolBox):
             [n[0] for n in self.axialList], 1, 'H')
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.axial)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.curve_joint.apply')
         button.clicked.connect(self.applyF)
         layout1.addWidget(button)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('{ 附屬功能 }'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_4.curve_joint.auxiliary_function')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -2154,7 +2144,7 @@ class ThUiToolBoxCurveJoint(ThUiToolBox):
 class ThUiToolBoxFollowCvLoc(ThUiToolBox):
     def __init__(self, parent=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('創建跟隨 curve 的 locator'), check=check)
+            label_key='ui.toolboxes_4.follow_cv_loc.create_locator_that_follows_curve', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         self.topBotton.addDemoF('https://youtu.be/RuNZmXFKq5c')
         parent.addWidget(self)
@@ -2178,7 +2168,7 @@ class ThUiToolBoxFollowCvLoc(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('命名:'))
+        label = thTrLabelF('ui.toolboxes_4.follow_cv_loc.name')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.addLebal = QtWidgets.QLineEdit()
@@ -2186,13 +2176,13 @@ class ThUiToolBoxFollowCvLoc(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.addLebal)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('數量:'))
+        label = thTrLabelF('ui.toolboxes_4.follow_cv_loc.quantity')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.locQuantity = ThUiSpinBox(value_=5)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.locQuantity)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('選擇物件執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.follow_cv_loc.select_obj_apply')
         button.clicked.connect(self.applyF)
         layout1.addWidget(button)
 
@@ -2209,7 +2199,7 @@ class ThUiToolBoxFollowCvLoc(ThUiToolBox):
 class ThUiToolBoxWeightToCtrl(ThUiToolBox):
     def __init__(self, parent=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('少數控制多數'), check=check)
+            label_key='ui.toolboxes_4.weight_to_ctrl.minority_control_majority', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         self.topBotton.addDemoF('https://youtu.be/cb_uc1zsKhs')
         parent.addWidget(self)
@@ -2233,36 +2223,36 @@ class ThUiToolBoxWeightToCtrl(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('輸入列表:'))
+        label = thTrLabelF('ui.toolboxes_4.weight_to_ctrl.inp_list')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.outList = ThUiLineBoxList()
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.outList)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('輸出列表:'))
+        label = thTrLabelF('ui.toolboxes_4.weight_to_ctrl.out_list')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.inpList = ThUiLineBoxList()
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.inpList)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制器大小:'))
+        label = thTrLabelF('ui.toolboxes_4.weight_to_ctrl.ctrl_size')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.vlSize = ThUiDoubleSpinBox(value_=1)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.vlSize)
         #
         fIndex += 1
-        button = ThUiAppPushButton(ThLanguage.tr('測試定位器大小'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.weight_to_ctrl.test_loc_size')
         button.clicked.connect(thDoUndoF(thGetSysMessageF(lambda: ThVtxLocator().testCreateVlF())))
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.weight_to_ctrl.apply')
         button.clicked.connect(self.applyF)
         layout1.addWidget(button)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('{ 統一權重 }'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_4.weight_to_ctrl.uniform_weight')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -2274,11 +2264,11 @@ class ThUiToolBoxWeightToCtrl(ThUiToolBox):
         layout1.setSpacing(2 * ThUiConfig.pxSize)
         grpBox.setLayout(layout1)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('選擇定位器列表執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.weight_to_ctrl.select_locators_apply')
         button.clicked.connect(thDoUndoF(thGetSysMessageF(lambda: ThVtxLocator().uniteWightF(cmds.ls(sl=True)))))
         layout1.addWidget(button)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('{ 重新設定 UV 座標 }'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_4.weight_to_ctrl.reset_uv_coordinates')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -2303,7 +2293,7 @@ class ThUiToolBoxWeightToCtrl(ThUiToolBox):
         self.rePosFollicleList = ThUiLineBoxList()
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.rePosFollicleList)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('選擇三角定位器執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.weight_to_ctrl.select_triangle_loc_apply')
         button.clicked.connect(self.rePosApplyF)
         layout1.addWidget(button)
 
@@ -2327,7 +2317,7 @@ class ThUiToolBoxWeightToCtrl(ThUiToolBox):
 class ThUiToolBoxWheel(ThUiToolBox):
     def __init__(self, parent=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('輪子控制器'), check=check)
+            label_key='ui.toolboxes_4.wheel.wheel_controller', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         self.topBotton.addDemoF('https://youtu.be/0JwI3NR357A?t=326')
         parent.addWidget(self)
@@ -2351,7 +2341,7 @@ class ThUiToolBoxWheel(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('命名:'))
+        label = thTrLabelF('ui.toolboxes_4.wheel.name')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.addLabel = QtWidgets.QLineEdit()
@@ -2359,21 +2349,21 @@ class ThUiToolBoxWheel(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.addLabel)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('模型列表:'))
+        label = thTrLabelF('ui.toolboxes_4.wheel.models')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.meshList = ThUiLineBoxList(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.meshList)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('定位器:'))
+        label = thTrLabelF('ui.toolboxes_4.wheel.locator')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.locatorList = ThUiLineBoxList(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.locatorList)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('軸向:'))
+        label = thTrLabelF('ui.toolboxes_4.wheel.axial')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.axialList = [['x', 'x'], ['z', 'z']]
@@ -2381,11 +2371,11 @@ class ThUiToolBoxWheel(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.axial)
         #
         fIndex += 1
-        self.ifCon = QtWidgets.QCheckBox(ThLanguage.tr('控制定位器'))
+        self.ifCon = thTrCheckBoxF('ui.toolboxes_4.wheel.ctrl_locator')
         self.ifCon.setChecked(True)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifCon)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.wheel.apply')
         button.clicked.connect(self.applyF)
         layout1.addWidget(button)
 
@@ -2403,7 +2393,7 @@ class ThUiToolBoxWheel(ThUiToolBox):
 class ThUiToolBoxFollowOffset(ThUiToolBox):
     def __init__(self, parent=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('物件跟隨序列並偏移'), check=check)
+            label_key='ui.toolboxes_4.follow_offset.objects_follow_sequence_offset', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         self.topBotton.addDemoF('https://youtu.be/1Xu3yZM4RpM')
         parent.addWidget(self)
@@ -2427,20 +2417,20 @@ class ThUiToolBoxFollowOffset(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('輸入物件:'))
+        label = thTrLabelF('ui.toolboxes_4.follow_offset.inp')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.inputObj = ThUiLineBox(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.inputObj)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('輸出列表:'))
+        label = thTrLabelF('ui.toolboxes_4.follow_offset.out_list')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.outList = ThUiLineBoxList(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.outList)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.follow_offset.apply')
         button.clicked.connect(self.applyF)
         layout1.addWidget(button)
 
@@ -2477,7 +2467,7 @@ class ThUiToolBoxDynamicsOutliner(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('標籤列表:'))
+        label = thTrLabelF('ui.toolboxes_4.dynamics_outliner.labels')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.labelList = ThUiListWidget()
@@ -2492,7 +2482,7 @@ class ThUiToolBoxDynamicsOutliner(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.labelListSlider)
         #
         fIndex += 1
-        button = ThUiAppPushButton(ThLanguage.tr('讀取存檔'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.dynamics_outliner.read_data')
         button.clicked.connect(self.getSystemF)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, button)
         #
@@ -2501,18 +2491,18 @@ class ThUiToolBoxDynamicsOutliner(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('新標籤:'))
+        label = thTrLabelF('ui.toolboxes_4.dynamics_outliner.new_label')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.addLebel = QtWidgets.QLineEdit()
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.addLebel)
         #
         fIndex += 1
-        self.ifRename = QtWidgets.QCheckBox(ThLanguage.tr('重命名選擇物件'))
+        self.ifRename = thTrCheckBoxF('ui.toolboxes_4.dynamics_outliner.rename_select_objecs')
         self.ifRename.setChecked(True)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifRename)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_4.dynamics_outliner.apply')
         button.clicked.connect(self.applyF)
         layout1.addWidget(button)
         #

@@ -44,6 +44,11 @@ import re
 
 import maya.cmds as cmds
 
+try:
+    from .i18n import tr
+except ImportError:  # pragma: no cover - 以頂層模組載入時
+    from thRigToolsFiles.i18n import tr
+
 __version__ = "1.0"
 
 #: 介面與核心共用的預設值
@@ -262,17 +267,16 @@ def _printResultF(stats, verbose):
     status = stats.get('status')
     prefix = '[thCurveCVSmooth]'
     if status == 'no_selection':
-        print('%s 沒有選取。請先選 NURBS 曲線的 CV（可多選）。' % prefix)
+        print(tr('cvs.core.message.s_nothing_selected_select_nurbs_curve_cv') % prefix)
     elif status == 'no_curve_cv':
-        print('%s 選取裡沒有 NURBS 曲線的 CV。請選取曲線的 CV 元件。' % prefix)
+        print(tr('cvs.core.message.s_no_nurbs_curve_cvs_in_selection_select') % prefix)
     elif status == 'no_movable':
-        print('%s 沒有可移動的 CV（可能只選到受保護的端點，或曲線 CV 太少）。' % prefix)
+        print(tr('cvs.core.message.s_no_movable_cvs_maybe_only_protected_en') % prefix)
     elif status == 'no_change':
-        print('%s 沒有 CV 需要移動（可能已經平滑）。' % prefix)
+        print(tr('cvs.core.message.s_no_cvs_need_moving_already_smooth') % prefix)
     else:
-        protect = '開' if stats.get('protect_endpoints') else '關'
-        print('%s 平滑完成：影響 %d 條曲線、移動 %d 個 CV、最大位移 %.4f、'
-              'λ=%.2f、端點保護 %s'
+        protect = tr('cvs.core.message.protect_endpoints_on') if stats.get('protect_endpoints') else tr('cvs.core.message.protect_endpoints_off')
+        print(tr('cvs.core.message.s_smoothing_done_d_curves_affected_d_cvs')
               % (prefix, stats.get('curves', 0), stats.get('moved_cvs', 0),
                  stats.get('max_displacement', 0.0), stats.get('lam', 0.0),
                  protect))

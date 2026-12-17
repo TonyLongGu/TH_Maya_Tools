@@ -33,20 +33,20 @@ class ThUVComparer:
         uvsA = self.getUVsF(meshA)
         uvsB = self.getUVsF(meshB)
         if len(uvsA) != len(uvsB):
-            print(f"UV 數量不一致: {meshA} vs {meshB}")
+            print(f"{tr('rig.core_naming.message.uv_count_mismatch')}{meshA} vs {meshB}")
             return False
         for i, (uv1, uv2) in enumerate(zip(uvsA, uvsB)):
             if uv1 != uv2:
-                print(f"第 {i} 個 UV 不一致: {meshA} vs {meshB} → {uv1} vs {uv2}")
+                print(f"{tr('rig.core_naming.message.no')}{i}{tr('rig.core_naming.message.uv_mismatch')}{meshA} vs {meshB} → {uv1} vs {uv2}")
                 return False
-        print(f"UV 完全一致: {meshA} vs {meshB}")
+        print(f"{tr('rig.core_naming.message.uv_matches_completely')}{meshA} vs {meshB}")
         return True
 
     def compareMeshListsF(self, otherMeshList):
         """逐一比較兩個 Mesh 列表的 UV"""
         errorList = []
         if len(self.meshNameList) != len(otherMeshList):
-            print("Mesh 列表長度不一致")
+            print(tr('rig.core_naming.message.mesh_list_lengths_do_not_match'))
             return False
         allMatch = True
         for meshA, meshB in zip(self.meshNameList, otherMeshList):
@@ -56,10 +56,10 @@ class ThUVComparer:
                 allMatch = False
         if allMatch:
             cmds.select(cl=True)
-            print("所有 Mesh UV 完全一致")
+            print(tr('rig.core_naming.message.all_mesh_uvs_match_completely'))
         else:
             cmds.select(errorList, r=True)
-            print("有些 Mesh UV 不一致")
+            print(tr('rig.core_naming.message.some_mesh_uvs_do_not_match'))
         return allMatch
 
 
@@ -117,7 +117,7 @@ class ThObjectSorter:
             else:
                 # 若找不到，則放入 None 以保持列表長度一致，並打印詳細警告
                 sortedTargetList.append(None)
-                print(f"警告：找不到與 {refObj} 匹配的物件！座標: {refPos}")
+                print(f"{tr('rig.core_naming.message.warning_cannot_find_matching')}{refObj}{tr('rig.core_naming.message.object_position')}{refPos}")
         #
         return sortedTargetList
 
@@ -131,9 +131,9 @@ class ThObjectSorter:
             cmds.select(validList, replace=True)
         #
         if len(validList) != len(self.referenceList):
-            print(f"排序完成，但數量不符！預期: {len(self.referenceList)}, 實際: {len(validList)}")
+            print(f"{tr('rig.core_naming.message.sorting_done_but_count_mismatch_expected')}{len(self.referenceList)}{tr('rig.core_naming.message.actual')}{len(validList)}")
         else:
-            print("排序完成，物件數量完全一致！")
+            print(tr('rig.core_naming.message.sorting_done_object_counts_match_complet'))
         #
         return sortedTargetList
 
@@ -173,7 +173,7 @@ class ThSelectCustomizeObj:
                     noList.append(n)
             cmds.select(selectList, r=True)
             if noList:
-                cmds.warning(ThLanguage.tr('找不到: {}').format(', '.join(noList)))
+                cmds.warning(tr('rig.core_naming.th_select_customize_obj.not_found_format', p0=', '.join(noList)))
         return newList
 
 
@@ -658,7 +658,7 @@ class ThRenameExchange:
         :param listB: 第二組物件清單（允許包含 None）
         """
         if len(listA) != len(listB):
-            cmds.error("❌ 兩組物件數量不一致")
+            cmds.error(tr('rig.core_naming.message.the_two_object_groups_have_different_cou'))
 
         tempNames = []
 
@@ -718,8 +718,7 @@ class ThCopyWeightApi:
         for n in self.data[0]:
             if not n in refData[0]:
                 cmds.error(
-                    ThLanguage.tr(
-                        'mesh 的 skin 必須包含 "refMesh" skin 有的 joint!'))
+                    tr('rig.core_naming.th_copy_weight_api.the_skin_of_the_mesh_must_contain_joints_that_th'))
                 return -1
         # 獲取座標
         refVtxData = thGetVtxDataF(refMesh, doRound)
@@ -730,7 +729,7 @@ class ThCopyWeightApi:
             for n in vtxData:
                 vtxIdData.append(refVtxData.index(n))
         except:
-            cmds.error(ThLanguage.tr('找不到對應的座標!'))
+            cmds.error(tr('rig.core_naming.th_copy_weight_api.the_corresponding_coordinates_could_not_be_found'))
             return -1
         # 轉換權重
         reIdF = lambda x: [x[i] for i in vtxIdData]
@@ -884,7 +883,7 @@ class ThCopyWeightApi:
         """輸出權重檔"""
         # 找路徑
         if not meshList:
-            cmds.error('請先選擇模型)')
+            cmds.error(tr('rig.core_naming.message.please_select_a_model_first'))
             return
         # 自動產生帶時間戳的預設檔名，格式: skinWeight_20260617-130047
         timeStamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
@@ -947,7 +946,7 @@ class ThCopyWeightApi:
                 errorList.append(mesh)
         if errorList:
             cmds.select(errorList, r=True)
-            cmds.warning(ThLanguage.tr('部分物件匯入權重失敗!'))
+            cmds.warning(tr('rig.core_naming.th_copy_weight_api.some_objects_cannot_import_weights'))
 
     def _toDictF(self):
         """轉換為字典"""
@@ -1386,7 +1385,7 @@ class ThMoveSkinWeightOm2:
         try:
             self._moveF()
         except RuntimeError:
-            sys.stdout.write(ThLanguage.tr('對象與此方法不兼容!'))
+            sys.stdout.write(tr('rig.core_naming.th_move_skin_weight_om2.object_is_not_compatible_with_this_method'))
 
     def _addJointF(self):
         """判斷添加 joint"""
@@ -1651,4 +1650,4 @@ class ThRemoveDuplicateNames:
         if select:
             cmds.select(reObjs, r=True)
         sys.stdout.write(
-            ThLanguage.tr('重複名稱的物件共有: {}').format(len(reObjs)))
+            tr('rig.core_naming.th_remove_duplicate_names.objects_with_duplicate_names_total_format', p0=len(reObjs)))

@@ -2509,8 +2509,7 @@ class ThVtxLocator:
         uvPosList = thGetPolyUvPosF(vertexList)[1]
         if len(vertexList) != len(follicleList):
             cmds.warning(
-                ThLanguage.tr(
-                    '程序未執行: 頂點與 follicle 數量不一致!'))
+                tr('rig.core_rig.th_vtx_locator.program_not_executed_the_number_of_vertices_and'))
             return
         for i, follicle in enumerate(follicleList):
             follicleShape = cmds.listRelatives(follicle, f=True, s=True)[0]

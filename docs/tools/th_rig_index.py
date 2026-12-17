@@ -28,7 +28,7 @@ END = '# === INDEX END ==='
 PURPOSE = {
     '_boot.py': '_boot   匯入區、Maya 版本、TH_TOOLS_FILE_PATH、裝飾器（原 rig.py 1-164 行）',
     'core_data.py': 'data    .notes／.nts 共用讀寫層（ast.literal_eval＋repr）',
-    'core.py': 'core    base：108 個頂層函數＋ThLanguage／ThUiConfig＋孤兒類',
+    'core.py': 'core    base：108 個頂層函數＋ThUiConfig＋孤兒類（i18n 在 thRigToolsFiles/i18n）',
     'core_ctrl.py': 'ctrl    控制器（階段 2 第 1 批，3 類）',
     'core_naming.py': 'naming  命名／權重（階段 2 第 2 批，18 類）',
     'core_skin.py': 'skin    蒙皮／權重（階段 2 第 3 批，15 類）',
@@ -49,13 +49,13 @@ PURPOSE = {
     '__init__.py': '入口  re-export 全部公開名字＋相容層（UI 名字注入 core）',
 }
 
-KEY_SYMBOLS = ['thGetResourcePathF', 'thGetSysMessageF', 'thDoUndoF', 'ThLanguage',
+KEY_SYMBOLS = ['thGetResourcePathF', 'thGetSysMessageF', 'thDoUndoF', 'ThI18n',
                'ThUiConfig', 'ThUiMain', 'ThUiLogoShow', 'ThInitUi', 'ThUiProgressBar']
 KEY_NOTES = {
     'thGetResourcePathF': '資源路徑（圖示／字型／.ma／語言檔）',
     'thGetSysMessageF': '系統訊息裝飾器，全檔連接數最高（243 邊）',
     'thDoUndoF': 'undo chunk 裝飾器（240 邊）',
-    'ThLanguage': '多語系單例，setLanguageF 切換語言',
+    'ThI18n': '集中式翻譯服務，setLanguage 即時切換語言並發 languageChanged',
     'ThUiConfig': 'QSS 樣式與 UI 設定資料',
     'ThUiMain': '主視窗（MayaQWidgetDockableMixin）',
     'ThUiLogoShow': '啟動 logo 視窗，安裝器會一起開',
@@ -174,7 +174,7 @@ def write_docs(info, st, entry):
     add('`ThRigTools/thRigToolsFiles/rig.py` 在 2026-11-09（階段1）已拆成 **`rig/` 套件**，')
     add('2026-11-09（階段2）再把 `core.py` 的 92 個 feature 類別拆成 `core_ctrl`／`core_naming`／`core_skin`／')
     add('`core_deform`／`core_anim`／`core_rig` 六個模組，`core.py` 只留 base（108 個 top-level 函數＋')
-    add('`ThLanguage`／`ThUiConfig`）與 24 個孤兒類。')
+    add('`ThI18n`／`ThUiConfig`）與 24 個孤兒類。')
     add('對外入口仍是 `thRigToolsFiles.rig`，`from thRigToolsFiles.rig import *` 的公開名稱與拆檔前完全相同。')
     add('')
     add('| 項目 | 拆檔前（單一 rig.py） | 現在 |')

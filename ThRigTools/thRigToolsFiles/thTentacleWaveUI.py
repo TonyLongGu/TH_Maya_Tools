@@ -46,7 +46,19 @@ try:
         QtCore,
         QtGui,
         QtWidgets,
-        ThLanguage,
+        ThI18n,
+        tr,
+        bindText,
+        setKeyText,
+        bindCallback,
+        addTrItem,
+        setItemKeyText,
+        registerTrWidget,
+        thTrLabelF,
+        thTrGroupBoxF,
+        thTrCheckBoxF,
+        thTrRadioButtonF,
+        thTrListItemF,
         ThUiAppPushButton,
         ThUiComboBox,
         ThUiConfig,
@@ -96,36 +108,34 @@ def _sceneFpsF():
 
 
 #: 軸向 enum 的整數值與顯示文字（屬性本身的 enum 是 vertical:side:both）
-#: 字串用 QT_TRANSLATE_NOOP 包住是為了讓 lupdate 掃得到（執行期原樣回傳，
-#: 真正翻譯發生在 UI 建立時的 ThLanguage.tr）。
 AXIS_ITEMS = (
-    (0, QtCore.QT_TRANSLATE_NOOP('ThLanguage', '垂直 vertical')),
-    (1, QtCore.QT_TRANSLATE_NOOP('ThLanguage', '側向 side')),
-    (2, QtCore.QT_TRANSLATE_NOOP('ThLanguage', '雙軸 both')),
+    (0, 'wave.ui.module.vertical'),
+    (1, 'wave.ui.module.side'),
+    (2, 'wave.ui.module.both'),
 )
 
 #: 建立時的主彎曲軸：第二個軸由工具依鏈方向自動補（必須與鏈垂直）
 CREATE_AXIS_ITEMS = (
-    ('', QtCore.QT_TRANSLATE_NOOP('ThLanguage', '自動 auto')),
-    ('x', QtCore.QT_TRANSLATE_NOOP('ThLanguage', 'X 軸')),
-    ('y', QtCore.QT_TRANSLATE_NOOP('ThLanguage', 'Y 軸')),
-    ('z', QtCore.QT_TRANSLATE_NOOP('ThLanguage', 'Z 軸')),
+    ('', 'wave.ui.module.auto'),
+    ('x', 'wave.ui.module.x_axis'),
+    ('y', 'wave.ui.module.y_axis'),
+    ('z', 'wave.ui.module.z_axis'),
 )
 
 #: 相位播放方向（屬性 enum forward:reverse）
 DIRECTION_ITEMS = (
-    (0, QtCore.QT_TRANSLATE_NOOP('ThLanguage', '正向 forward')),
-    (1, QtCore.QT_TRANSLATE_NOOP('ThLanguage', '反向 reverse')),
+    (0, 'wave.ui.module.forward'),
+    (1, 'wave.ui.module.reverse'),
 )
 
 #: 每個浮點參數：(屬性, 標籤, 硬下限, 硬上限, 滑桿下限, 滑桿上限, 小數位)
 #: 滑桿範圍跟屬性硬限制刻意不同：滑桿給「常用區間」，spinBox 可打到硬上限。
 #: 屬性名稱、硬限、預設全部由模組的 `_attrDefsF(layer)` 推出來——**拉到 6 層不必改這裡**。
 _FIELD_LABELS = {
-    'Amp': QtCore.QT_TRANSLATE_NOOP('ThLanguage', '振幅'),
-    'Length': QtCore.QT_TRANSLATE_NOOP('ThLanguage', '波長'),
-    'Phase': QtCore.QT_TRANSLATE_NOOP('ThLanguage', '相位'),
-    'TipGain': QtCore.QT_TRANSLATE_NOOP('ThLanguage', '尖端增益'),
+    'Amp': 'wave.ui.module.amplitude',
+    'Length': 'wave.ui.module.wavelength',
+    'Phase': 'wave.ui.module.phase',
+    'TipGain': 'wave.ui.module.tip_gain',
 }
 
 #: 各欄位的滑桿常用區間與小數位（硬限一律取自屬性定義）
@@ -161,24 +171,23 @@ LAYER4_SPECS = layerSpecsF(4)
 #: 層數下拉（值＝層數；第 3 層以後的屬性按需建立）
 LAYER_COUNT_ITEMS = tuple((layer, layer)
                           for layer in range(tw.MIN_LAYERS, tw.MAX_LAYERS + 1))
-#: 「2 層」這種文字：模板給 lupdate 掃，執行時才代入數字
-LAYER_COUNT_TEXT = QtCore.QT_TRANSLATE_NOOP('ThLanguage', '%d 層')
+LAYER_COUNT_TEXT = 'wave.ui.module.d_layers'
 #: 第 N 層的分頁標題模板（同上）
-LAYER_TITLE_TEXT = QtCore.QT_TRANSLATE_NOOP('ThLanguage', '第 %d 層')
+LAYER_TITLE_TEXT = 'wave.ui.module.layer_d'
 
 #: 每層的軸模式（0＝legacy 整層挑一個軸、1＝三軸各自）
 TRI_MODE_ITEMS = (
-    (0, QtCore.QT_TRANSLATE_NOOP('ThLanguage', '整層（一個軸）')),
-    (1, QtCore.QT_TRANSLATE_NOOP('ThLanguage', '三軸各自')),
+    (0, 'wave.ui.module.whole_layer_one_axis'),
+    (1, 'wave.ui.module.per_axis'),
 )
 
 _TRI_LABELS = {
-    'AmpX': QtCore.QT_TRANSLATE_NOOP('ThLanguage', 'X 振幅'),
-    'AmpY': QtCore.QT_TRANSLATE_NOOP('ThLanguage', 'Y 振幅'),
-    'AmpZ': QtCore.QT_TRANSLATE_NOOP('ThLanguage', 'Z 振幅'),
-    'PhaseX': QtCore.QT_TRANSLATE_NOOP('ThLanguage', 'X 相位'),
-    'PhaseY': QtCore.QT_TRANSLATE_NOOP('ThLanguage', 'Y 相位'),
-    'PhaseZ': QtCore.QT_TRANSLATE_NOOP('ThLanguage', 'Z 相位'),
+    'AmpX': 'wave.ui.module.x_amplitude',
+    'AmpY': 'wave.ui.module.y_amplitude',
+    'AmpZ': 'wave.ui.module.z_amplitude',
+    'PhaseX': 'wave.ui.module.x_phase',
+    'PhaseY': 'wave.ui.module.y_phase',
+    'PhaseZ': 'wave.ui.module.z_phase',
 }
 
 
@@ -204,9 +213,9 @@ SPIN_WIDTH = 50
 #:   重置      只把面板清回預設（清單、參數、狀態列），不動場景
 #:   重新掃描  重掃場景裡已安裝的效果（不把目前選取當成安裝）
 #:   移除全部  把場景裡所有安裝拆掉（不動控制器／骨架）
-LABEL_RESET = '重置'
-LABEL_RESCAN = '重新掃描'
-LABEL_REMOVE_ALL = '移除全部'
+LABEL_RESET = 'wave.ui.labels.label_reset'
+LABEL_RESCAN = 'wave.ui.labels.label_rescan'
+LABEL_REMOVE_ALL = 'wave.ui.labels.label_remove_all'
 
 #: 預設組（鍵＝屬性名，值＝寫入值）。只放有把握的組合，其餘留給使用者調。
 TENTACLE_WAVE_PRESETS = {
@@ -234,9 +243,9 @@ TENTACLE_WAVE_PRESETS = {
 }
 
 PRESET_BUTTONS = (
-    ('single', QtCore.QT_TRANSLATE_NOOP('ThLanguage', '單擺')),
-    ('spiral', QtCore.QT_TRANSLATE_NOOP('ThLanguage', '螺旋')),
-    ('drift', QtCore.QT_TRANSLATE_NOOP('ThLanguage', '漂浮')),
+    ('single', 'wave.ui.module.pendulum'),
+    ('spiral', 'wave.ui.module.spiral'),
+    ('drift', 'wave.ui.module.drift'),
 )
 
 #: WAVE_ATTRS 的預設值表（屬性不存在時的後備顯示值）
@@ -354,7 +363,7 @@ class _SliderRow(QtWidgets.QWidget):
         layout.setSpacing(2 * ThUiConfig.pxSize)
         self.setLayout(layout)
 
-        self.label = ThUiFieldLabel(ThLanguage.tr(label))
+        self.label = ThUiFieldLabel(tr_key=label)
         layout.addWidget(self.label)
 
         self.slider = ThUiSlider(QtCore.Qt.Horizontal)
@@ -561,7 +570,7 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
     """
 
     def __init__(self, parent=None, check=False):
-        super().__init__(label=ThLanguage.tr('觸手波動 Tentacle Wave'), check=check)
+        super().__init__(label_key='wave.ui.tentacle_wave.tentacle_wave', check=check)
         # 右上角「+」：在 ThUiMain 裡可以另開小視窗（repo 既有慣例）
         self.topBotton.connShowOtherWinF(self.__class__)
         if parent is not None:
@@ -590,7 +599,11 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         self._triRows = {}
         self._modeRows = []
         self._layerCountRow = None
+        self._statusState = None
+        self._bakeState = None
+        self._lastInfo = None
         self._buildUiF()
+        bindCallback(self, self._onLanguageChangedF)
 
     # ---------------------------------------------------------- 介面組裝
 
@@ -602,19 +615,22 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         self._setChainListF([])
         self._layerSectionF(
             self.layout,
-            QtCore.QT_TRANSLATE_NOOP('ThLanguage', '第 1 層 · 主波'), LAYER_SPECS,
+            'wave.ui.tentacle_wave.layer_1_main_wave', LAYER_SPECS,
             enableAttr='waveEnable', axisAttr='waveAxis', layer=1)
         # 第 2 層以後的面板：層數由模組的 MAX_LAYERS 決定，這裡只是迴圈
         self._layerGroups = {}
         for layer in range(2, tw.MAX_LAYERS + 1):
             prefix = tw._layerPrefixF(layer)
-            title = ThLanguage.tr(LAYER_TITLE_TEXT) % layer
             if layer == 2:
-                title = QtCore.QT_TRANSLATE_NOOP(
-                    'ThLanguage', '第 2 層 · 副波（螺旋）')
+                title = 'wave.ui.tentacle_wave.layer_2_secondary_wave_spiral'
+                titleParams = {}
+            else:
+                title = 'wave.ui.module.layer_d'
+                titleParams = {'p0': layer}
             self._layerGroups[layer] = self._layerSectionF(
                 self.layout, title, layerSpecsF(layer),
-                enableAttr=prefix + 'Enable', axisAttr=prefix + 'Axis', layer=layer)
+                enableAttr=prefix + 'Enable', axisAttr=prefix + 'Axis',
+                layer=layer, titleParams=titleParams)
         self._layerCountSectionF()
         self._updateLayerVisibilityF(tw.MIN_LAYERS)
         self._actionSectionF()
@@ -622,10 +638,7 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         # 所有屬性標籤共用一個欄寬（量測而來），冒號才會排成一條線
         self._alignFieldLabelsF()
         # 說明
-        note = ThUiLabelAnnotation(ThLanguage.tr(
-            '播放不會動是正常的：波形只由各層的相位（wave*Phase）決定，'
-            '對相位打 key 才會動（0 格 0°、60 格 360°）。'
-            '「預覽相位」會同時轉動目前層數的每一層。'))
+        note = ThUiLabelAnnotation(tr_key='wave.ui.tentacle_wave.nothing_moves_on_playback_and_that_is_expected_t')
         self.layout.addWidget(note)
         self._setUnmountedF()
         # picker 在 _installedSectionF 已填入場景安裝（訊號被擋）：這裡主動載入選中的那套
@@ -682,8 +695,7 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         self.removeButton.setEnabled(False)
         if hasattr(self, 'applyButton'):
             self.applyButton.setEnabled(False)
-        self._statusF(ThLanguage.tr(
-            '尚未讀取鏈：依「根 → 尾」選好控制器，再按「讀取選取」。'))
+        self._statusKeyF('wave.ui.tentacle_wave.no_chain_loaded_select_the_controllers_from_root')
 
     def _setFieldRowsEnabledF(self, enabled):
         """軸向／軸模式這兩列（標籤＋下拉）：整列一起停用。
@@ -702,7 +714,7 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         連自動挑都沒有，只能自己重讀選取），有多套時沒辦法指定要編輯哪一套，
         也沒辦法一次清乾淨（使用者 2026-11-14 要求，與觸手跟隨面板一致）。
         """
-        group = QtWidgets.QGroupBox(ThLanguage.tr('場景中已安裝的效果'))
+        group = thTrGroupBoxF('wave.ui.tentacle_wave.effects_installed_in_scene')
         layout = QtWidgets.QVBoxLayout()
         layout.setContentsMargins(
             4 * ThUiConfig.pxSize, 4 * ThUiConfig.pxSize,
@@ -712,22 +724,17 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         self.layout.addWidget(group)
 
         self.picker = ThUiComboBox()
-        self.picker.setToolTip(ThLanguage.tr(
-            '這裡列的是場景中已經掛好波動的鏈；選一套就會載回下面的清單與參數，'
-            '可以接著編輯'))
+        setKeyText(self.picker, 'wave.ui.tentacle_wave.lists_chains_with_waves_installed_in_the_scene_p', 'toolTip')
         layout.addWidget(self.picker)
 
         row = QtWidgets.QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(2 * ThUiConfig.pxSize)
-        self.rescanButton = ThUiAppPushButton(ThLanguage.tr(LABEL_RESCAN))
-        self.rescanButton.setToolTip(ThLanguage.tr(
-            '重新掃一次場景（用腳本裝完沒有自動更新時按）'))
+        self.rescanButton = ThUiAppPushButton(tr_key='wave.ui.labels.label_rescan')
+        setKeyText(self.rescanButton, 'wave.ui.tentacle_wave.rescan_the_scene_press_when_installed_by_script', 'toolTip')
         row.addWidget(self.rescanButton)
-        self.removeAllButton = ThUiAppPushButton(ThLanguage.tr(LABEL_REMOVE_ALL))
-        self.removeAllButton.setToolTip(ThLanguage.tr(
-            '把場景裡所有波動安裝一次拆掉（表達式、自動建立的群組、wave* 屬性）；'
-            '不會刪控制器或骨架'))
+        self.removeAllButton = ThUiAppPushButton(tr_key='wave.ui.labels.label_remove_all')
+        setKeyText(self.removeAllButton, 'wave.ui.tentacle_wave.remove_all_wave_installations_in_the_scene_expre', 'toolTip')
         row.addWidget(self.removeAllButton)
         layout.addLayout(row)
 
@@ -763,25 +770,20 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         try:
             picker.clear()
             if not roots:
-                picker.addItem(ThLanguage.tr('（場景裡沒有安裝）'), None)
+                addTrItem(picker, 'wave.ui.tentacle_wave.not_installed_in_scene', None)
                 picker.setEnabled(False)
                 self.removeAllButton.setEnabled(False)
-                self.removeAllButton.setToolTip(ThLanguage.tr(
-                    '場景裡沒有本工具的安裝，所以不能按。清單裡的控制器只是選取，'
-                    '要先按「安裝 / 更新」才有東西可以拆'))
+                setKeyText(self.removeAllButton, 'wave.ui.tentacle_wave.nothing_is_installed_in_the_scene_so_this_is_dis', 'toolTip')
                 return
             picker.setEnabled(True)
             self.removeAllButton.setEnabled(True)
-            self.removeAllButton.setToolTip(ThLanguage.tr(
-                '把場景裡所有波動安裝一次拆掉（表達式、自動建立的群組、wave* 屬性）；'
-                '不會刪控制器或骨架'))
+            setKeyText(self.removeAllButton, 'wave.ui.tentacle_wave.remove_all_wave_installations_in_the_scene_expre', 'toolTip')
             index = 0
             for order, root in enumerate(roots):
                 info = tw.thGetTentacleWaveInfoF(root) or {}
-                label = ThLanguage.tr('%02d  %s  ·  %d 節') % (
-                    order + 1, root.rsplit('|', 1)[-1],
-                    len(info.get('controls') or []))
-                picker.addItem(label, root)
+                addTrItem(picker, 'wave.ui.tentacle_wave.02d_s_d_joints_fmt', root,
+                          p0=order + 1, p1=root.rsplit('|', 1)[-1],
+                          p2=len(info.get('controls') or []))
                 picker.setItemData(order, root, QtCore.Qt.ToolTipRole)
                 if root == currentLong:
                     index = order
@@ -798,8 +800,7 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
             return
         info = tw.thGetTentacleWaveInfoF(root)
         if not info:
-            self._statusF(ThLanguage.tr('這套已經不在場景裡了：%s') % root,
-                          error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.this_installation_is_no_longer_in_the_scene_s_fmt', p0=root, error=True)
             self._syncInstalledPickerF()
             return
         self._stopPreviewForChangeF()
@@ -808,8 +809,7 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
             self._root = info['root']
             self.rootEdit.setText(self._root)
         self.refreshF()
-        self._statusF(ThLanguage.tr('已載入場景中的安裝：%s（%d 節）')
-                      % (info.get('root') or root, len(info.get('controls') or [])))
+        self._statusKeyF('wave.ui.tentacle_wave.loaded_scene_installation_s_d_joints_fmt', p0=info.get('root') or root, p1=len(info.get('controls') or []))
 
     def _loadInstalledFromPickerF(self):
         """目前沒有 root（或 root 已不存在）時，把 picker 選中的安裝載入面板。
@@ -848,12 +848,9 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
             self.refreshF()
         roots = tw.thGetInstalledTentacleWaveRootsF()
         if roots:
-            self._statusF(ThLanguage.tr('掃描結果：場景中有 %d 套安裝（下拉可選）')
-                          % len(roots))
+            self._statusKeyF('wave.ui.tentacle_wave.scan_result_d_installations_in_the_scene_select_fmt', p0=len(roots))
             return
-        self._statusF(ThLanguage.tr(
-            '掃描結果：場景裡沒有本工具的安裝。清單裡的控制器只是「選取」，還沒建立；'
-            '要建立請按「安裝 / 更新」'), error=True)
+        self._statusKeyF('wave.ui.tentacle_wave.scan_result_no_installation_of_this_tool_in_the', error=True)
 
     def _removeAllF(self):
         """一次拆掉場景裡所有本工具的安裝。"""
@@ -862,7 +859,7 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         try:
             result = tw.thRemoveAllTentacleWavesF()
         except Exception as exc:
-            self._statusF(ThLanguage.tr('移除全部失敗：%s') % exc, error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.remove_all_failed_s_fmt', p0=exc, error=True)
             return
         finally:
             self._undoCloseF()
@@ -873,19 +870,24 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         self.refreshF()
         failed = result.get('failed') or []
         if not result.get('count') and not failed:
-            self._statusF(ThLanguage.tr('場景裡沒有本工具的安裝'), error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.no_installation_of_this_tool_in_the_scene', error=True)
             self._syncInstalledPickerF()
             return
-        text = ThLanguage.tr('已移除全部：%d 套') % result['count']
-        if failed:
-            text += ThLanguage.tr('（%d 套失敗：%s）') % (
-                len(failed), failed[0].get('error'))
-        self._statusF(text, error=bool(failed))
+        count = result['count']
+        failedCount = len(failed)
+        firstError = failed[0].get('error') if failed else ''
+
+        def _providerF(_count=count, _failedCount=failedCount, _firstError=firstError):
+            text = tr('wave.ui.tentacle_wave.removed_all_d_installations_fmt', p0=_count)
+            if _failedCount:
+                text += tr('wave.ui.tentacle_wave.d_failed_s_fmt', p0=_failedCount, p1=_firstError)
+            return text
+        self._statusProviderF(_providerF, error=bool(failed))
         self._syncInstalledPickerF()
 
     def _chainSectionF(self):
         # 標題與觸手跟隨面板一致（2026-11-14 使用者要求：兩個面板同名才不用重學）
-        group = QtWidgets.QGroupBox(ThLanguage.tr('控制器（依選取順序）'))
+        group = thTrGroupBoxF('wave.ui.tentacle_wave.controllers_selection_order')
         layout = QtWidgets.QVBoxLayout()
         layout.setContentsMargins(
             4 * ThUiConfig.pxSize, 4 * ThUiConfig.pxSize,
@@ -896,7 +898,7 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
 
         self.chainList = ThUiListWidget()
         self.chainList.setHeightFromSliderF(140)
-        self.chainList.setToolTip(ThLanguage.tr('點一下＝在場景選取這一節'))
+        setKeyText(self.chainList, 'wave.ui.tentacle_wave.click_to_select_this_control_in_the_scene', 'toolTip')
         self.chainList.itemClicked.connect(self._selectChainItemF)
         layout.addWidget(self.chainList)
 
@@ -904,7 +906,7 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         self.listSlider = ThUiSlider(QtCore.Qt.Horizontal)
         self.listSlider.setRange(50, 600)
         self.listSlider.setValue(140)
-        self.listSlider.setToolTip(ThLanguage.tr('拖動可調整上面清單的高度'))
+        setKeyText(self.listSlider, 'wave.ui.tentacle_wave.drag_to_resize_the_list_above', 'toolTip')
         layout.addWidget(self.listSlider)
         self.listSlider.valueChanged.connect(self.chainList.setHeightFromSliderF)
 
@@ -914,20 +916,19 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         layout.addLayout(row)
 
         chainButtons = []
-        button = ThUiAppPushButton(ThLanguage.tr('讀取選取'))
+        button = ThUiAppPushButton(tr_key='wave.ui.tentacle_wave.load_selection')
         button.clicked.connect(self._loadSelectionF)
         row.addWidget(button, 1)
         chainButtons.append(button)
 
-        button = ThUiAppPushButton(ThLanguage.tr('補齊下游'))
-        button.setToolTip(ThLanguage.tr(
-            '依命名規則把這條鏈接到下一個控制器；只加了前面幾節時用它補齊'))
+        button = ThUiAppPushButton(tr_key='wave.ui.tentacle_wave.extend_downstream')
+        setKeyText(button, 'wave.ui.tentacle_wave.extend_this_chain_to_the_next_controller_by_nami', 'toolTip')
         button.clicked.connect(self._loadNamingChainF)
         row.addWidget(button, 1)
         chainButtons.append(button)
 
-        button = ThUiAppPushButton(ThLanguage.tr('選取鏈'))
-        button.setToolTip(ThLanguage.tr('在場景裡選起清單中的控制器'))
+        button = ThUiAppPushButton(tr_key='wave.ui.tentacle_wave.select_chain')
+        setKeyText(button, 'wave.ui.tentacle_wave.select_the_controllers_in_the_list_in_the_scene', 'toolTip')
         button.clicked.connect(self._selectChainF)
         row.addWidget(button, 1)
         chainButtons.append(button)
@@ -940,12 +941,12 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         row2.setSpacing(2 * ThUiConfig.pxSize)
         layout.addLayout(row2)
 
-        label = ThUiFieldLabel(ThLanguage.tr('根控制器'))
+        label = ThUiFieldLabel(tr_key='wave.ui.tentacle_wave.root_controller')
         row2.addWidget(label)
 
         self.rootEdit = ThUiElidedLineEdit()
         self.rootEdit.setReadOnly(True)
-        self.rootEdit.setPlaceholderText(ThLanguage.tr('（尚未指定）'))
+        setKeyText(self.rootEdit, 'wave.ui.tentacle_wave.not_set', 'placeholderText')
         row2.addWidget(self.rootEdit, 1)
 
         # 建立時的彎曲軸：控制器不一定沿 X 串，選錯軸會變成扭轉
@@ -955,22 +956,18 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         row4.setSpacing(2 * ThUiConfig.pxSize)
         layout.addLayout(row4)
 
-        label = ThUiFieldLabel(ThLanguage.tr('主彎曲軸'))
+        label = ThUiFieldLabel(tr_key='wave.ui.tentacle_wave.main_bend_axis')
         row4.addWidget(label)
 
         self.axisCombo = ThUiComboBox()
         for value, text in CREATE_AXIS_ITEMS:
-            self.axisCombo.addItem(ThLanguage.tr(text), value)
-        self.axisCombo.setToolTip(ThLanguage.tr(
-            '群組自己的局部軸。留「自動」會量鏈的方向挑一個垂直軸；'
-            '控制器不是沿 X 串時（例如沿 Y），請選與鏈垂直的那一個。'))
+            addTrItem(self.axisCombo, text, value)
+        setKeyText(self.axisCombo, 'wave.ui.tentacle_wave.the_group_local_axis_auto_measures_the_chain_and', 'toolTip')
         row4.addWidget(self.axisCombo, 1)
 
-        self.groupCheck = QtWidgets.QCheckBox(ThLanguage.tr('自動建立群組'))
+        self.groupCheck = thTrCheckBoxF('wave.ui.tentacle_wave.auto_create_groups')
         self.groupCheck.setChecked(True)
-        self.groupCheck.setToolTip(ThLanguage.tr(
-            '勾選＝在每顆控制器上方插 <ctrl>_wave 群組，表達式只驅動群組，'
-            '控制器本身仍可手動調整；不勾＝直接驅動控制器／既有群組。'))
+        setKeyText(self.groupCheck, 'wave.ui.tentacle_wave.on_insert_a_ctrl_wave_group_above_each_controlle', 'toolTip')
         layout.addWidget(self.groupCheck)
 
         row3 = QtWidgets.QHBoxLayout()
@@ -978,27 +975,22 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         row3.setSpacing(2 * ThUiConfig.pxSize)
         layout.addLayout(row3)
 
-        self.applyButton = ThUiAppPushButton(ThLanguage.tr('安裝 / 更新'))
-        self.applyButton.setToolTip(ThLanguage.tr(
-            '把波動安裝到清單這條鏈（已安裝時更新並保留既有屬性值與 key）'))
+        self.applyButton = ThUiAppPushButton(tr_key='wave.ui.tentacle_wave.install_update')
+        setKeyText(self.applyButton, 'wave.ui.tentacle_wave.install_the_wave_on_the_listed_chain_updates_whi', 'toolTip')
         self.applyButton.clicked.connect(self._applyChainF)
         row3.addWidget(self.applyButton)
 
-        self.removeButton = ThUiAppPushButton(ThLanguage.tr('移除'))
+        self.removeButton = ThUiAppPushButton(tr_key='wave.ui.tentacle_wave.remove')
         self.removeButton.clicked.connect(self._removeChainF)
         row3.addWidget(self.removeButton)
 
-        self.clearButton = ThUiAppPushButton(ThLanguage.tr(LABEL_RESET))
-        self.clearButton.setToolTip(ThLanguage.tr(
-            '重置清單、參數回到預設值、狀態列；只重置這個面板，'
-            '場景裡的安裝不會被拆（要拆按「移除」）'))
+        self.clearButton = ThUiAppPushButton(tr_key='wave.ui.labels.label_reset')
+        setKeyText(self.clearButton, 'wave.ui.tentacle_wave.reset_list_parameters_and_status_resets_this_pan', 'toolTip')
         self.clearButton.clicked.connect(self._clearUiF)
         row3.addWidget(self.clearButton)
 
-        self.rebuildButton = ThUiAppPushButton(ThLanguage.tr('重建'))
-        self.rebuildButton.setToolTip(ThLanguage.tr(
-            '鏈加了／減了一節，或在 Channel Box 直接改了軸模式之後按這個：'
-            '只換表達式，屬性與已打的 key 都不會動。'))
+        self.rebuildButton = ThUiAppPushButton(tr_key='wave.ui.tentacle_wave.rebuild')
+        setKeyText(self.rebuildButton, 'wave.ui.tentacle_wave.press_this_after_adding_or_removing_a_segment_or', 'toolTip')
         self.rebuildButton.clicked.connect(self._rebuildF)
         row3.addWidget(self.rebuildButton)
 
@@ -1019,8 +1011,9 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         self.layout.addWidget(self.statusLabel)
 
     def _layerSectionF(self, parentLayout, title, specs, enableAttr, axisAttr,
-                       layer=1):
-        group = QtWidgets.QGroupBox(ThLanguage.tr(title))
+                       layer=1, titleParams=None):
+        group = QtWidgets.QGroupBox('')
+        bindText(group, title, 'title', **(titleParams or {}))
         layout = QtWidgets.QVBoxLayout()
         layout.setContentsMargins(
             4 * ThUiConfig.pxSize, 4 * ThUiConfig.pxSize,
@@ -1029,7 +1022,7 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         group.setLayout(layout)
         parentLayout.addWidget(group)
 
-        enable = QtWidgets.QCheckBox(ThLanguage.tr('啟用這一層'))
+        enable = thTrCheckBoxF('wave.ui.tentacle_wave.enable_this_layer')
         enable.toggled.connect(
             lambda value, attr=enableAttr: self._writeF(attr, 1.0 if value else 0.0))
         layout.addWidget(enable)
@@ -1055,12 +1048,12 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         # 標籤跟著整列一起停用，才會和其他參數列一樣變灰
         self._fieldRows.append(axisRow)
 
-        label = ThUiFieldLabel(ThLanguage.tr('軸向'))
+        label = ThUiFieldLabel(tr_key='wave.ui.tentacle_wave.axis')
         axisLayout.addWidget(label)
 
         combo = ThUiComboBox()
         for value, text in AXIS_ITEMS:
-            combo.addItem(ThLanguage.tr(text), value)
+            addTrItem(combo, text, value)
         combo.currentIndexChanged.connect(
             lambda index, key=axisAttr, box=combo: self._writeF(key, box.itemData(index)))
         axisLayout.addWidget(combo, 1)
@@ -1076,15 +1069,13 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         self._fieldRows.append(modeRow)
         self._modeRows.append(modeRow)
 
-        modeLabel = ThUiFieldLabel(ThLanguage.tr('軸模式'))
+        modeLabel = ThUiFieldLabel(tr_key='wave.ui.tentacle_wave.axis_mode')
         modeLayout.addWidget(modeLabel)
 
         modeCombo = ThUiComboBox()
         for value, text in TRI_MODE_ITEMS:
-            modeCombo.addItem(ThLanguage.tr(text), value)
-        modeCombo.setToolTip(ThLanguage.tr(
-            '整層＝沿用上面的「軸向」；三軸各自＝X／Y／Z 各有自己的振幅與相位，'
-            '三軸同時驅動。切換只補屬性、不刪東西，已打的 key 不受影響。'))
+            addTrItem(modeCombo, text, value)
+        setKeyText(modeCombo, 'wave.ui.tentacle_wave.whole_layer_reuse_the_axis_above_per_axis_x_y_z', 'toolTip')
         modeCombo.currentIndexChanged.connect(
             lambda index, num=layer: self._triChangedF(num, index))
         modeLayout.addWidget(modeCombo, 1)
@@ -1110,8 +1101,8 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
             # 中間隔一條線，兩組才不會看起來是同一組
             layout.addWidget(ThUiSeparationLine('H'))
             for attr, label in (
-                    ('waveStart', QtCore.QT_TRANSLATE_NOOP('ThLanguage', '起點')),
-                    ('waveEnd', QtCore.QT_TRANSLATE_NOOP('ThLanguage', '終點'))):
+                    ('waveStart', 'wave.ui.tentacle_wave.start'),
+                    ('waveEnd', 'wave.ui.tentacle_wave.end')):
                 row = _SliderRow(
                     label, 0.0, 1.0, 0.0, 1.0, 2,
                     onValueChanged=lambda value, key=attr: self._writeF(key, value),
@@ -1125,7 +1116,7 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
 
     def _layerCountSectionF(self):
         """層數控制：2–4 層。改它會就地重建表達式（不拆波動、不掉 key）。"""
-        group = QtWidgets.QGroupBox(ThLanguage.tr('層數'))
+        group = thTrGroupBoxF('wave.ui.tentacle_wave.layers')
         outer = QtWidgets.QVBoxLayout()
         outer.setContentsMargins(
             4 * ThUiConfig.pxSize, 4 * ThUiConfig.pxSize,
@@ -1143,16 +1134,13 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         self._fieldRows.append(rowWidget)
         self._layerCountRow = rowWidget
 
-        label = ThUiFieldLabel(ThLanguage.tr('同時作用'))
+        label = ThUiFieldLabel(tr_key='wave.ui.tentacle_wave.active_at_once')
         layout.addWidget(label)
 
         self.layerCountCombo = ThUiComboBox()
         for value, _layer in LAYER_COUNT_ITEMS:
-            self.layerCountCombo.addItem(
-                ThLanguage.tr(LAYER_COUNT_TEXT) % value, value)
-        self.layerCountCombo.setToolTip(ThLanguage.tr(
-            '第 3、4 層的屬性按需建立；降層會刪掉沒有 key 的層屬性，'
-            '有 key 的整層保留（只是不參與運算）'))
+            addTrItem(self.layerCountCombo, 'wave.ui.module.d_layers', value, p0=value)
+        setKeyText(self.layerCountCombo, 'wave.ui.tentacle_wave.layers_3_and_4_are_created_on_demand_lowering_th', 'toolTip')
         self.layerCountCombo.currentIndexChanged.connect(self._layersChangedF)
         layout.addWidget(self.layerCountCombo, 1)
 
@@ -1173,23 +1161,26 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         try:
             out = tw.thSetWaveLayersF(self._root, count)
         except Exception as exc:  # pragma: no cover - 動作失敗要講清楚
-            self._statusF(ThLanguage.tr('改層數失敗：%s') % exc, error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.changing_the_layer_count_failed_s_fmt', p0=exc, error=True)
             self.refreshF()
             return
         finally:
             self._undoCloseF()
         self._updateLayerVisibilityF(count)
         self.refreshF()
-        text = ThLanguage.tr('層數改為 %d：已就地重建表達式') % count
-        pruned = out.get('prunedLayers') or []
-        kept = out.get('keptLayers') or []
-        if pruned:
-            text += ThLanguage.tr('；第 %s 層沒有 key，屬性已刪除') % '、'.join(
-                str(layer) for layer in pruned)
-        if kept:
-            text += ThLanguage.tr('；第 %s 層有 key，屬性保留') % '、'.join(
-                str(layer) for layer in kept)
-        self._statusF(text)
+        pruned = list(out.get('prunedLayers') or [])
+        kept = list(out.get('keptLayers') or [])
+
+        def _providerF(_count=count, _pruned=pruned, _kept=kept):
+            text = tr('wave.ui.tentacle_wave.layer_count_set_to_d_the_expression_was_rebuilt_fmt', p0=_count)
+            if _pruned:
+                text += tr('wave.ui.tentacle_wave.layer_s_had_no_keys_so_its_attributes_were_delet_fmt',
+                           p0='、'.join(str(layer) for layer in _pruned))
+            if _kept:
+                text += tr('wave.ui.tentacle_wave.layer_s_has_keys_so_its_attributes_were_kept_fmt',
+                           p0='、'.join(str(layer) for layer in _kept))
+            return text
+        self._statusProviderF(_providerF)
 
     def _updateTriVisibilityF(self, layer, tri):
         """三軸模式：legacy 的振幅／相位列收起來，改顯示 X／Y／Z 六列（反之亦然）。"""
@@ -1210,52 +1201,51 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         try:
             result = tw.thSetWaveTriModeF(self._root, layer, enabled)
         except Exception as exc:  # pragma: no cover - 動作失敗要講清楚
-            self._statusF(ThLanguage.tr('切換軸模式失敗：%s') % exc, error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.switching_the_axis_mode_failed_s_fmt', p0=exc, error=True)
             self.refreshF()
             return
         finally:
             self._undoCloseF()
         self._updateTriVisibilityF(layer, enabled)
         self.refreshF()
-        text = ThLanguage.tr('第 %d 層改為%s：已就地重建表達式，已打的 key 保留') % (
-            layer, ThLanguage.tr('三軸各自') if enabled
-            else ThLanguage.tr('整層（一個軸）'))
-        seeded = [n for n in (result.get('seededAmps') or [])]
-        if seeded:
-            text = ThLanguage.tr(
-                '第 %d 層改為%s：三軸振幅原本都是 0，已用舊的振幅補上 %s；'
-                '其他軸要動再自己調') % (
-                    layer, ThLanguage.tr('三軸各自'), '、'.join(seeded))
-        self._statusF(text)
+        seeded = list(result.get('seededAmps') or [])
+
+        def _providerF(_layer=layer, _enabled=bool(enabled), _seeded=seeded):
+            if _seeded:
+                return tr('wave.ui.tentacle_wave.layer_d_set_to_s_all_tri_amps_were_0_seeded_s_fr_fmt',
+                          p0=_layer, p1=tr('wave.ui.tentacle_wave.per_axis'),
+                          p2='、'.join(_seeded))
+            modeText = (tr('wave.ui.tentacle_wave.per_axis') if _enabled
+                        else tr('wave.ui.tentacle_wave.whole_layer_one_axis'))
+            return tr('wave.ui.tentacle_wave.layer_d_set_to_s_the_expression_was_rebuilt_in_p_fmt',
+                      p0=_layer, p1=modeText)
+        self._statusProviderF(_providerF)
 
     def _rebuildF(self):
         """手動重建：鏈加減了節點、或直接在 Channel Box 改了軸模式之後按這個。"""
         if not self._root:
-            self._statusF(ThLanguage.tr(
-                '這條鏈還沒掛波動（先「讀取選取」再「安裝 / 更新」）。'), error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.this_chain_has_no_wave_installed_load_selection', error=True)
             return
         self._stopPreviewForChangeF()
         self._undoOpenF()
         try:
             info = tw.thRebuildTentacleWaveF(self._root)
         except Exception as exc:  # pragma: no cover - 失敗要講清楚原因
-            self._statusF(ThLanguage.tr('重建失敗：%s') % exc, error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.rebuild_failed_s_fmt', p0=exc, error=True)
             self.refreshF()
             return
         finally:
             self._undoCloseF()
         self.refreshF()
         target = {
-            'control': ThLanguage.tr('控制器本身'),
-            'group': ThLanguage.tr('鏈的 _grp3 群組'),
-            'wave': ThLanguage.tr('_wave 群組'),
+            'control': tr('wave.ui.tentacle_wave.the_controllers'),
+            'group': tr('wave.ui.tentacle_wave.the_chain_grp3_group'),
+            'wave': tr('wave.ui.tentacle_wave.the_wave_group'),
         }.get(info.get('targetKind'), info.get('targetKind'))
-        self._statusF(ThLanguage.tr(
-            '已重建 %s（%d 節、%d 層、目標：%s）：屬性與已打的 key 都沒有動')
-            % (info['expression'], len(info['groups']), info['layers'], target))
+        self._statusKeyF('wave.ui.tentacle_wave.rebuilt_s_d_segments_d_layers_target_s_attribute_fmt', p0=info['expression'], p1=len(info['groups']), p2=info['layers'], p3=target)
 
     def _actionSectionF(self):
-        group = QtWidgets.QGroupBox(ThLanguage.tr('預覽與預設'))
+        group = thTrGroupBoxF('wave.ui.tentacle_wave.preview_and_presets')
         layout = QtWidgets.QVBoxLayout()
         layout.setContentsMargins(
             4 * ThUiConfig.pxSize, 4 * ThUiConfig.pxSize,
@@ -1270,15 +1260,13 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         layout.addLayout(row)
 
         for preset, label in PRESET_BUTTONS:
-            button = ThUiAppPushButton(ThLanguage.tr(label))
-            button.setToolTip(ThLanguage.tr('套用預設：%s') % preset)
+            button = ThUiAppPushButton(tr_key=label)
+            setKeyText(button, 'wave.ui.tentacle_wave.apply_preset_s_fmt', 'toolTip', p0=preset)
             button.clicked.connect(lambda _=False, name=preset: self._applyPresetF(name))
             row.addWidget(button)
 
-        self.previewButton = ThUiAppPushButton(ThLanguage.tr('▶ 預覽相位'))
-        self.previewButton.setToolTip(ThLanguage.tr(
-            '暫時來回改目前層數每一層的相位（三軸層改 X／Y／Z）讓你看波形；'
-            '停止後還原成原本的值，不會留 key。'))
+        self.previewButton = ThUiAppPushButton(tr_key='wave.ui.tentacle_wave.preview_phase')
+        setKeyText(self.previewButton, 'wave.ui.tentacle_wave.temporarily_sweeps_the_phase_of_every_active_lay', 'toolTip')
         self.previewButton.clicked.connect(self._togglePreviewF)
         layout.addWidget(self.previewButton)
 
@@ -1294,20 +1282,18 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         layout.addWidget(dirRow)
         self._fieldRows.append(dirRow)
 
-        label = ThUiFieldLabel(ThLanguage.tr('播放方向'))
+        label = ThUiFieldLabel(tr_key='wave.ui.tentacle_wave.playback_direction')
         dirLayout.addWidget(label)
 
         self.directionCombo = ThUiComboBox()
         for value, text in DIRECTION_ITEMS:
-            self.directionCombo.addItem(ThLanguage.tr(text), value)
+            addTrItem(self.directionCombo, text, value)
         # 未載入／清空時的顯示值＝屬性預設（2026-11-13 起預設反向），
         # 要在接 currentIndexChanged 之前設好，否則會被當成使用者切換而寫場景
         default = int(round(float(_ATTR_DEFAULTS.get('waveDirection', 0))))
         index = self.directionCombo.findData(default)
         self.directionCombo.setCurrentIndex(index if index >= 0 else 0)
-        self.directionCombo.setToolTip(ThLanguage.tr(
-            '正向＝相位增加時波往根端跑（原本行為）；反向＝整條波往反方向跑。'
-            '打 key 仍然一律往正的方向加，不用改動畫曲線。'))
+        setKeyText(self.directionCombo, 'wave.ui.tentacle_wave.forward_as_the_phase_increases_the_wave_travels', 'toolTip')
         self.directionCombo.currentIndexChanged.connect(
             lambda index: self._writeF(
                 'waveDirection', self.directionCombo.itemData(index)))
@@ -1321,15 +1307,13 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         speedRow.setLayout(speedLayout)
         layout.addWidget(speedRow)
 
-        label = ThUiFieldLabel(ThLanguage.tr('預覽速度'))
+        label = ThUiFieldLabel(tr_key='wave.ui.tentacle_wave.preview_speed')
         speedLayout.addWidget(label)
 
         self.speedSlider = ThUiSlider(QtCore.Qt.Horizontal)
         self.speedSlider.setRange(1, 30)
         self.speedSlider.setValue(6)
-        self.speedSlider.setToolTip(ThLanguage.tr(
-            '每格轉幾度（度／frame）。預覽依場景 fps 換算成實際時間速度；'
-            '「建立相位動畫」也用這個值算烘焙速度（總角度＝速度 × 格數）'))
+        setKeyText(self.speedSlider, 'wave.ui.tentacle_wave.degrees_per_frame_preview_converts_it_to_real_ti', 'toolTip')
         speedLayout.addWidget(self.speedSlider, 1)
 
         self.speedLabel = QtWidgets.QLabel('6°/frame')
@@ -1339,7 +1323,7 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
 
     def _bakeSectionF(self):
         """烘焙：把波動結果寫成 rotate 關鍵影格，並暫停表達式（與觸手跟隨同一套做法）。"""
-        group = QtWidgets.QGroupBox(ThLanguage.tr('烘焙'))
+        group = thTrGroupBoxF('wave.ui.tentacle_wave.bake')
         outer = QtWidgets.QVBoxLayout()
         outer.setContentsMargins(
             4 * ThUiConfig.pxSize, 4 * ThUiConfig.pxSize,
@@ -1354,13 +1338,13 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         rowRange.setSpacing(2 * ThUiConfig.pxSize)
         outer.addLayout(rowRange)
 
-        startLabel = ThUiFieldLabel(ThLanguage.tr('起始格'))
+        startLabel = ThUiFieldLabel(tr_key='wave.ui.tentacle_wave.start_frame')
         self._fieldRows.append(startLabel)
         rowRange.addWidget(startLabel)
         self.bakeStartSpin = ThUiSpinBox(min_=-10000, max_=10000)
         rowRange.addWidget(self.bakeStartSpin)
 
-        endLabel = ThUiFieldLabel(ThLanguage.tr('結束格'))
+        endLabel = ThUiFieldLabel(tr_key='wave.ui.tentacle_wave.end_frame')
         self._fieldRows.append(endLabel)
         rowRange.addWidget(endLabel)
         self.bakeEndSpin = ThUiSpinBox(min_=-10000, max_=10000)
@@ -1374,10 +1358,8 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
             self.bakeStartSpin.setValue(1)
             self.bakeEndSpin.setValue(120)
 
-        self.bakeLayerCheck = QtWidgets.QCheckBox(
-            ThLanguage.tr('烘到獨立 anim layer'))
-        self.bakeLayerCheck.setToolTip(ThLanguage.tr(
-            'Base 層的既有動畫完全不受影響；清除時整層刪掉'))
+        self.bakeLayerCheck = thTrCheckBoxF('wave.ui.tentacle_wave.bake_to_separate_anim_layer')
+        setKeyText(self.bakeLayerCheck, 'wave.ui.tentacle_wave.existing_animation_on_the_base_layer_is_untouche', 'toolTip')
         outer.addWidget(self.bakeLayerCheck)
 
         rowButtons = QtWidgets.QHBoxLayout()
@@ -1386,24 +1368,18 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         outer.addLayout(rowButtons)
 
         # 波動的動作只來自相位：沒有相位 key 就沒有東西可烤
-        self.phaseKeyButton = ThUiAppPushButton(ThLanguage.tr('建立相位動畫'))
-        self.phaseKeyButton.setToolTip(ThLanguage.tr(
-            '照「預覽速度」（度／格）在範圍內替每一層的相位打 key：'
-            '總角度＝速度 × 格數（三軸層 X／Y／Z 各打一組，層與層原本的相位差保留）。'
-            '預覽看到多快，烘出來就多快；要改速度就調預覽速度再按一次。'))
+        self.phaseKeyButton = ThUiAppPushButton(tr_key='wave.ui.tentacle_wave.create_phase_animation')
+        setKeyText(self.phaseKeyButton, 'wave.ui.tentacle_wave.key_every_layer_s_phase_across_the_range_at_prev', 'toolTip')
         self.phaseKeyButton.clicked.connect(self._keyPhaseF)
         rowButtons.addWidget(self.phaseKeyButton)
 
-        self.bakeButton = ThUiAppPushButton(ThLanguage.tr('烘焙'))
-        self.bakeButton.setToolTip(ThLanguage.tr(
-            '把範圍內每一格的波動結果寫成 rotate 關鍵影格，並暫停表達式；'
-            '清除烘焙會把表達式與原本的 key 還原'))
+        self.bakeButton = ThUiAppPushButton(tr_key='wave.ui.tentacle_wave.bake')
+        setKeyText(self.bakeButton, 'wave.ui.tentacle_wave.bake_each_frame_in_the_range_to_rotate_keyframes', 'toolTip')
         self.bakeButton.clicked.connect(self._bakeF)
         rowButtons.addWidget(self.bakeButton)
 
-        self.bakeClearButton = ThUiAppPushButton(ThLanguage.tr('清除烘焙'))
-        self.bakeClearButton.setToolTip(ThLanguage.tr(
-            '只清掉本工具烤出來的 key，並把表達式接回去'))
+        self.bakeClearButton = ThUiAppPushButton(tr_key='wave.ui.tentacle_wave.clear_bake')
+        setKeyText(self.bakeClearButton, 'wave.ui.tentacle_wave.remove_only_the_keys_baked_by_this_tool_and_rest', 'toolTip')
         self.bakeClearButton.clicked.connect(self._clearBakeF)
         rowButtons.addWidget(self.bakeClearButton)
 
@@ -1414,16 +1390,44 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
             QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
         outer.addWidget(self.bakeLabel)
 
-    def _setBakeLabelF(self, text, error=False):
-        """烘焙狀態列（成功綠、失敗淡紅，與全專案狀態色一致）。"""
+    def _stateTextF(self, state):
+        if not state:
+            return '', False
+        kind = state[0]
+        if kind == 'key':
+            return tr(state[1], **state[2]), bool(state[3])
+        if kind == 'provider':
+            try:
+                return state[1]() or '', bool(state[2])
+            except Exception:
+                return '', bool(state[2])
+        return state[2] or '', bool(state[3])
+
+    def _renderBakeLabelF(self):
+        label = getattr(self, 'bakeLabel', None)
+        if label is None:
+            return
+        text, error = self._stateTextF(getattr(self, '_bakeState', None))
         text = text or ''
-        self.bakeLabel.setText(_breakableTextF(text))
-        self.bakeLabel.setToolTip(text)
-        self.bakeLabel.setStyleSheet(
+        label.setText(_breakableTextF(text))
+        label.setToolTip(text)
+        label.setStyleSheet(
             'color: %s;' % (STATUS_COLOR_ERROR if error else STATUS_COLOR_OK))
 
+    def _setBakeLabelF(self, text, error=False):
+        self._bakeState = ('raw', '', text or '', bool(error))
+        self._renderBakeLabelF()
+
+    def _setBakeLabelKeyF(self, key, error=False, **params):
+        self._bakeState = ('key', key, dict(params), bool(error))
+        self._renderBakeLabelF()
+
+    def _setBakeLabelProviderF(self, provider, error=False):
+        self._bakeState = ('provider', provider, bool(error))
+        self._renderBakeLabelF()
+
     def _syncBakeF(self, info):
-        """依場景狀態更新烘焙列（有沒有烘焙、按鈕能不能按）。"""
+        self._lastInfo = info
         mounted = bool(info)
         bake = (info or {}).get('bake') or {}
         self.bakeButton.setEnabled(mounted and not bake)
@@ -1436,24 +1440,30 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         if hasattr(self, 'phaseKeyButton'):
             self.phaseKeyButton.setEnabled(mounted and not bake)
         if bake.get('start') is None:
+            self._bakeState = None
             self.bakeLabel.setText('')
+            self.bakeLabel.setToolTip('')
             return
-        text = ThLanguage.tr('已烘焙 %s–%s（%s 格）%s') % (
-            int(bake.get('start', 0)), int(bake.get('end', 0)),
-            int(bake.get('frames', 0)),
-            ThLanguage.tr('，表達式已暫停') if bake.get('expression') else '')
-        self._setBakeLabelF(text)
+        start = int(bake.get('start', 0))
+        end = int(bake.get('end', 0))
+        frames = int(bake.get('frames', 0))
+        paused = bool(bake.get('expression'))
+        self._bakeState = (
+            'key', 'wave.ui.tentacle_wave.baked_s_s_s_frames_s_fmt',
+            {'p0': start, 'p1': end, 'p2': frames,
+             'p3': (lambda: tr('wave.ui.tentacle_wave.expression_paused')) if paused else ''},
+            False)
+        self._renderBakeLabelF()
 
     def _keyPhaseF(self):
         """替目前作用層的相位打一段 0°→360° 的動畫（烘焙前的第一步）。"""
         if not self._root:
-            self._statusF(ThLanguage.tr('尚未掛載，無法建立相位動畫'), error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.not_mounted_cannot_create_phase_animation', error=True)
             return
         start = int(self.bakeStartSpin.value())
         end = int(self.bakeEndSpin.value())
         if end <= start:
-            self._statusF(ThLanguage.tr('影格範圍不對：%s → %s（至少要兩格）')
-                          % (start, end), error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.invalid_frame_range_s_s_needs_at_least_2_frames_fmt', p0=start, p1=end, error=True)
             return
         self._stopPreviewF()
         self._undoOpenF()
@@ -1462,18 +1472,12 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
                 self._root, start, end,
                 degreesPerFrame=float(self.speedSlider.value()))
         except Exception as exc:
-            self._statusF(ThLanguage.tr('建立相位動畫失敗：%s') % exc, error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.failed_to_create_phase_animation_s_fmt', p0=exc, error=True)
             return
         finally:
             self._undoCloseF()
         self.refreshF()
-        self._statusF(ThLanguage.tr(
-            '已在 %s–%s 為 %s 打 key：%s°/frame × %s 格＝%s°（預覽速度就是烘焙速度），'
-            '按播放看波形，滿意再按「烘焙」')
-            % (out.get('start'), out.get('end'),
-               '、'.join(out.get('attrs') or []),
-               int(round(float(out.get('degreesPerFrame') or 0))),
-               out.get('frames'), int(round(float(out.get('swing') or 0)))))
+        self._statusKeyF('wave.ui.tentacle_wave.keyed_s_from_s_s_s_frame_s_frames_s_preview_spee_fmt', p0=out.get('start'), p1=out.get('end'), p2='、'.join(out.get('attrs') or []), p3=int(round(float(out.get('degreesPerFrame') or 0))), p4=out.get('frames'), p5=int(round(float(out.get('swing') or 0))))
 
     # ---------------------------------------------------------- 基本操作
 
@@ -1481,13 +1485,12 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
 
     def _bakeF(self):
         if not self._root:
-            self._statusF(ThLanguage.tr('尚未掛載，無法烘焙'), error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.not_mounted_cannot_bake', error=True)
             return
         start = int(self.bakeStartSpin.value())
         end = int(self.bakeEndSpin.value())
         if end < start:
-            self._statusF(ThLanguage.tr('影格範圍不對：%s → %s') % (start, end),
-                          error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.invalid_frame_range_s_s_fmt', p0=start, p1=end, error=True)
             return
         # 烘焙時會自己走到每一格：先把預覽停掉，否則相位會被預覽改動
         self._stopPreviewF()
@@ -1496,19 +1499,17 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
             result = tw.thBakeTentacleWaveF(
                 self._root, start, end, layer=self.bakeLayerCheck.isChecked())
         except Exception as exc:
-            self._statusF(ThLanguage.tr('烘焙失敗：%s') % exc, error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.bake_failed_s_fmt', p0=exc, error=True)
             return
         finally:
             self._undoCloseF()
         self.refreshF()
         if not result.get('ok'):
-            message = ThLanguage.tr('沒有烘焙：%s') % result.get('message', '')
-            self._statusF(message, error=True)
-            # 按鈕旁邊也要看得到原因，不然只有狀態列一行、很容易漏掉
-            self._setBakeLabelF(message, error=True)
+            msg = result.get('message', '')
+            self._statusKeyF('wave.ui.tentacle_wave.not_baked_s_fmt', p0=msg, error=True)
+            self._setBakeLabelKeyF('wave.ui.tentacle_wave.not_baked_s_fmt', p0=msg, error=True)
             return
-        self._statusF(ThLanguage.tr('已烘焙 %s–%s，共 %s 格（表達式已暫停）') % (
-            result.get('start'), result.get('end'), result.get('frames')))
+        self._statusKeyF('wave.ui.tentacle_wave.baked_s_s_s_frames_expression_paused_fmt', p0=result.get('start'), p1=result.get('end'), p2=result.get('frames'))
 
     def _clearBakeF(self):
         if not self._root:
@@ -1517,14 +1518,15 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         try:
             result = tw.thClearTentacleWaveBakeF(self._root)
         except Exception as exc:
-            self._statusF(ThLanguage.tr('清除烘焙失敗：%s') % exc, error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.failed_to_clear_bake_s_fmt', p0=exc, error=True)
             return
         finally:
             self._undoCloseF()
         self.refreshF()
-        self._statusF(ThLanguage.tr('已清除烘焙，表達式已接回')
-                      if result.get('cleared')
-                      else ThLanguage.tr('沒有烘焙結果可清'))
+        if result.get('cleared'):
+            self._statusKeyF('wave.ui.tentacle_wave.bake_cleared_expression_restored')
+        else:
+            self._statusKeyF('wave.ui.tentacle_wave.no_bake_result_to_clear')
 
     def _undoOpenF(self):
         try:
@@ -1538,24 +1540,41 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         except Exception:
             pass
 
-    def _statusF(self, text, error=False):
+    def _renderStatusF(self):
+        text, error = self._stateTextF(getattr(self, '_statusState', None))
         text = text or ''
-        # 長節點名插換行點；tooltip 留原文（複製得到乾淨的字串）
         self.statusLabel.setText(_breakableTextF(text))
         self.statusLabel.setToolTip(text)
         color = STATUS_COLOR_ERROR if error else STATUS_COLOR_OK
         self.statusLabel.setStyleSheet('color: %s;' % color)
 
+    def _statusF(self, text, error=False):
+        self._statusState = ('raw', '', text or '', bool(error))
+        self._renderStatusF()
+
+    def _statusKeyF(self, key, error=False, **params):
+        self._statusState = ('key', key, dict(params), bool(error))
+        self._renderStatusF()
+
+    def _statusProviderF(self, provider, error=False):
+        self._statusState = ('provider', provider, bool(error))
+        self._renderStatusF()
+
+    def _onLanguageChangedF(self):
+        self._alignFieldLabelsF()
+        self._renderStatusF()
+        self._renderBakeLabelF()
+
     def _setChainListF(self, nodes):
         self.chainList.clear()
         if not nodes:
-            placeholder = QtWidgets.QListWidgetItem(
-                ThLanguage.tr('（尚未讀取鏈：選好「根 → 尾」再按讀取選取）'))
+            placeholder = thTrListItemF('wave.ui.tentacle_wave.no_chain_loaded_select_root_to_tip_then_press_lo')
             placeholder.setFlags(QtCore.Qt.ItemIsEnabled)
             # 佔位文字顏色交給標準 palette（disabled 文字色），不寫死 QColor
             placeholder.setForeground(self.chainList.palette().brush(
                 QtGui.QPalette.Disabled, QtGui.QPalette.Text))
             self.chainList.addItem(placeholder)
+            registerTrWidget(self.chainList)
             self.controlsLabelF([])
             if hasattr(self, 'applyButton'):
                 self.applyButton.setEnabled(False)
@@ -1582,12 +1601,10 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         if not node:      # 佔位列（還沒讀取鏈）沒有節點，點了什麼都不做
             return
         if not cmds.objExists(node):
-            self._statusF(ThLanguage.tr(
-                '「%s」已不在場景裡，請按「重新掃描」。') % node,
-                error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.s_is_no_longer_in_the_scene_press_rescan_fmt', p0=node, error=True)
             return
         cmds.select(node, r=True)
-        self._statusF(ThLanguage.tr('已在場景選取 %s') % node)
+        self._statusKeyF('wave.ui.tentacle_wave.selected_s_in_the_scene_fmt', p0=node)
 
     def _selectChainF(self):
         """在場景一次選起清單中的整條鏈（根 → 尾，依清單順序）。"""
@@ -1595,11 +1612,10 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
                  for i in range(self.chainList.count())]
         names = [n for n in names if n and cmds.objExists(n)]
         if not names:
-            self._statusF(ThLanguage.tr(
-                '清單裡的控制器都不在場景裡了：請重新讀取選取'), error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.none_of_the_controllers_in_the_list_exist_in_the', error=True)
             return
         cmds.select(names, r=True)
-        self._statusF(ThLanguage.tr('已在場景選取 %d 節') % len(names))
+        self._statusKeyF('wave.ui.tentacle_wave.selected_d_joints_in_the_scene_fmt', p0=len(names))
 
     def controlsLabelF(self, nodes):
         self._controls = list(nodes or [])
@@ -1613,42 +1629,39 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         try:
             nodes = tw.thGetSelectedChainF()
         except Exception as exc:
-            self._statusF(ThLanguage.tr('讀取選取失敗：%s') % exc, error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.loading_the_selection_failed_s_fmt', p0=exc, error=True)
             return
         if not nodes or len(nodes) < 2:
-            self._statusF(ThLanguage.tr(
-                '選取少於兩節。請依「根 → 尾」順序選控制器。'), error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.fewer_than_two_segments_selected_select_the_cont', error=True)
             return
         self._setChainListF(nodes)
         self.refreshF()
-        self._statusF(ThLanguage.tr('已讀取 %d 節（根 → 尾）') % len(nodes))
+        self._statusKeyF('wave.ui.tentacle_wave.loaded_d_segments_root_to_tip_fmt', p0=len(nodes))
 
     def _loadNamingChainF(self):
         self._stopPreviewForChangeF()
         sel = cmds.ls(sl=True, type='transform') or []
         if not sel:
-            self._statusF(ThLanguage.tr('先選一顆鏈上的控制器。'), error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.select_a_controller_on_the_chain_first', error=True)
             return
         try:
             chain = tw.thGetWaveChainF(sel[0])
         except Exception as exc:
-            self._statusF(ThLanguage.tr('抓鏈失敗：%s') % exc, error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.getting_the_chain_failed_s_fmt', p0=exc, error=True)
             return
         controls = chain.get('controls') or []
         if len(controls) < 2:
-            self._statusF(ThLanguage.tr('命名慣例只找到 %d 節，請改用選取。')
-                          % len(controls), error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.the_naming_convention_found_only_d_segments_sele_fmt', p0=len(controls), error=True)
             return
         self._setChainListF(controls)
         self.refreshF()
-        self._statusF(ThLanguage.tr('依命名慣例抓到 %d 節（%s）')
-                      % (len(controls), chain.get('grpSuffix', '_grp3')))
+        self._statusKeyF('wave.ui.tentacle_wave.naming_convention_found_d_segments_s_fmt', p0=len(controls), p1=chain.get('grpSuffix', '_grp3'))
 
     # ---------------------------------------------------------- 掛載／拆除
 
     def _applyChainF(self):
         if len(self._controls) < 2:
-            self._statusF(ThLanguage.tr('先按「讀取選取」指定鏈。'), error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.press_load_selection_to_set_the_chain_first', error=True)
             return
         self._stopPreviewForChangeF()
         controls = list(self._controls)
@@ -1675,7 +1688,7 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
                 kwargs['groups'] = groups
             info = tw.thAddTentacleWaveF(**kwargs)
         except Exception as exc:
-            self._statusF(ThLanguage.tr('安裝失敗：%s') % exc, error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.install_failed_s_fmt', p0=exc, error=True)
             return
         finally:
             self._undoCloseF()
@@ -1686,14 +1699,11 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
             self._root = info.get('root')
             self.rootEdit.setText(self._root or '')
         self.refreshF()
-        self._statusF(ThLanguage.tr('已安裝 %s（%s 模式、%d 節、鏈軸 %s／彎曲軸 %s）')
-                      % (info.get('expression'), info.get('mode'),
-                         len(info.get('groups') or []),
-                         info.get('chainAxis') or '?', info.get('axis')))
+        self._statusKeyF('wave.ui.tentacle_wave.installed_s_s_mode_d_joints_chain_axis_s_bend_ax_fmt', p0=info.get('expression'), p1=info.get('mode'), p2=len(info.get('groups') or []), p3=info.get('chainAxis') or '?', p4=info.get('axis'))
 
     def _removeChainF(self):
         if not self._root:
-            self._statusF(ThLanguage.tr('沒有指定根控制器。'), error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.no_root_controller_was_specified', error=True)
             return
         self._stopPreviewForChangeF()
         # 拆之前先記身分：layer 模式拆完群組，根與控制器路徑都會變回原位
@@ -1704,13 +1714,12 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         try:
             removed = tw.thRemoveTentacleWaveF(self._root)
         except Exception as exc:
-            self._statusF(ThLanguage.tr('移除失敗：%s') % exc, error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.remove_failed_s_fmt', p0=exc, error=True)
             return
         finally:
             self._undoCloseF()
         if not removed:
-            self._statusF(ThLanguage.tr(
-                '這裡沒有掛波動，沒有東西被移除。'), error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.no_wave_is_attached_here_so_nothing_was_removed', error=True)
             return
         newRoot = ((cmds.ls(rootUuid, long=True) or [None])[0]
                    if rootUuid else None)
@@ -1723,7 +1732,7 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         else:
             self._setChainListF([])
         self.refreshF()
-        self._statusF(ThLanguage.tr('已移除波動、自動建立的群組與 wave* 屬性。'))
+        self._statusKeyF('wave.ui.tentacle_wave.removed_wave_auto_created_groups_and_wave_attrib')
 
     def _clearUiF(self):
         """重置：清單、參數、烘焙/層數/預覽控制全部回初始（只動面板，不動場景）。"""
@@ -1788,8 +1797,7 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
                 self.applyButton.setEnabled(False)
         finally:
             self._syncing = False
-        self._statusF(ThLanguage.tr(
-            '已重置：清單與參數回到預設（場景未變動；要拆安裝請按「移除」）'))
+        self._statusKeyF('wave.ui.tentacle_wave.reset_list_and_parameters_restored_to_defaults_s')
 
     # ---------------------------------------------------------- 屬性讀寫
 
@@ -1815,7 +1823,7 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
                 createGroup=(info.get('mode') == 'layer'),
                 replace=True)
         except Exception as exc:
-            self._statusF(ThLanguage.tr('更新舊版屬性失敗：%s') % exc, error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.updating_the_legacy_attributes_failed_s_fmt', p0=exc, error=True)
             return None
         if result.get('controls'):
             self._setChainListF(result['controls'])
@@ -1839,9 +1847,7 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
             if newRoot:
                 root = newRoot
             if not newRoot or not cmds.attributeQuery(attr, n=root, ex=True):
-                self._statusF(ThLanguage.tr(
-                    '這個場景的波動是舊版（沒有 %s），請按「安裝 / 更新」更新一次。')
-                    % attr, error=True)
+                self._statusKeyF('wave.ui.tentacle_wave.this_scene_s_wave_is_an_old_version_missing_s_pr_fmt', p0=attr, error=True)
                 return
             upgraded = True
         plug = '%s.%s' % (root, attr)
@@ -1856,14 +1862,13 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
             else:
                 cmds.setAttr(plug, float(value))
         except Exception as exc:
-            self._statusF(ThLanguage.tr('寫入 %s 失敗：%s') % (attr, exc), error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.writing_s_failed_s_fmt', p0=attr, p1=exc, error=True)
             return
         if upgraded:
             self.refreshF()
-            self._statusF(ThLanguage.tr('已補上新版屬性，並套用 %s = %s')
-                          % (attr, round(float(value), 3)))
+            self._statusKeyF('wave.ui.tentacle_wave.added_the_new_attributes_and_applied_s_s_fmt', p0=attr, p1=round(float(value), 3))
         else:
-            self._statusF(ThLanguage.tr('已套用 %s = %s') % (attr, round(float(value), 3)))
+            self._statusKeyF('wave.ui.tentacle_wave.applied_s_s_fmt', p0=attr, p1=round(float(value), 3))
 
     # ---------------------------------------------------------- 重新整理
 
@@ -1878,7 +1883,7 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
             try:
                 info = tw.thGetTentacleWaveInfoF(root)
             except Exception as exc:  # pragma: no cover
-                self._statusF(ThLanguage.tr('讀取狀態失敗：%s') % exc, error=True)
+                self._statusKeyF('wave.ui.tentacle_wave.reading_the_state_failed_s_fmt', p0=exc, error=True)
 
         self._syncing = True
         try:
@@ -1946,30 +1951,29 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
 
         if info is None:
             if root and not cmds.objExists(root):
-                self._statusF(ThLanguage.tr(
-                    '根控制器「%s」已不在場景裡（可能被搬動或改名）。'
-                    '請按「讀取選取」重新抓一次鏈。') % root, error=True)
+                self._statusKeyF('wave.ui.tentacle_wave.root_controller_s_is_no_longer_in_the_scene_move_fmt', p0=root, error=True)
             elif self._controls:
-                self._statusF(ThLanguage.tr(
-                    '這條鏈目前沒有波動（按「安裝 / 更新」）。'), error=True)
+                self._statusKeyF('wave.ui.tentacle_wave.this_chain_has_no_wave_yet_press_install_update', error=True)
             else:
-                self._statusF(ThLanguage.tr(
-                    '尚未讀取鏈：依「根 → 尾」選好控制器，再按「讀取選取」。'))
+                self._statusKeyF('wave.ui.tentacle_wave.no_chain_loaded_select_the_controllers_from_root')
         else:
-            text = ThLanguage.tr('已掛載：%s（%s、%s 軸、%d 節）') % (
-                info.get('expression'), info.get('mode'),
-                info.get('axis'), len(info.get('groups') or []))
-            if not cmds.attributeQuery('waveDirection', n=root, ex=True):
-                text += ThLanguage.tr('　舊版：調整任何參數會自動補上新屬性')
-            if info.get('bake'):
-                text += ThLanguage.tr('　已烘焙：重建／改層數／軸模式已停用，請先清除烘焙')
-            self._statusF(text)
+            legacy = not cmds.attributeQuery('waveDirection', n=root, ex=True)
+            baked = bool(info.get('bake'))
 
-    # ---------------------------------------------------------- 預設／預覽
+            def _providerF(_info=dict(info), _legacy=legacy, _baked=baked):
+                text = tr('wave.ui.tentacle_wave.attached_s_s_s_axis_d_segments_fmt',
+                          p0=_info.get('expression'), p1=_info.get('mode'),
+                          p2=_info.get('axis'), p3=len(_info.get('groups') or []))
+                if _legacy:
+                    text += tr('wave.ui.tentacle_wave.legacy_changing_any_parameter_adds_the_new_attri')
+                if _baked:
+                    text += tr('wave.ui.tentacle_wave.baked_rebuild_layer_count_axis_mode_are_disabled')
+                return text
+            self._statusProviderF(_providerF)
 
     def _applyPresetF(self, name):
         if not self._root:
-            self._statusF(ThLanguage.tr('先指定鏈並安裝波動。'), error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.specify_a_chain_and_install_the_wave_first', error=True)
             return
         try:
             values = thGetTentacleWavePresetF(name)
@@ -2036,32 +2040,37 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
                         missing.append(phaseName)
                 triLayersAdjusted.append(layer)
         except Exception as exc:
-            self._statusF(ThLanguage.tr('套用預設失敗：%s') % exc, error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.failed_to_apply_preset_s_fmt', p0=exc, error=True)
             return
         finally:
             self._undoCloseF()
         self.refreshF()
         labelText = dict(PRESET_BUTTONS).get(name, name)
-        text = ThLanguage.tr('已套用預設「%s」') % ThLanguage.tr(labelText)
-        if triLayersAdjusted:
-            text += ThLanguage.tr('（第 %s 層為三軸模式，已同步寫入對應軸）') % (
-                '、'.join(str(layer) for layer in triLayersAdjusted))
-        if missing:
-            text += ThLanguage.tr('（略過缺少的屬性：%s）') % ', '.join(missing)
-        self._statusF(text, error=bool(missing))
+        triLayers = list(triLayersAdjusted)
+        missingAttrs = list(missing)
+
+        def _providerF(_label=labelText, _layers=triLayers, _missing=missingAttrs):
+            text = tr('wave.ui.tentacle_wave.applied_preset_s_fmt',
+                      p0=tr(_label) if _label else '')
+            if _layers:
+                text += tr('wave.ui.tentacle_wave.layer_s_is_tri_axis_mode_synced_to_its_axes_fmt',
+                           p0='、'.join(str(layer) for layer in _layers))
+            if _missing:
+                text += tr('wave.ui.tentacle_wave.skipped_missing_attributes_s_fmt',
+                           p0=', '.join(_missing))
+            return text
+        self._statusProviderF(_providerF, error=bool(missing))
 
     def _togglePreviewF(self):
         if self._previewTimer.isActive():
             self._stopPreviewF()
             return
         if not self._root:
-            self._statusF(ThLanguage.tr('先安裝波動再預覽。'), error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.install_the_wave_before_previewing', error=True)
             return
         attrs = wavePhaseAttrsF(self._root)
         if not attrs:
-            self._statusF(ThLanguage.tr(
-                '這條鏈找不到可預覽的相位屬性，請按「安裝 / 更新」更新一次。'),
-                error=True)
+            self._statusKeyF('wave.ui.tentacle_wave.no_previewable_phase_attribute_found_on_this_cha', error=True)
             return
         layers = int(round(float(_readAttrF(self._root, 'waveLayerCount') or 2)))
         total = _previewAmpTotalF(self._root, layers)
@@ -2070,18 +2079,15 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
             self._previewTimer.stop()
             self._previewBase = {}
             self._previewDelta = 0.0
-            self.previewButton.setText(ThLanguage.tr('▶ 預覽相位'))
-            self._statusF(ThLanguage.tr(
-                '目前 %d 層的振幅都是 0，相位再轉也看不到動作：'
-                '請先把振幅（三軸層是 X／Y／Z 振幅）調大。') % layers, error=True)
+            setKeyText(self.previewButton, 'wave.ui.tentacle_wave.preview_phase', 'text')
+            self._statusKeyF('wave.ui.tentacle_wave.amplitude_of_all_d_layers_is_0_so_rotating_phase_fmt', p0=layers, error=True)
             return
         self._previewBase = dict(
             (name, float(_readAttrF(self._root, name))) for name in attrs)
         self._previewDelta = 0.0
         self._previewTimer.start()
-        self.previewButton.setText(ThLanguage.tr('■ 停止預覽'))
-        self._statusF(ThLanguage.tr('預覽 %d 個相位（%d 層一起轉），停止後還原')
-                      % (len(attrs), layers))
+        setKeyText(self.previewButton, 'wave.ui.tentacle_wave.stop_preview', 'text')
+        self._statusKeyF('wave.ui.tentacle_wave.previewing_d_phase_channels_d_layers_together_st_fmt', p0=len(attrs), p1=layers)
 
     def _undoStateF(self):
         """不 flush undo queue 的狀態查詢（Maya 的 state=True 查詢會 flush）。"""
@@ -2100,7 +2106,7 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
 
     def _stopPreviewF(self, refresh=True):
         self._previewTimer.stop()
-        self.previewButton.setText(ThLanguage.tr('▶ 預覽相位'))
+        setKeyText(self.previewButton, 'wave.ui.tentacle_wave.preview_phase', 'text')
         root = self._root
         if root and cmds.objExists(root):
             undoState = self._undoStateF()

@@ -54,7 +54,19 @@ try:
     from thRigToolsFiles.rig.ui.widgets import (
         QtCore,
         QtWidgets,
-        ThLanguage,
+        ThI18n,
+        tr,
+        bindText,
+        setKeyText,
+        bindCallback,
+        addTrItem,
+        setItemKeyText,
+        registerTrWidget,
+        thTrLabelF,
+        thTrGroupBoxF,
+        thTrCheckBoxF,
+        thTrRadioButtonF,
+        thTrListItemF,
         ThUiComboBox,
         ThUiConfig,
         ThUiDoubleSpinBox,
@@ -85,12 +97,10 @@ TOOL_LOG_PREFIX = '[thHairCard2Curve]'
 
 #: 髮根方向下拉：值就是核心的 orient 參數。
 #: 文字刻意短（窄到 304px 的欄位也放得下，不會被裁掉），完整說明在 tooltip；
-#: 字串包 QT_TRANSLATE_NOOP 是為了讓 lupdate 掃得到（repo 既有慣例），
-#: 真正的翻譯發生在 addItem 時的 ThLanguage.tr。
 ORIENT_ITEMS = (
-    ('y', QtCore.QT_TRANSLATE_NOOP('ThLanguage', 'Y 較高（建議）')),
-    ('scalp', QtCore.QT_TRANSLATE_NOOP('ThLanguage', '靠近 scalp')),
-    ('none', QtCore.QT_TRANSLATE_NOOP('ThLanguage', '不調整')),
+    ('y', 'hair.ui.module.higher_y_recommended'),
+    ('scalp', 'hair.ui.module.near_scalp'),
+    ('none', 'hair.ui.module.no_adjustment'),
 )
 
 WINDOW_TITLE = 'Hair Card 2 Curve'
@@ -109,7 +119,7 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
         # 標題只留「髮片轉曲線」：主工具內容寬約 281px，舊的雙語長標題
         # 「髮片轉曲線 Hair Card 2 Curve」本身最小寬 283px，會溢出 2px。
         # 英文介面由翻譯顯示完整 "Hair Card 2 Curve"（約 100px），仍不超寬。
-        super().__init__(label=ThLanguage.tr('髮片轉曲線'), check=check)
+        super().__init__(label_key='hair.ui.hair_card2_curve.hair_card_2_curve', check=check)
         # 右上角「+」：在 ThUiMain 裡可以另開小視窗（repo 既有慣例）
         self.topBotton.connShowOtherWinF(self.__class__)
         if parent is not None:
@@ -137,7 +147,7 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
         按鈕與參數在同一個 thUiSectionF 框內；「曲線頂點選取」仍是獨立區段。
         之後同級功能直接再呼叫一次 thUiSectionF，不另加巢狀小標題。
         """
-        grpBox, layout1 = thUiSectionF(self.layout, ThLanguage.tr('轉換選項'))
+        grpBox, layout1 = thUiSectionF(self.layout, title_key='hair.ui.hair_card2_curve.conversion_options')
         self.conversionOptionsSection = grpBox
 
         layout2 = ThUiFormLayout()
@@ -148,43 +158,37 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
 
         # 1) 每條點數（spin box）
         layout2.setWidget(0, QtWidgets.QFormLayout.LabelRole,
-                          QtWidgets.QLabel(ThLanguage.tr('每條點數:')))
+                          thTrLabelF('hair.ui.hair_card2_curve.points_per_curve'))
         self.samplesSpin = ThUiSpinBox(h2c.DEFAULT_SAMPLES, 4, 60)
-        self.samplesSpin.setToolTip(ThLanguage.tr(
-            '每條曲線的 CV 數。點數少＝曲線輕、XGen 好操作；'
-            '點數多＝貼合卡片。預設 12（驗證過的設定）'))
+        setKeyText(self.samplesSpin, 'hair.ui.hair_card2_curve.cv_count_per_curve_fewer_lighter_curve_easier_in', 'toolTip')
         layout2.setWidget(0, QtWidgets.QFormLayout.FieldRole, self.samplesSpin)
 
         # 2) 最短長度（double spin box）
         layout2.setWidget(1, QtWidgets.QFormLayout.LabelRole,
-                          QtWidgets.QLabel(ThLanguage.tr('最短長度:')))
+                          thTrLabelF('hair.ui.hair_card2_curve.min_length'))
         self.minLenSpin = ThUiDoubleSpinBox(
             h2c.DEFAULT_MIN_LEN, 0.0, 10000.0, 2)
         self.minLenSpin.setSingleStep(0.5)
-        self.minLenSpin.setToolTip(ThLanguage.tr(
-            '比這個長度短的卡片直接跳過（場景單位）。0＝全部收；'
-            '預設 3.0 是拿來濾掉斷面／碎片的'))
+        setKeyText(self.minLenSpin, 'hair.ui.hair_card2_curve.skip_cards_shorter_than_this_scene_units_0_keep', 'toolTip')
         layout2.setWidget(1, QtWidgets.QFormLayout.FieldRole, self.minLenSpin)
 
         # 3) 髮根方向（下拉）
         layout2.setWidget(2, QtWidgets.QFormLayout.LabelRole,
-                          QtWidgets.QLabel(ThLanguage.tr('髮根方向:')))
+                          thTrLabelF('hair.ui.hair_card2_curve.root_direction'))
         self.orientCombo = ThUiComboBox()
         for value, text in ORIENT_ITEMS:
-            self.orientCombo.addItem(ThLanguage.tr(text), value)
+            addTrItem(self.orientCombo, text, value)
         # 下拉的內容很長：不要讓它用最長的字串去撐最小寬（否則窄視窗被撐開）
         self.orientCombo.setSizeAdjustPolicy(
             QtWidgets.QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.orientCombo.setMinimumContentsLength(8)
-        self.orientCombo.setToolTip(ThLanguage.tr(
-            '哪一端當髮根。Y＝Y 較高的一端（往上長的頭髮）；'
-            'scalp＝離 scalp 物件近的一端；不調整＝保持幾何推導的順序'))
+        setKeyText(self.orientCombo, 'hair.ui.hair_card2_curve.which_end_is_the_root_y_higher_y_end_upward_grow', 'toolTip')
         layout2.setWidget(2, QtWidgets.QFormLayout.FieldRole, self.orientCombo)
 
         # 4) scalp 物件：欄位是一個組合控件（唯讀 line edit ＋ 用選取），
         #    做法同 ThUiToolBoxSelectType 的 customType 列。
         layout2.setWidget(3, QtWidgets.QFormLayout.LabelRole,
-                          QtWidgets.QLabel(ThLanguage.tr('scalp 物件:')))
+                          thTrLabelF('hair.ui.hair_card2_curve.scalp_object'))
         layout3 = QtWidgets.QHBoxLayout()
         layout3.setContentsMargins(0, 0, 0, 0)
         layout3.setSpacing(2 * ThUiConfig.pxSize)
@@ -192,13 +196,11 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
         self.scalpEdit = QtWidgets.QLineEdit(h2c.DEFAULT_SCALP)
         # 這裡存的是物件名稱，不是自由輸入：唯讀，只能由「用選取」或開窗同步填入
         self.scalpEdit.setReadOnly(True)
-        self.scalpEdit.setToolTip(ThLanguage.tr(
-            '給「靠近 scalp」用的生長面；場景裡沒有這個物件時會退回用 Y 判斷'))
+        setKeyText(self.scalpEdit, 'hair.ui.hair_card2_curve.growth_surface_for_near_scalp_falls_back_to_y_te', 'toolTip')
         layout3.addWidget(self.scalpEdit, 55)
         # 不給 stretch：按鈕維持自己的寬度（36px 文字 + padding），不隨視窗變寬
-        self.pickButton = thUiButtonF(
-            layout3, ThLanguage.tr('用選取'), self._pickScalpF)
-        self.pickButton.setToolTip(ThLanguage.tr('把目前選取的物件填入欄位'))
+        self.pickButton = thUiButtonF(layout3, key='hair.ui.hair_card2_curve.use_selection', slot=self._pickScalpF)
+        setKeyText(self.pickButton, 'hair.ui.hair_card2_curve.fill_the_field_with_the_currently_selected_objec', 'toolTip')
         # 窄、不撐高列：寬度用 pxSize 給下限，垂直維持 Fixed
         self.pickButton.setMinimumWidth(ThUiConfig.pxF(36))
         self.pickButton.setSizePolicy(
@@ -206,12 +208,10 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
 
         # 5) 檔名前綴（line edit；提示在 placeholder，不是欄位的值）
         layout2.setWidget(4, QtWidgets.QFormLayout.LabelRole,
-                          QtWidgets.QLabel(ThLanguage.tr('檔名前綴:')))
+                          thTrLabelF('hair.ui.hair_card2_curve.prefix'))
         self.prefixEdit = QtWidgets.QLineEdit('')
-        self.prefixEdit.setPlaceholderText(ThLanguage.tr('留空＝mesh 名'))
-        self.prefixEdit.setToolTip(ThLanguage.tr(
-            '曲線前綴：留空＝用 mesh 名第一個底線前的字，'
-            'Bangs02_lod0_mesh 會變成 Bangs02_guide_01'))
+        setKeyText(self.prefixEdit, 'hair.ui.hair_card2_curve.empty_mesh_name', 'placeholderText')
+        setKeyText(self.prefixEdit, 'hair.ui.hair_card2_curve.curve_prefix_empty_text_before_the_first_undersc', 'toolTip')
         layout2.setWidget(4, QtWidgets.QFormLayout.FieldRole, self.prefixEdit)
 
         # 表單與動作按鈕列之間的水平分隔線（沿用鏡像工具的框架控件與共用 QSS）
@@ -220,23 +220,19 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
 
         # 動作按鈕列放在同一個「轉換選項」區塊的表單下方
         _, buttons = thUiButtonRowF(layout1, [
-            (ThLanguage.tr('轉換選取'), self._runF, 1),
-            (ThLanguage.tr('重置'), self._resetF),
+            ('hair.ui.hair_card2_curve.convert_selection', self._runF, 1),
+            ('hair.ui.hair_card2_curve.reset', self._resetF),
         ])
         self.runButton, self.resetButton = buttons
         # 次要動作只佔自己的寬度：sizeHint（30px）會讓文字貼著按鈕邊緣，
         # 補到 48px 當左右留白；主要動作吃 stretch，整列右緣不變。
         self.resetButton.setMinimumWidth(ThUiConfig.pxF(48))
-        self.runButton.setToolTip(ThLanguage.tr(
-            '把選取的髮片 mesh 一次轉成曲線（一張卡片一條，'
-            '輸出到 <mesh>_NURBS_grp；一次 undo 可全部還原）'))
-        self.resetButton.setToolTip(ThLanguage.tr(
-            '選項回到預設值；只重置這個面板，場景裡的曲線不會被刪'))
+        setKeyText(self.runButton, 'hair.ui.hair_card2_curve.convert_selected_hair_card_meshes_into_curves_on', 'toolTip')
+        setKeyText(self.resetButton, 'hair.ui.hair_card2_curve.reset_options_resets_this_panel_only_scene_curve', 'toolTip')
 
     def _helpSectionF(self):
         # 刻意簡短：預設寬 380 與 -20%（304）都只佔固定的幾行，底邊不會被切掉
-        self.helpLabel = ThUiLabelAnnotation(ThLanguage.tr(
-            '輸出 <mesh>_NURBS_grp／<prefix>_guide_##，重跑改 _NURBS_grp1…'))
+        self.helpLabel = ThUiLabelAnnotation(tr_key='hair.ui.hair_card2_curve.output_mesh_nurbs_grp_prefix_guide_re_runs_use_n')
         self.helpLabel.setWordWrap(True)
         self.helpLabel.setMinimumWidth(0)
         self.helpLabel.setSizePolicy(
@@ -245,22 +241,17 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
 
     def _curveEndpointSectionF(self):
         """曲線端點選取：把目前選取的 NURBS 曲線換成頭／尾 CV。"""
-        grpBox, layout = thUiSectionF(
-            self.layout, ThLanguage.tr('曲線頂點選取'))
+        grpBox, layout = thUiSectionF(self.layout, title_key='hair.ui.hair_card2_curve.curve_endpoint_selection')
         self.curveEndpointSection = grpBox
         _, buttons = thUiButtonRowF(layout, [
-            (ThLanguage.tr('選取頭頂點'),
+            ('hair.ui.hair_card2_curve.select_head_cv',
              lambda: self._selectCurveEndpointF(h2c.CURVE_END_HEAD), 1),
-            (ThLanguage.tr('選取尾頂點'),
+            ('hair.ui.hair_card2_curve.select_tail_cv',
              lambda: self._selectCurveEndpointF(h2c.CURVE_END_TAIL), 1),
         ])
         self.selectHeadButton, self.selectTailButton = buttons
-        self.selectHeadButton.setToolTip(ThLanguage.tr(
-            '把已選取 NURBS 曲線的選取轉成每條曲線的第一個 CV（頭頂點），'
-            '可立刻移動或縮放'))
-        self.selectTailButton.setToolTip(ThLanguage.tr(
-            '把已選取 NURBS 曲線的選取轉成每條曲線的最後一個 CV（尾頂點），'
-            '可立刻移動或縮放'))
+        setKeyText(self.selectHeadButton, 'hair.ui.hair_card2_curve.convert_the_selection_of_selected_nurbs_curves_t', 'toolTip')
+        setKeyText(self.selectTailButton, 'hair.ui.hair_card2_curve.convert_the_selection_of_selected_nurbs_curves_t_2', 'toolTip')
 
     # ---------------------------------------------------------- 版面收尾
 
@@ -363,11 +354,11 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
     def _pickScalpF(self):
         selected = cmds.ls(selection=True, long=True) or []
         if not selected:
-            self._printF(ThLanguage.tr('先在場景選一個 scalp 物件。'))
+            self._printF(tr('hair.ui.hair_card2_curve.select_a_scalp_object_in_the_scene_first'))
             return
         self._scalpUserTouched = True
         self.scalpEdit.setText(selected[0].split('|')[-1])
-        self._printF(ThLanguage.tr('scalp 物件設為 %s') % selected[0])
+        self._printF(tr('hair.ui.hair_card2_curve.scalp_object_set_to_s_fmt', p0=selected[0]))
 
     def _resetF(self):
         self._scalpUserTouched = False
@@ -376,87 +367,70 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
         self.orientCombo.setCurrentIndex(0)
         self.scalpEdit.setText(h2c.DEFAULT_SCALP)
         self.prefixEdit.setText('')
-        self._printF(ThLanguage.tr('已重置選項（場景內容沒有動）'))
+        self._printF(tr('hair.ui.hair_card2_curve.options_reset_scene_unchanged'))
 
     def _runF(self):
         if not (cmds.ls(selection=True) or []):
-            self._printF(ThLanguage.tr(
-                '沒有選取。請先選要轉換的髮片 mesh（可多選）。'))
+            self._printF(tr('hair.ui.hair_card2_curve.nothing_selected_select_the_hair_card_mesh_es_to'))
             return
         samples = int(self.samplesSpin.value())
         minLen = float(self.minLenSpin.value())
         orient = self.orientCombo.currentData() or 'y'
         scalp = (self.scalpEdit.text() or '').strip()
         prefix = (self.prefixEdit.text() or '').strip() or None
-        self._printF(ThLanguage.tr('轉換中…（%d 個選取物件）')
-                     % len(cmds.ls(selection=True) or []))
+        self._printF(tr('hair.ui.hair_card2_curve.converting_d_selected_objects_fmt', p0=len(cmds.ls(selection=True) or [])))
         try:
             results = h2c.thConvertSelectedHairCardsF(
                 samples=samples, min_len=minLen, orient=orient,
                 scalp=scalp, prefix=prefix, verbose=False)
         except Exception as exc:  # pragma: no cover - 失敗要講清楚原因
-            self._printF(ThLanguage.tr('轉換失敗：%s') % exc)
+            self._printF(tr('hair.ui.hair_card2_curve.conversion_failed_s_fmt', p0=exc))
             return
         if not results:
-            self._printF(ThLanguage.tr('選取裡沒有可轉換的 poly mesh。'))
+            self._printF(tr('hair.ui.hair_card2_curve.no_convertible_poly_mesh_in_selection'))
             return
         self._printSummaryF(results)
         curves = sum(item.get('curves', 0) for item in results)
         skipped = sum(item.get('skipped', 0) for item in results)
         failed = [item for item in results if item.get('error')]
         if failed:
-            self._printF(ThLanguage.tr(
-                '完成：%d 個 mesh（成功 %d、失敗 %d）、共 %d 條曲線（跳過 %d 張卡片）')
-                % (len(results), len(results) - len(failed), len(failed),
-                   curves, skipped))
+            self._printF(tr('hair.ui.hair_card2_curve.done_d_meshes_d_succeeded_d_failed_d_curves_d_ca_fmt', p0=len(results), p1=len(results) - len(failed), p2=len(failed), p3=curves, p4=skipped))
         else:
-            self._printF(ThLanguage.tr('完成：%d 個 mesh、共 %d 條曲線（跳過 %d 張卡片）')
-                         % (len(results), curves, skipped))
+            self._printF(tr('hair.ui.hair_card2_curve.done_d_meshes_d_curves_d_cards_skipped_fmt', p0=len(results), p1=curves, p2=skipped))
 
     def _selectCurveEndpointF(self, end):
         """工具列「選取頭頂點／尾頂點」：呼叫核心把選取換成端點 CV。"""
         try:
             targets = h2c.thSelectCurveEndpointCVsF(end=end, verbose=False)
         except Exception as exc:  # pragma: no cover - 失敗要講清楚原因
-            self._printF(ThLanguage.tr('選取頂點失敗：%s') % exc)
+            self._printF(tr('hair.ui.hair_card2_curve.selecting_endpoint_failed_s_fmt', p0=exc))
             return
         if not targets:
-            self._printF(ThLanguage.tr(
-                '選取裡沒有 NURBS 曲線（原本的選取沒有變更）。'))
+            self._printF(tr('hair.ui.hair_card2_curve.no_nurbs_curves_in_selection_selection_unchanged'))
             return
         if end == h2c.CURVE_END_TAIL:
             self._printF(
-                ThLanguage.tr('已選取 %d 條曲線的尾頂點。') % len(targets))
+                tr('hair.ui.hair_card2_curve.selected_the_tail_cv_of_d_curve_s_fmt', p0=len(targets)))
         else:
             self._printF(
-                ThLanguage.tr('已選取 %d 條曲線的頭頂點。') % len(targets))
+                tr('hair.ui.hair_card2_curve.selected_the_head_cv_of_d_curve_s_fmt', p0=len(targets)))
 
     def _printSummaryF(self, results):
         """把核心回傳的統計印到 stdout（一個 mesh 兩行：身分＋數字）。"""
         lines = []
         for index, stats in enumerate(results, 1):
             if stats.get('error'):
-                lines.append(ThLanguage.tr('%02d  %s  →  失敗') % (
-                    index, stats.get('mesh')))
-                lines.append(ThLanguage.tr('     %s') % stats.get('error'))
+                lines.append(tr('hair.ui.hair_card2_curve.02d_s_failed_fmt', p0=index, p1=stats.get('mesh')))
+                lines.append(tr('hair.ui.hair_card2_curve.s_fmt', p0=stats.get('error')))
                 continue
-            lines.append(ThLanguage.tr('%02d  %s  →  %s') % (
-                index, stats.get('mesh'), stats.get('group')))
-            lines.append(ThLanguage.tr(
-                '     %d 條（跳過 %d）、長度 %.2f~%.2f、'
-                '離卡面 中位 %.2f / 最大 %.2f') % (
-                    stats.get('curves', 0), stats.get('skipped', 0),
-                    stats.get('length_min', 0.0), stats.get('length_max', 0.0),
-                    stats.get('offset_median', 0.0), stats.get('offset_max', 0.0)))
+            lines.append(tr('hair.ui.hair_card2_curve.02d_s_s_fmt', p0=index, p1=stats.get('mesh'), p2=stats.get('group')))
+            lines.append(tr('hair.ui.hair_card2_curve.d_curves_skipped_d_length_2f_2f_centerline_dista_fmt', p0=stats.get('curves', 0), p1=stats.get('skipped', 0), p2=stats.get('length_min', 0.0), p3=stats.get('length_max', 0.0), p4=stats.get('offset_median', 0.0), p5=stats.get('offset_max', 0.0)))
         lines.append('')
         failed = len([item for item in results if item.get('error')])
         if failed:
-            lines.append(ThLanguage.tr('合計：%d 個 mesh（失敗 %d）、%d 條曲線') % (
-                len(results), failed,
-                sum(item.get('curves', 0) for item in results)))
+            lines.append(tr('hair.ui.hair_card2_curve.total_d_meshes_d_failed_d_curves_fmt', p0=len(results), p1=failed, p2=sum(item.get('curves', 0) for item in results)))
         else:
-            lines.append(ThLanguage.tr('合計：%d 個 mesh、%d 條曲線') % (
-                len(results), sum(item.get('curves', 0) for item in results)))
+            lines.append(tr('hair.ui.hair_card2_curve.total_d_meshes_d_curves_fmt', p0=len(results), p1=sum(item.get('curves', 0) for item in results)))
         self._printF('\n'.join(lines))
 
     def _printF(self, text):

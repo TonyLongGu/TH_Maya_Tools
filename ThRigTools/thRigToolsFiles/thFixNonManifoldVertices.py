@@ -57,6 +57,11 @@ import re
 import maya.api.OpenMaya as om
 import maya.cmds as cmds
 
+try:
+    from .i18n import tr
+except ImportError:  # pragma: no cover - 以頂層模組載入時
+    from thRigToolsFiles.i18n import tr
+
 __version__ = "1.0"
 
 #: 判定「座標重複」的預設距離容差（cm）
@@ -379,7 +384,7 @@ def _merge_clusters_on_mesh(shape, tolerance, verbose=True):
         try:
             cmds.polyMergeVertex(components, ch=False, distance=merge_distance)
         except Exception as exc:
-            failed_reason = "%s（%s）" % ("polyMergeVertex 失敗", exc)
+            failed_reason = tr('fixnm.message.polymerge_failed', p0=exc)
             skipped_signatures.add(target_signature)
             continue
 
@@ -392,12 +397,11 @@ def _merge_clusters_on_mesh(shape, tolerance, verbose=True):
             try:
                 cmds.undo()
             except Exception as exc:
-                failed_reason = "候選合併後未改善且無法還原：%s" % exc
+                failed_reason = tr('fixnm.message.candidate_merge_failed_restore', p0=exc)
             rejected_candidates.append(list(target))
             skipped_signatures.add(target_signature)
             if verbose:
-                print("[FixNonManifold] %s：候選 %s 合併後非流形未下降"
-                      "（%d → %d），已還原、不保留。" % (
+                print(tr('fixnm.message.msg_16') % (
                           display, "、".join("vtx[%d]" % vid for vid in target),
                           nm_before_count, len(nm_after_list)))
             continue
@@ -405,8 +409,7 @@ def _merge_clusters_on_mesh(shape, tolerance, verbose=True):
         merged_clusters.append(list(target))
         merged_vertex_ids.extend(target)
         if verbose:
-            print("[FixNonManifold] %s：合併重複頂點 %s（%d → %d 個頂點，"
-                  "非流形 %d → %d）" % (
+            print(tr('fixnm.message.msg_12') % (
                       display, "、".join("vtx[%d]" % vid for vid in target),
                       v_before, counts_after["vertices"],
                       nm_before_count, len(nm_after_list)))
@@ -418,18 +421,20 @@ def _merge_clusters_on_mesh(shape, tolerance, verbose=True):
 
     changed = after_counts["vertices"] != before_counts["vertices"]
     if changed and skin_clusters:
-        history_note = "mesh 有 skinCluster（%s）：頂點合併由 Maya 處理權重，請確認影響範圍。" % (
-            "、".join(skin_clusters))
+        history_note = tr('fixnm.message.skincluster_history_note',
+                          p0="、".join(skin_clusters))
     elif changed and had_history:
-        history_note = "mesh 有建構歷史（共 %d 個節點）：合併已用 ch=False，請確認歷史節點仍正常。" % (
-            len(history))
+        history_note = tr('fixnm.message.construction_history_note',
+                          p0=len(history))
 
     if uv_sets_before != uv_sets_after:
         history_note = ((history_note + " ") if history_note else "") + (
-            "注意：UV set 由 %s 變成 %s。" % (uv_sets_before, uv_sets_after))
+            tr('fixnm.message.uv_sets_changed_note',
+               p0=uv_sets_before, p1=uv_sets_after))
     if color_sets_before != color_sets_after:
         history_note = ((history_note + " ") if history_note else "") + (
-            "注意：color set 由 %s 變成 %s。" % (color_sets_before, color_sets_after))
+            tr('fixnm.message.color_sets_changed_note',
+               p0=color_sets_before, p1=color_sets_after))
 
     stats = {
         "mesh": display,
@@ -503,42 +508,41 @@ def thFixNonManifoldMeshF(mesh, tolerance=DEFAULT_TOLERANCE, verbose=True):
 def _print_mesh_report(stats):
     name = stats["mesh"]
     if not stats["nonmanifold_vertices_before"]:
-        print("[FixNonManifold] %s：沒有非流形頂點，乾淨，未修改。" % name)
+        print(tr('fixnm.message.msg_3') % name)
         return
     if stats["changed"]:
-        print("[FixNonManifold] %s：已合併 %d 組重複頂點（移除 %d 個重複頂點）；"
-              "頂點 %d → %d、面 %d → %d、邊 %d → %d。" % (
+        print(tr('fixnm.message.msg_4') % (
                   name, len(stats["merged_clusters"]),
                   stats["vertices_before"] - stats["vertices_after"],
                   stats["vertices_before"], stats["vertices_after"],
                   stats["faces_before"], stats["faces_after"],
                   stats["edges_before"], stats["edges_after"]))
     else:
-        print("[FixNonManifold] %s：有 %d 個非流形頂點，但沒有座標重複的聚類，未修改。" % (
+        print(tr('fixnm.message.msg_5') % (
             name, len(stats["nonmanifold_vertices_before"])))
     if stats["nonmanifold_vertices_after"]:
-        print("[FixNonManifold] %s：合併後仍殘留 %d 個非流形頂點：%s%s" % (
+        print(tr('fixnm.message.msg_6') % (
             name, len(stats["nonmanifold_vertices_after"]),
             "、".join("vtx[%d]" % vid for vid in stats["nonmanifold_vertices_after"]),
-            ("（剩餘非流形邊：%s）" % "、".join("edge[%d]" % eid for eid in stats["nonmanifold_edges_after"]))
+            (tr('fixnm.message.remaining_nonmanifold_edges') % "、".join("edge[%d]" % eid for eid in stats["nonmanifold_edges_after"]))
             if stats["nonmanifold_edges_after"] else ""))
-        print("[FixNonManifold] %s：殘留的非流形不是重複頂點造成，未自動刪面或 cleanup。" % name)
+        print(tr('fixnm.message.msg_7') % name)
     elif stats["nonmanifold_edges_after"]:
-        print("[FixNonManifold] %s：仍殘留 %d 個非流形邊：%s；未自動刪面或 cleanup。" % (
+        print(tr('fixnm.message.msg_13') % (
             name, len(stats["nonmanifold_edges_after"]),
             "、".join("edge[%d]" % eid for eid in stats["nonmanifold_edges_after"])))
     else:
-        print("[FixNonManifold] %s：修復後 nonManifoldVertices=0、nonManifoldEdges=0。" % name)
+        print(tr('fixnm.message.msg_14') % name)
     if stats["uv_sets"] or stats["color_sets"]:
-        print("[FixNonManifold] %s：UV set=%s、color set=%s。" % (
-            name, stats["uv_sets"], stats["color_sets"]))
+        print(tr('fixnm.message.uv_color_sets_report',
+                  p0=name, p1=stats["uv_sets"], p2=stats["color_sets"]))
     if stats.get("rejected_candidates"):
-        print("[FixNonManifold] %s：已略過 %d 組合併後未改善的重複候選（已還原）。" % (
+        print(tr('fixnm.message.msg_8') % (
             name, len(stats["rejected_candidates"])))
     if stats["note"]:
-        print("[FixNonManifold] %s：%s" % (name, stats["note"]))
+        print(tr('fixnm.message.note_line', p0=name, p1=stats["note"]))
     if stats["error"]:
-        print("[FixNonManifold] %s：錯誤：%s" % (name, stats["error"]))
+        print(tr('fixnm.message.msg_9') % (name, stats["error"]))
 
 
 def thFixSelectedNonManifoldVerticesF(tolerance=DEFAULT_TOLERANCE, verbose=True):
@@ -554,15 +558,14 @@ def thFixSelectedNonManifoldVerticesF(tolerance=DEFAULT_TOLERANCE, verbose=True)
 
     selection = cmds.ls(selection=True, long=True) or []
     if not selection:
-        cmds.warning("[FixNonManifold] 沒有選取任何物件。請先選取要檢查的 poly mesh（transform 或 shape）。")
+        cmds.warning(tr('fixnm.message.msg_1'))
         return []
 
     shapes, non_mesh = _resolve_shapes(selection)
     if non_mesh:
-        cmds.warning("[FixNonManifold] 選取裡有非 poly mesh 節點，已略過：%s" % "、".join(non_mesh))
+        cmds.warning(tr('fixnm.message.msg_10') % "、".join(non_mesh))
     if not shapes:
-        cmds.warning("[FixNonManifold] 選取裡沒有 poly mesh，沒有修改場景。"
-                     "請選取 mesh transform 或 shape（不是 vtx/face 元件）。")
+        cmds.warning(tr('fixnm.message.msg_2'))
         return []
 
     # 先做不修改場景的預檢，全部都不用修時不開 undo chunk、不動場景
@@ -581,10 +584,9 @@ def thFixSelectedNonManifoldVerticesF(tolerance=DEFAULT_TOLERANCE, verbose=True)
         any_nm = any(nm_v for _, nm_v, _ in plan)
         if not any_nm:
             if verbose:
-                print("[FixNonManifold] 選取的 %d 個 mesh 都沒有非流形頂點，全部乾淨，未修改場景。" % len(plan))
+                print(tr('fixnm.message.msg_17') % len(plan))
         elif verbose:
-            print("[FixNonManifold] 沒有可合併的重複非流形頂點，未修改場景；"
-                  "殘留的非流形請自行判斷是否處理。")
+            print(tr('fixnm.message.msg_15'))
         # 仍然回傳統計方便呼叫端檢查
         results = []
         for shape, nm_v, _ in plan:
@@ -629,7 +631,7 @@ def thFixSelectedNonManifoldVerticesF(tolerance=DEFAULT_TOLERANCE, verbose=True)
                     "error": str(exc),
                 }
                 if verbose:
-                    print("[FixNonManifold] %s：失敗：%s" % (stats["mesh"], exc))
+                    print(tr('fixnm.message.msg_18') % (stats["mesh"], exc))
             results.append(stats)
             if verbose:
                 _print_mesh_report(stats)
@@ -639,8 +641,7 @@ def thFixSelectedNonManifoldVerticesF(tolerance=DEFAULT_TOLERANCE, verbose=True)
     if verbose:
         changed = [r for r in results if r.get("changed")]
         residual = [r for r in results if r.get("nonmanifold_vertices_after")]
-        print("[FixNonManifold] 完成：%d 個 mesh，其中 %d 個已修改、%d 個仍有非流形頂點。"
-              "可用 Ctrl+Z 一次還原。" % (len(results), len(changed), len(residual)))
+        print(tr('fixnm.message.msg_11') % (len(results), len(changed), len(residual)))
     return results
 
 

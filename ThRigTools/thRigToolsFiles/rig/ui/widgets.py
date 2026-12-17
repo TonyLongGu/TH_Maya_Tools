@@ -126,8 +126,8 @@ class ThUiFlowLayout(QtWidgets.QLayout):
 class ThUiSelectFolders(QtWidgets.QFileDialog):
     """應用開檔，可選擇複數資料夾"""
 
-    def __init__(self, parent=None, title="選擇資料夾", startDir="C:/"):
-        super().__init__(parent, title)
+    def __init__(self, parent=None, title=None, startDir="C:/"):
+        super().__init__(parent, tr('ui.widgets.select_folder') if title is None else title)
         #
         self.setParent(None)  # 防止繼承 QSS
         #
@@ -142,12 +142,12 @@ class ThUiSelectFolders(QtWidgets.QFileDialog):
                 url = QtCore.QUrl.fromLocalFile(startDir)
                 self.setDirectoryUrl(url)
             except Exception as e:
-                print(f"設定網路路徑失敗: {e}")
+                print(f"{tr('ui.widgets.message.failed_to_set_network_path')}{e}")
         else:
             if os.path.exists(startDir):
                 self.setDirectory(startDir)
             else:
-                print(f"警告: 起始路徑不存在: {startDir}")
+                print(f"{tr('ui.widgets.message.warning_start_path_does_not_exist')}{startDir}")
         # 防止拖拽錯誤
         view = self.findChild(QtWidgets.QListView)
         if view:
@@ -299,10 +299,15 @@ class ThUiFormLayout(QtWidgets.QFormLayout):
 class ThUiLabelAnnotation(QtWidgets.QLabel):
     """註釋"""
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+    def __init__(self, *args, tr_key=None, **kwargs):
+        if tr_key is not None and not args:
+            super().__init__(**kwargs)
+        else:
+            super().__init__(*args, **kwargs)
         self.setObjectName('annotation')
         self.setWordWrap(True)
+        if tr_key is not None:
+            bindText(self, tr_key, 'text')
 
 
 class ThUiFieldLabel(QtWidgets.QLabel):
@@ -322,13 +327,15 @@ class ThUiFieldLabel(QtWidgets.QLabel):
     alignment = QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter
     colon = True
 
-    def __init__(self, text='', width=None, colon=None, parent=None):
-        super().__init__(text, parent)   # Qt 內部直接設字，不會走下面的 setText
+    def __init__(self, text='', width=None, colon=None, parent=None, tr_key=None):
+        super().__init__('', parent)
         self._colon = type(self).colon if colon is None else bool(colon)
         self.setObjectName('fieldLabel')
         self.setAlignment(type(self).alignment)
         self.setFieldWidthF(width)
-        if text:
+        if tr_key is not None:
+            bindText(self, tr_key, 'text')
+        elif text:
             super().setText(self._colonTextF(text))
 
     def setFieldWidthF(self, width=None):
@@ -381,11 +388,16 @@ class ThCheckButton(QtWidgets.QPushButton):
 class ThUiPushButton(QtWidgets.QPushButton):
     """普通按鈕"""
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+    def __init__(self, *args, tr_key=None, **kwargs):
+        if tr_key is not None and not args and 'text' not in kwargs:
+            super().__init__(**kwargs)
+        else:
+            super().__init__(*args, **kwargs)
         self.setObjectName('appBtn')
         self.setSizePolicy(
             QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Minimum))
+        if tr_key is not None:
+            bindText(self, tr_key, 'text')
 
 
 class ThUiAppPushButton(QtWidgets.QPushButton):
@@ -405,7 +417,9 @@ QPushButton:disabled:hover {
 }
 """
 
-    def __init__(self, text=''):
+    def __init__(self, text='', tr_key=None):
+        if tr_key is not None:
+            text = tr(tr_key)
         super().__init__(text)
         self.setObjectName('appBtn')
         self.setSizePolicy(
@@ -421,6 +435,8 @@ QPushButton:disabled:hover {
         self.setStyleSheet(self.generateQss(self.defaultColor))
         #
         self.clicked.connect(self.animateReset)
+        if tr_key is not None:
+            bindText(self, tr_key, 'text')
 
     def generateQss(self, bgColor):
         # 將顏色組成 qss 字串
@@ -497,12 +513,18 @@ class ThUiSeparationLine(QtWidgets.QFrame):
 # 面板版型 builder：只封裝 toolboxes 裡最固定的幾種形狀，不做額外抽象。
 
 def thUiSectionF(parent, title=None, layoutCls=QtWidgets.QVBoxLayout,
-                 spacing=2, margins=4):
+                 spacing=2, margins=4, title_key=None):
     """建立標題 group box（title=None 時用 ThUiFrameGrp）並掛進 parent。
 
-    內距與間距沿用面板既有數值（預設 4px／2px），回傳 (grpBox, layout)。
+    ``title_key`` 有值時建立 QGroupBox 並用 bindText 綁 title；舊的 title
+    參數仍保留給未傳 key 的呼叫端。內距與間距沿用面板既有數值，回傳
+    (grpBox, layout)。
     """
-    grpBox = ThUiFrameGrp() if title is None else QtWidgets.QGroupBox(title)
+    if title_key is not None:
+        grpBox = QtWidgets.QGroupBox()
+        bindText(grpBox, title_key, 'title')
+    else:
+        grpBox = ThUiFrameGrp() if title is None else QtWidgets.QGroupBox(title)
     parent.addWidget(grpBox)
     layout = layoutCls()
     margin = margins * ThUiConfig.pxSize
@@ -522,9 +544,16 @@ def thUiRowF(parent, spacing=2, margins=0):
     return layout
 
 
-def thUiButtonF(parent, text, slot=None, stretch=None):
-    """建立 ThUiAppPushButton、接 slot、掛進 parent；回傳按鈕本體。"""
-    button = ThUiAppPushButton(text)
+def thUiButtonF(parent, text=None, slot=None, stretch=None, key=None, **params):
+    """建立 ThUiAppPushButton、接 slot、掛進 parent；回傳按鈕本體。
+
+    ``key`` 有值時建立語意 key 綁定（可帶 named placeholder params）。
+    """
+    if key is not None:
+        button = ThUiAppPushButton(tr_key=key)
+        bindText(button, key, 'text', **params)
+    else:
+        button = ThUiAppPushButton(text or '')
     if slot is not None:
         button.clicked.connect(slot)
     if stretch is None:
@@ -535,9 +564,14 @@ def thUiButtonF(parent, text, slot=None, stretch=None):
 
 
 def thUiButtonRowF(parent, specs):
-    """一行按鈕：specs 為 (text, slot[, stretch]) 序列；回傳 (layout, buttons)。"""
+    """一行按鈕：specs 為 (key, slot[, stretch]) 序列；回傳 (layout, buttons)。"""
     layout = thUiRowF(parent)
-    buttons = [thUiButtonF(layout, *spec) for spec in specs]
+    buttons = []
+    for spec in specs:
+        key = spec[0]
+        slot = spec[1] if len(spec) > 1 else None
+        stretch = spec[2] if len(spec) > 2 else None
+        buttons.append(thUiButtonF(layout, key=key, slot=slot, stretch=stretch))
     return layout, buttons
 
 
@@ -726,7 +760,7 @@ class ThUiCheckBox(QtWidgets.QWidget):
 class ThUiRadioButtonBox(QtWidgets.QWidget):
     """選單部件"""
 
-    def __init__(self, nameList, index, layoutMode='V'):
+    def __init__(self, nameList, index, layoutMode='V', tr_keys=False):
         super().__init__()
         layoutModeDict = {'V': QtWidgets.QVBoxLayout, 'H': QtWidgets.QHBoxLayout}
         layout1 = layoutModeDict[layoutMode]()
@@ -737,7 +771,11 @@ class ThUiRadioButtonBox(QtWidgets.QWidget):
         self.radioButtonList = []
         self.bg = QtWidgets.QButtonGroup()
         for i, n in enumerate(nameList):
-            radioButton = QtWidgets.QRadioButton(n)
+            if tr_keys and isTrKeyF(n):
+                radioButton = QtWidgets.QRadioButton('')
+                bindText(radioButton, n, 'text')
+            else:
+                radioButton = QtWidgets.QRadioButton(n)
             self.radioButtonList.append(radioButton)
             layout1.addWidget(radioButton)
             self.bg.addButton(radioButton, i)
@@ -806,7 +844,7 @@ class ThUiToolBoxTopBtn(QtWidgets.QPushButton):
         elif os.path.exists(target):
             os.startfile(target)  # Windows 專用
         else:
-            print(f"無法開啟：找不到檔案或網址格式錯誤\n➡️ 輸入內容：{target}")
+            print(f"{tr('ui.widgets.message.cannot_open_file_not_found_or_invalid_ur')}{target}")
 
     def addHelpTextF(self, text):
         self.help.setProperty('check', True)
@@ -830,9 +868,12 @@ class ThUiToolBox(QtWidgets.QWidget):
     """Tool box"""
     requestResize = QtCore.Signal()
 
-    def __init__(self, label='', check=False):
+    def __init__(self, label='', check=False, label_key=None):
         super().__init__()
         self.check = check
+        self._labelKey = label_key
+        if label_key is not None:
+            label = tr(label_key)
         #
         self.layout = None
         #
@@ -847,6 +888,8 @@ class ThUiToolBox(QtWidgets.QWidget):
         layoutMain.addLayout(layout1)
         #
         self.topBotton = ThUiToolBoxTopBtn(label)
+        if label_key is not None:
+            bindText(self.topBotton, label_key, 'text')
         self.topBotton.setProperty('check', self.check)
         self.topBotton.clicked.connect(lambda: self.switchWidgetF())
         layout1.addWidget(self.topBotton)
@@ -914,23 +957,23 @@ class ThUiModifyClassData(ThUiToolBox):
         layout2.setSpacing(2 * ThUiConfig.pxSize)
         layout1.addLayout(layout2)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('回復到預設'))
+        button = ThUiAppPushButton(tr_key='ui.widgets.modify_class_data.revert_to_default')
         button.clicked.connect(self.resetF)
         layout2.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('回復到最後編輯'))
+        button = ThUiAppPushButton(tr_key='ui.widgets.modify_class_data.reply_edit')
         button.clicked.connect(self.reNowF)
         layout2.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('讀檔'))
+        button = ThUiAppPushButton(tr_key='ui.widgets.modify_class_data.get_data')
         button.clicked.connect(self.openF)
         layout2.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('存檔'))
+        button = ThUiAppPushButton(tr_key='ui.widgets.modify_class_data.save')
         button.clicked.connect(self.saveF)
         layout2.addWidget(button)
         #
-        self.buttonApp = ThUiAppPushButton(ThLanguage.tr('執行'))
+        self.buttonApp = ThUiAppPushButton(tr_key='ui.widgets.modify_class_data.apply')
         self.buttonApp.clicked.connect(self.applyF)
         layout2.addWidget(self.buttonApp)
         #
@@ -941,7 +984,7 @@ class ThUiModifyClassData(ThUiToolBox):
             text = getattr(self.outCls, self.clsAttr)
             self.textWidget.setPlainText(pprint.pformat(text))
         except:
-            print(ThLanguage.tr('獲取資料發生錯誤!'))
+            print(tr('ui.widgets.modify_class_data.error_getting_data'))
 
     def openF(self):
         global TH_TOOLS_FILE_PATH
@@ -950,7 +993,7 @@ class ThUiModifyClassData(ThUiToolBox):
         #
         filePath, _ = QtWidgets.QFileDialog.getOpenFileName(
             self,
-            u'選擇 JSON 檔案',
+            tr('ui.widgets.choose_json_file'),
             startDir,
             u'JSON (*.json)')
         if not filePath:
@@ -959,7 +1002,7 @@ class ThUiModifyClassData(ThUiToolBox):
             data = json.load(file)
         self.textWidget.setPlainText(pprint.pformat(data))
         sys.stdout.write(
-            ThLanguage.tr('讀取完成，確認資料無誤，再執行應用!'))
+            tr('ui.widgets.modify_class_data.after_the_reading_is_completed_confirm_data_is_c'))
 
     def saveF(self):
         data = self._getDataF()
@@ -970,7 +1013,7 @@ class ThUiModifyClassData(ThUiToolBox):
         #
         filePath, selectedFilter = QtWidgets.QFileDialog.getSaveFileName(
             self,
-            u'儲存檔案',
+            tr('ui.widgets.save_file'),
             startDir,
             u'json (*.json);;All Files (*.*)'
         )
@@ -978,7 +1021,7 @@ class ThUiModifyClassData(ThUiToolBox):
             return
         with open(filePath, 'w') as file:
             json.dump(data, file, indent=4)
-        sys.stdout.write(ThLanguage.tr('存檔完成!'))
+        sys.stdout.write(tr('ui.widgets.modify_class_data.archive_complete'))
 
     def _getDataF(self):
         try:
@@ -986,7 +1029,7 @@ class ThUiModifyClassData(ThUiToolBox):
             data = json.loads(data.replace("'", '"'))
             return data
         except:
-            print(ThLanguage.tr('語法錯誤!'))
+            print(tr('ui.widgets.modify_class_data.grammatical_errors'))
             return None
 
     def applyF(self):
@@ -994,14 +1037,14 @@ class ThUiModifyClassData(ThUiToolBox):
         if data is None:
             return
         setattr(self.outCls, self.clsAttr, data)
-        sys.stdout.write(ThLanguage.tr('執行完成!'))
+        sys.stdout.write(tr('ui.widgets.modify_class_data.apply_done'))
 
     def resetF(self):
         try:
             text = getattr(self.inCls, self.clsAttr)
             self.textWidget.setPlainText(pprint.pformat(text))
         except:
-            print(ThLanguage.tr('獲取資料發生錯誤!'))
+            print(tr('ui.widgets.modify_class_data.error_getting_data'))
 
 
 class ThUiOther(QtWidgets.QMainWindow):
@@ -1064,6 +1107,12 @@ class ThUiOther(QtWidgets.QMainWindow):
         # 設置 color
         ThUiConfig.applyThemeF(self)
         #
+        self.setSizeF()
+        bindCallback(self, self._onLanguageChangedF)
+
+    def _onLanguageChangedF(self):
+        self.layout2.invalidate()
+        self.layout2.activate()
         self.setSizeF()
 
     def setSizeF(self):

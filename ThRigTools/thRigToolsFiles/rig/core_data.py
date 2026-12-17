@@ -11,7 +11,7 @@ int／float／bool／None）；寫入仍是 ``repr(data)``，與舊版 ``str(dic
 """
 import ast
 
-from ._boot import cmds
+from ._boot import cmds, tr
 
 __all__ = ['readNotesF', 'writeNotesF']
 
@@ -38,7 +38,7 @@ def readNotesF(node, attr='notes'):
         return ast.literal_eval(text)
     except (ValueError, SyntaxError) as err:
         cmds.warning(
-            'readNotesF: {}.{} 不是合法的 Python literal（{}）：{!r}'.format(
+            tr('rig.core_data.message.readnotesf_is_not_a_valid_python_literal').format(
                 node, attr, err, text[:120]))
         return None
 
@@ -49,11 +49,11 @@ def writeNotesF(node, data, attr='notes'):
     節點或屬性不存在時只發 warning 並回 ``False``，不建立節點、不丟例外。
     """
     if not node or not cmds.objExists(node):
-        cmds.warning('writeNotesF: 節點不存在：{!r}'.format(node))
+        cmds.warning(tr('rig.core_data.message.writenotesf_node_does_not_exist_r').format(node))
         return False
     if not cmds.attributeQuery(attr, node=node, exists=True):
         if not cmds.attributeQuery(attr, node=node, exists=True, shortName=True):
-            cmds.warning('writeNotesF: {}.{} 屬性不存在'.format(node, attr))
+            cmds.warning(tr('rig.core_data.message.writenotesf_attribute_does_not_exist').format(node, attr))
             return False
     cmds.setAttr('{}.{}'.format(node, attr), repr(data), type='string')
     return True

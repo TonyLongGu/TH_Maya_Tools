@@ -12,14 +12,14 @@ from .toolboxes_2 import *  # noqa: F401,F403  # 前一段的基底類別
 class ThUiToolBoxEditCtrl(ThUiToolBox, ThUiEditCtrlColorData):
     def __init__(self, parent=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('控制器工具集'), check=check)
+            label_key='ui.toolboxes_3.edit_ctrl.controller_toolset', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         self.topBotton.addDemoF('https://youtu.be/EXh0XVnD3ZQ')
         parent.addWidget(self)
         #
         global TH_TOOLS_FILE_PATH
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('創建控制器'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_3.edit_ctrl.create_controller')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QHBoxLayout()
@@ -33,15 +33,15 @@ class ThUiToolBoxEditCtrl(ThUiToolBox, ThUiEditCtrlColorData):
         #
         self.ctrlComboBox = ThUiComboBox()
         for label in ThUiCtrlStyleListData.getCtrlStyleListF():
-            self.ctrlComboBox.addItem(QtGui.QIcon(f"{TH_TOOLS_FILE_PATH}/files/icons/ctrl_{label[1]}.png"), label[0])
+            addLabelItem(self.ctrlComboBox, label[0], icon=QtGui.QIcon(f"{TH_TOOLS_FILE_PATH}/files/icons/ctrl_{label[1]}.png"))
         self.ctrlComboBox.setInputMaxWidthF()
         layout1.addWidget(self.ctrlComboBox, 70)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.edit_ctrl.apply')
         button.clicked.connect(self.createCtrlF)
         layout1.addWidget(button, 30)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('編輯控制器'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_3.edit_ctrl.edit_controller')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -60,7 +60,7 @@ class ThUiToolBoxEditCtrl(ThUiToolBox, ThUiEditCtrlColorData):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('輸入列表:*'))
+        label = thTrLabelF('ui.toolboxes_3.edit_ctrl.inp_list')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.outputList = ThUiLineBoxList()
@@ -119,7 +119,7 @@ class ThUiToolBoxEditCtrl(ThUiToolBox, ThUiEditCtrlColorData):
         layout3.addWidget(button, 23)
         #
         fIndex += 1
-        button = ThUiAppPushButton(ThLanguage.tr('方向'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.edit_ctrl.direction')
         button.clicked.connect(self.setDirF)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, button)
         #
@@ -135,7 +135,7 @@ class ThUiToolBoxEditCtrl(ThUiToolBox, ThUiEditCtrlColorData):
         self.scale = ThUiDoubleSpinBox(value_=2)
         layout3.addWidget(self.scale, 60)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.edit_ctrl.apply')
         button.clicked.connect(self.scaleApplyF)
         layout3.addWidget(button, 40)
         #
@@ -148,7 +148,7 @@ class ThUiToolBoxEditCtrl(ThUiToolBox, ThUiEditCtrlColorData):
         self.colorWidget.colorIndex.connect(self.setColorF)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, self.colorWidget)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('工具集'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_3.edit_ctrl.toolset')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QHBoxLayout()
@@ -164,7 +164,7 @@ class ThUiToolBoxEditCtrl(ThUiToolBox, ThUiEditCtrlColorData):
         self.setFuncListF()
         layout1.addWidget(self.funcComboBox)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.edit_ctrl.apply')
         button.setObjectName('sizeBtn_45')
         button.clicked.connect(self.appFuncListOpenF)
         layout1.addWidget(button)
@@ -193,81 +193,73 @@ class ThUiToolBoxEditCtrl(ThUiToolBox, ThUiEditCtrlColorData):
         eval(self.funcList[index][1])
 
     def setFuncListF(self):
-        self.funcList = [[ThLanguage.tr('刪除約束 — (選擇物件執行)'),
+        self.funcList = [['ui.toolboxes_3.edit_ctrl.delete_constrain_select_objects_apply',
             'thDeleteConstrainNodeF(cmds.ls(sl=True))', 'https://youtu.be/HywzPvWLoGY'],
-            [ThLanguage.tr(
-                '從選擇模型複制混合形狀 — (選擇物件與屬性執行)'),
+            ['ui.toolboxes_3.edit_ctrl.duplicate_blend_shape_from_selection_model_selec',
                 'ThEditBlendShape.getSelectAttrF()', 'https://youtu.be/ka9ySGv1hxg'],
-            [ThLanguage.tr('斷開/ 恢復 物件連接1 — (選擇物件執行)'),
+            ['ui.toolboxes_3.edit_ctrl.disconnect_restore_object_connect_1_select_objec',
                 'ThDisconnectConnect("disconnectAttr_data1").switchF(cmds.ls(sl=True))',
                 'https://youtu.be/0SM9BpIUFmc'],
-            [ThLanguage.tr('斷開/ 恢復 物件連接2 — (選擇物件執行)'),
+            ['ui.toolboxes_3.edit_ctrl.disconnect_restore_object_connect_2_select_objec',
                 'ThDisconnectConnect("disconnectAttr_data2").switchF(cmds.ls(sl=True))',
-                'https://youtu.be/0SM9BpIUFmc'], [ThLanguage.tr(
-                '傳遞屬性值 — (最後加選參考物件)'),
-                'ThSetListAttrDataToSelect()', 'https://youtu.be/S2FqkO0YkKE'], [ThLanguage.tr(
-                '傳遞連接 — (最後加選參考物件)'),
+                'https://youtu.be/0SM9BpIUFmc'], ['ui.toolboxes_3.edit_ctrl.pass_attr_values_last_reference_object',
+                'ThSetListAttrDataToSelect()', 'https://youtu.be/S2FqkO0YkKE'], ['ui.toolboxes_3.edit_ctrl.transfer_connection_last_reference_object',
                 'ThDisconnectConnect().transferF(cmds.ls(sl=True)[-1], cmds.ls(sl=True)[:-1])',
                 'https://youtu.be/c6vFAENWNj4'],
-            [ThLanguage.tr('創建 group — (選擇物件執行)'),
+            ['ui.toolboxes_3.edit_ctrl.create_group_select_objects_apply',
                 'cmds.select(thLocatorGrpF(cmds.ls(sl=True)), r=True)',
-                'https://youtu.be/abGRupu0QJU'], [ThLanguage.tr(
-                '清理層級下無作用的 group — (選擇主要父物件執行)'),
+                'https://youtu.be/abGRupu0QJU'], ['ui.toolboxes_3.edit_ctrl.delete_up_useless_groups_in_the_hierarchy_select',
                 'ThDelNoneConGrp(cmds.ls(sl=True))', 'https://youtu.be/FxrAvugQb7I'],
-            [ThLanguage.tr('連接 locator — (選擇 group 執行)'),
+            ['ui.toolboxes_3.edit_ctrl.connect_locator_select_group_apply',
                 'ThDuplicateWithoutChildrenCon(cmds.ls(sl=True)).createConLocF(False)',
                 'https://youtu.be/tbGnoct9_TE'],
-            [ThLanguage.tr('連接 locator(同步層級關係) — (選擇 group 執行)'),
+            ['ui.toolboxes_3.edit_ctrl.connect_locator_synchronize_hierarchy_select_gro',
                 'ThDuplicateWithoutChildrenCon(cmds.ls(sl=True)).createConLocF(True)',
                 'https://youtu.be/ZjMqBThuops'],
-            [ThLanguage.tr('頂點創建毛囊 — (選擇頂點執行)'),
+            ['ui.toolboxes_3.edit_ctrl.vertex_create_hair_follicles_select_vertex_apply',
                 'ThVertexFollicle(cmds.ls(sl=True,fl=True)).applyF()',
                 'https://youtu.be/nBQYdH7vauk'],
-            [ThLanguage.tr('頂點創建定位器 — (選擇頂點執行)'),
+            ['ui.toolboxes_3.edit_ctrl.vertex_creation_locator_select_vertex_apply',
                 'thVertexCreateLocF(cmds.ls(sl=True, fl=True))', 'https://youtu.be/M6mkxQUHfv8'],
-            [ThLanguage.tr('替換控制器造型 — (最後加選參考物件)'),
+            ['ui.toolboxes_3.edit_ctrl.replace_controller_shape_add_reference_object_at',
                 'thReplaceCurveShapeF(cmds.ls(sl=True))', 'https://youtu.be/gDcjyGiEL4o'],
-            [ThLanguage.tr('設置為不能移動 — (選擇物件執行)'),
+            ['ui.toolboxes_3.edit_ctrl.set_not_move_select_object_apply',
                 'thSetNoAniF(cmds.ls(sl=True))', 'https://youtu.be/ORyOoqctG0M'],
-            [ThLanguage.tr('在物件周圍創建 joint (樣式1) — (直接執行)'),
+            ['ui.toolboxes_3.edit_ctrl.create_joint_around_object_style_1_direct_apply',
                 'ThFindVtxMaxDis(cmds.ls(sl=True,fl=True)).createF("anise")',
                 'https://youtu.be/Y9SH7H3SA1M'],
-            [ThLanguage.tr('在物件周圍創建 joint (樣式2) — (直接執行)'),
+            ['ui.toolboxes_3.edit_ctrl.create_joint_around_object_style_2_direct_apply',
                 'ThFindVtxMaxDis(cmds.ls(sl=True,fl=True)).createF()',
                 'https://youtu.be/QbZPUG4SP98'],
-            [ThLanguage.tr('篩選有數值的 transform — (選擇物件執行)'),
-                'thFilterTransformMoveF()', 'https://youtu.be/Y4z9rL8_HLc'], [ThLanguage.tr(
-                '複製控制器並連接屬性(連接) — (選擇物件執行)'),
+            ['ui.toolboxes_3.edit_ctrl.filter_transforms_with_values_select_object_appl',
+                'thFilterTransformMoveF()', 'https://youtu.be/Y4z9rL8_HLc'], ['ui.toolboxes_3.edit_ctrl.duplicate_controller_and_connect_attr_connection',
                 'ThDuplicateWithoutChildrenCon(cmds.ls(sl=True)).createConCtrlF(True,False)',
-                'https://youtu.be/L0clsh8novw'], [ThLanguage.tr(
-                '複製控制器並連接屬性(連接, 連動) — (選擇物件執行)'),
+                'https://youtu.be/L0clsh8novw'], ['ui.toolboxes_3.edit_ctrl.duplicate_controller_and_connect_attr_connection_2',
                 'ThDuplicateWithoutChildrenCon(cmds.ls(sl=True)).createConCtrlF(True,True)',
-                'https://youtu.be/UD59sPSK7dg'], [ThLanguage.tr(
-                '物件變換屬性添加權重設定 — (選擇物件執行，物件需要有父、子層級)'),
+                'https://youtu.be/UD59sPSK7dg'], ['ui.toolboxes_3.edit_ctrl.add_weight_settings_to_object_transformation_att',
                 'ThDuplicateObjConGrpWeight(cmds.ls(sl=True))', 'https://youtu.be/yiU-N5aJqjE'],
-            [ThLanguage.tr('分割屬性 — (選擇物件與屬性執行)'),
+            ['ui.toolboxes_3.edit_ctrl.split_attrs_select_objects_and_attrs_apply',
                 'ThSplitAttrData(mode="+")', 'https://youtu.be/NdrRwg1KJTw'],
-            [ThLanguage.tr('分割屬性權重 — (選擇物件與屬性執行)'),
+            ['ui.toolboxes_3.edit_ctrl.split_attrs_weights_select_objects_and_attrs_app',
                 'ThSplitAttrData(mode="*")', 'https://youtu.be/Wb5dQSqgkU8'],
-            [ThLanguage.tr('創建 in between 屬性(Soft) — (選擇物件與屬性執行)'),
+            ['ui.toolboxes_3.edit_ctrl.create_in_between_attrs_soft_select_object_and_a',
                 'ThCreateInBetweenAttr().softF()', 'https://youtu.be/SSoEFZlCqgM'],
-            [ThLanguage.tr('創建 in between 屬性(EX) — (選擇物件與屬性執行)'),
+            ['ui.toolboxes_3.edit_ctrl.create_in_between_attrs_ex_select_object_and_att',
                 'ThCreateInBetweenAttr().exF()', 'https://youtu.be/HDm0dbgw7R8'],
-            [ThLanguage.tr('根據父層級對物件重新排序 — (選擇物件列表執行)'),
+            ['ui.toolboxes_3.edit_ctrl.reorder_objects_based_on_parent_hierarchy_select',
                 'thSortByHierarchyF()', ''],
-            [ThLanguage.tr(
-                '將來源物件的屬性列表添加到目標物件，並用新增的屬性連接來源屬性 — (先選擇要添加屬性物件，後加選參考物件與屬性列表)'),
+            ['ui.toolboxes_3.edit_ctrl.add_source_attributes_to_the_target_and_connect',
                 'thCopyAndConnectAttributesF(cmds.ls(sl=True)[-1], thGetMainChannelBoxF(), cmds.ls(sl=True)[0])', ''],
-            [ThLanguage.tr('自定義屬性 float 轉為 int — (選擇物件與數性執行)'),
+            ['ui.toolboxes_3.edit_ctrl.convert_custom_float_attribute_to_int_select_obj',
                 'ThAttrTypeConverter.convertAttributesF(cmds.ls(sl=True), thGetMainChannelBoxF(), "int")', ''],
-            [ThLanguage.tr('自定義屬性 int 轉為 float — (選擇物件與數性執行)'),
+            ['ui.toolboxes_3.edit_ctrl.convert_custom_int_attribute_to_float_select_obj',
                 'ThAttrTypeConverter.convertAttributesF(cmds.ls(sl=True), thGetMainChannelBoxF(), "float")', ''],
-            [ThLanguage.tr('添加 lattice 對模型影響 — (選擇模型與 lattice 執行)'),
+            ['ui.toolboxes_3.edit_ctrl.add_lattice_to_model_select_model_and_lattice_ap',
                 'ThDeformEdit.selConnFfdGeoF(cmds.ls(sl=True), mode="add")', ''],
-            [ThLanguage.tr('移除 lattice 對模型影響 — (選擇模型與 lattice 執行)'),
+            ['ui.toolboxes_3.edit_ctrl.remove_lattice_to_model_select_model_and_lattice',
                 'ThDeformEdit.selConnFfdGeoF(cmds.ls(sl=True), mode="rm")', ''], ]
         for label in self.funcList:
-            self.funcComboBox.addItem(label[0])
+            addLabelItem(self.funcComboBox, label[0])
         self.funcComboBox.setInputMaxWidthF()
 
     def createCtrlF(self):
@@ -348,7 +340,7 @@ class ThUiToolBoxRotateOrder(ThUiToolBox):
         self.labelList.setInputMaxWidthF()
         layout1.addWidget(self.labelList, 40)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('選擇物件執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.rotate_order.select_obj_apply')
         button.clicked.connect(self.applyF)
         layout1.addWidget(button, 60)
 
@@ -379,7 +371,7 @@ class ThUiToolBoxRotateOrder(ThUiToolBox):
             except RuntimeError as err:
                 errorList.append([n, str(err)])
         if errorList:
-            cmds.warning('無法設定 rotateOrder: {}'.format(errorList))
+            cmds.warning(tr('ui.toolboxes_3.message.cannot_set_rotateorder').format(errorList))
         return errorList
 
     def applyF(self):
@@ -439,7 +431,7 @@ class ThUiToolBoxLimitInformation(ThUiToolBox):
         self.minCheckTx.stateChanged.connect(self.minDataTx.setEnabled)
         self.maxCheckTx.stateChanged.connect(self.maxDataTx.setEnabled)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.limit_information.apply')
         button.clicked.connect(lambda: self.applyF('tx'))
         layout3.addWidget(button, 20)
         #
@@ -470,7 +462,7 @@ class ThUiToolBoxLimitInformation(ThUiToolBox):
         self.minCheckTy.stateChanged.connect(self.minDataTy.setEnabled)
         self.maxCheckTy.stateChanged.connect(self.maxDataTy.setEnabled)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.limit_information.apply')
         button.clicked.connect(lambda: self.applyF('ty'))
         layout3.addWidget(button, 20)
         #
@@ -501,7 +493,7 @@ class ThUiToolBoxLimitInformation(ThUiToolBox):
         self.minCheckTz.stateChanged.connect(self.minDataTz.setEnabled)
         self.maxCheckTz.stateChanged.connect(self.maxDataTz.setEnabled)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.limit_information.apply')
         button.clicked.connect(lambda: self.applyF('tz'))
         layout3.addWidget(button, 20)
         #
@@ -550,7 +542,7 @@ class ThUiToolBoxLimitInformation(ThUiToolBox):
         self.minCheckRx.stateChanged.connect(self.minDataRx.setEnabled)
         self.maxCheckRx.stateChanged.connect(self.maxDataRx.setEnabled)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.limit_information.apply')
         button.clicked.connect(lambda: self.applyF('rx'))
         layout3.addWidget(button, 20)
         #
@@ -581,7 +573,7 @@ class ThUiToolBoxLimitInformation(ThUiToolBox):
         self.minCheckRy.stateChanged.connect(self.minDataRy.setEnabled)
         self.maxCheckRy.stateChanged.connect(self.maxDataRy.setEnabled)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.limit_information.apply')
         button.clicked.connect(lambda: self.applyF('ry'))
         layout3.addWidget(button, 20)
         #
@@ -612,7 +604,7 @@ class ThUiToolBoxLimitInformation(ThUiToolBox):
         self.minCheckRz.stateChanged.connect(self.minDataRz.setEnabled)
         self.maxCheckRz.stateChanged.connect(self.maxDataRz.setEnabled)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.limit_information.apply')
         button.clicked.connect(lambda: self.applyF('rz'))
         layout3.addWidget(button, 20)
         #
@@ -661,7 +653,7 @@ class ThUiToolBoxLimitInformation(ThUiToolBox):
         self.minCheckSx.stateChanged.connect(self.minDataSx.setEnabled)
         self.maxCheckSx.stateChanged.connect(self.maxDataSx.setEnabled)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.limit_information.apply')
         button.clicked.connect(lambda: self.applyF('sx'))
         layout3.addWidget(button, 20)
         #
@@ -692,7 +684,7 @@ class ThUiToolBoxLimitInformation(ThUiToolBox):
         self.minCheckSy.stateChanged.connect(self.minDataSy.setEnabled)
         self.maxCheckSy.stateChanged.connect(self.maxDataSy.setEnabled)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.limit_information.apply')
         button.clicked.connect(lambda: self.applyF('sy'))
         layout3.addWidget(button, 20)
         #
@@ -723,7 +715,7 @@ class ThUiToolBoxLimitInformation(ThUiToolBox):
         self.minCheckSz.stateChanged.connect(self.minDataSz.setEnabled)
         self.maxCheckSz.stateChanged.connect(self.maxDataSz.setEnabled)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.limit_information.apply')
         button.clicked.connect(lambda: self.applyF('sz'))
         layout3.addWidget(button, 20)
 
@@ -759,7 +751,7 @@ class ThUiToolBoxLimitInformation(ThUiToolBox):
 class ThUiToolUiCtrl(ThUiToolBox):
     def __init__(self, parent=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('手柄控制器'), check=check)
+            label_key='ui.toolboxes_3.ui_ctrl.joystick_controller', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         self.topBotton.addDemoF('https://youtu.be/qE89YIhwRcg')
         parent.addWidget(self)
@@ -783,7 +775,7 @@ class ThUiToolUiCtrl(ThUiToolBox):
         layout1.addLayout(layout2, 85)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('命名:'))
+        label = thTrLabelF('ui.toolboxes_3.ui_ctrl.name')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.lebel = QtWidgets.QLineEdit()
@@ -791,23 +783,23 @@ class ThUiToolUiCtrl(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.lebel)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('造型:'))
+        label = thTrLabelF('ui.toolboxes_3.ui_ctrl.style')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.style = ThUiComboBox()
-        self.styleList = [[ThLanguage.tr('十字型'), 'nine'], [ThLanguage.tr('六角形(上)'), 'six up'],
-            [ThLanguage.tr('六角形(下)'), 'six dn'], [ThLanguage.tr('六角形(左)'), 'six left'],
-            [ThLanguage.tr('六角形(右)'), 'six right'], [ThLanguage.tr('上下'), 'up dn'],
-            [ThLanguage.tr('左右'), 'left right'], [ThLanguage.tr('上'), 'up'],
-            [ThLanguage.tr('下'), 'dn'], [ThLanguage.tr('左'), 'left'],
-            [ThLanguage.tr('右'), 'right']]
+        self.styleList = [['ui.toolboxes_3.ui_ctrl.nine', 'nine'], ['ui.toolboxes_3.ui_ctrl.six_up', 'six up'],
+            ['ui.toolboxes_3.ui_ctrl.six_dn', 'six dn'], ['ui.toolboxes_3.ui_ctrl.six_left', 'six left'],
+            ['ui.toolboxes_3.ui_ctrl.six_right', 'six right'], ['ui.toolboxes_3.ui_ctrl.up_dn', 'up dn'],
+            ['ui.toolboxes_3.ui_ctrl.left_right', 'left right'], ['ui.toolboxes_3.ui_ctrl.up', 'up'],
+            ['ui.toolboxes_3.ui_ctrl.dn', 'dn'], ['ui.toolboxes_3.ui_ctrl.left', 'left'],
+            ['ui.toolboxes_3.ui_ctrl.right', 'right']]
         for n in self.styleList:
-            self.style.addItem(n[0])
+            addLabelItem(self.style, n[0])
         self.style.setInputMaxWidthF()
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.style)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('旋轉:'))
+        label = thTrLabelF('ui.toolboxes_3.ui_ctrl.rotate')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         layout3 = QtWidgets.QHBoxLayout()
@@ -824,7 +816,7 @@ class ThUiToolUiCtrl(ThUiToolBox):
         self.rotateZ = ThUiDoubleSpinBox(value_=0)
         layout3.addWidget(self.rotateZ)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.ui_ctrl.apply')
         button.clicked.connect(self.applyF)
         layout1.addWidget(button, 15)
 
@@ -864,7 +856,7 @@ class ThUiToolBoxHelpTxt(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('命名:'))
+        label = thTrLabelF('ui.toolboxes_3.help_txt.name')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.lebel = QtWidgets.QLineEdit()
@@ -872,14 +864,14 @@ class ThUiToolBoxHelpTxt(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.lebel)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('大小:'))
+        label = thTrLabelF('ui.toolboxes_3.help_txt.size')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.size = ThUiDoubleSpinBox(value_=1)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.size)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('旋轉:'))
+        label = thTrLabelF('ui.toolboxes_3.help_txt.rotate')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         layout3 = QtWidgets.QHBoxLayout()
@@ -897,7 +889,7 @@ class ThUiToolBoxHelpTxt(ThUiToolBox):
         layout3.addWidget(self.rotateZ)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('字形:'))
+        label = thTrLabelF('ui.toolboxes_3.help_txt.glyph')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.fontComboBox = ThUiFontComboBox()
@@ -908,7 +900,7 @@ class ThUiToolBoxHelpTxt(ThUiToolBox):
         self.centerPivot.setChecked(True)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.centerPivot)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('選擇物件執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.help_txt.select_obj_apply')
         button.clicked.connect(self.applyF)
         layout1.addWidget(button)
 
@@ -938,7 +930,7 @@ class ThUiBsFunc:
 class ThUiToolBoxBsToSkinWeight(ThUiToolBox, ThUiBsFunc):
     def __init__(self, parenr=None, check=False):
         super().__init__(
-            label=ThLanguage.tr('bs: bs 轉 skin 權重'), check=check)
+            label_key='ui.toolboxes_3.bs_to_skin_weight.bs_bs_to_skin_weight', check=check)
         self.topBotton.connShowOtherWinF(self.__class__)
         self.topBotton.addDemoF('https://youtu.be/FWoaAidRTio')
         parenr.addWidget(self)
@@ -962,7 +954,7 @@ class ThUiToolBoxBsToSkinWeight(ThUiToolBox, ThUiBsFunc):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('命名:*'))
+        label = thTrLabelF('ui.toolboxes_3.bs_to_skin_weight.name')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.addLabel = QtWidgets.QLineEdit()
@@ -970,14 +962,14 @@ class ThUiToolBoxBsToSkinWeight(ThUiToolBox, ThUiBsFunc):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.addLabel)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('輸出模型:'))
+        label = thTrLabelF('ui.toolboxes_3.bs_to_skin_weight.out_mesh')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.inputMesh = ThUiLineBox(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.inputMesh)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('輸出節點:'))
+        label = thTrLabelF('ui.toolboxes_3.bs_to_skin_weight.out_node')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.inputNode = ThUiLineBox(False)
@@ -985,20 +977,20 @@ class ThUiToolBoxBsToSkinWeight(ThUiToolBox, ThUiBsFunc):
         self.inputMesh.inputButton.clicked.connect(lambda: self.sbsInBsNodeF(self.inputNode, True))
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('輸出屬性列表:'))
+        label = thTrLabelF('ui.toolboxes_3.bs_to_skin_weight.out_attrs')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.attrList = ThUiLineBoxAttrList(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.attrList)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('主要骨骼:*'))
+        label = thTrLabelF('ui.toolboxes_3.bs_to_skin_weight.main_joint')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.mainJoint = ThUiLineBox(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.mainJoint)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.bs_to_skin_weight.apply')
         button.clicked.connect(self.applyF)
         layout1.addWidget(button)
 
@@ -1038,14 +1030,14 @@ class ThUiToolBoxCtrlBlendShape(ThUiToolBox, ThUiBsFunc):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('輸出模型:'))
+        label = thTrLabelF('ui.toolboxes_3.ctrl_blend_shape.out_mesh')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.inputMesh = ThUiLineBox(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.inputMesh)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('輸出節點:'))
+        label = thTrLabelF('ui.toolboxes_3.ctrl_blend_shape.out_node')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.inputNode = ThUiLineBox(False)
@@ -1053,7 +1045,7 @@ class ThUiToolBoxCtrlBlendShape(ThUiToolBox, ThUiBsFunc):
         self.inputMesh.inputButton.clicked.connect(lambda: self.sbsInBsNodeF(self.inputNode))
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('輸出屬性:'))
+        label = thTrLabelF('ui.toolboxes_3.ctrl_blend_shape.out_attr')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.getAttrModeList = [['add shape', 'addShape'], ['from shape editor', 'fromAttr']]
@@ -1070,7 +1062,7 @@ class ThUiToolBoxCtrlBlendShape(ThUiToolBox, ThUiBsFunc):
         line = ThUiSeparationLine('H')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
-        label = ThUiLabelAnnotation(ThLanguage.tr('* 選擇控制器執行'))
+        label = ThUiLabelAnnotation(tr_key='ui.toolboxes_3.ctrl_blend_shape.select_ctrl_apply')
         self.topBotton.addHelpTextF(label)
         layout1.addWidget(label)
         #
@@ -1079,15 +1071,15 @@ class ThUiToolBoxCtrlBlendShape(ThUiToolBox, ThUiBsFunc):
         layout2.setSpacing(2 * ThUiConfig.pxSize)
         layout1.addLayout(layout2)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('上左'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.ctrl_blend_shape.up_left')
         button.clicked.connect(lambda: self.applyF('upLeft'))
         layout2.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('上'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.ctrl_blend_shape.up')
         button.clicked.connect(lambda: self.applyF('up'))
         layout2.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('上右'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.ctrl_blend_shape.up_right')
         button.clicked.connect(lambda: self.applyF('upRight'))
         layout2.addWidget(button)
         #
@@ -1096,14 +1088,14 @@ class ThUiToolBoxCtrlBlendShape(ThUiToolBox, ThUiBsFunc):
         layout2.setSpacing(2 * ThUiConfig.pxSize)
         layout1.addLayout(layout2)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('左'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.ctrl_blend_shape.left')
         button.clicked.connect(lambda: self.applyF('left'))
         layout2.addWidget(button)
         #
         widget = QtWidgets.QWidget()
         layout2.addWidget(widget)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('右'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.ctrl_blend_shape.right')
         button.clicked.connect(lambda: self.applyF('right'))
         layout2.addWidget(button)
         #
@@ -1112,15 +1104,15 @@ class ThUiToolBoxCtrlBlendShape(ThUiToolBox, ThUiBsFunc):
         layout2.setSpacing(2 * ThUiConfig.pxSize)
         layout1.addLayout(layout2)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('下左'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.ctrl_blend_shape.down_left')
         button.clicked.connect(lambda: self.applyF('dnLeft'))
         layout2.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('下'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.ctrl_blend_shape.dn')
         button.clicked.connect(lambda: self.applyF('dn'))
         layout2.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('下右'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.ctrl_blend_shape.down_right')
         button.clicked.connect(lambda: self.applyF('dnRight'))
         layout2.addWidget(button)
 
@@ -1216,7 +1208,7 @@ class ThUiToolBoxCtrlToObject(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('命名:'))
+        label = thTrLabelF('ui.toolboxes_3.ctrl_to_object.name')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.addLabel = QtWidgets.QLineEdit()
@@ -1224,7 +1216,7 @@ class ThUiToolBoxCtrlToObject(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.addLabel)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('後綴:'))
+        label = thTrLabelF('ui.toolboxes_3.ctrl_to_object.suffix')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.suffix = QtWidgets.QLineEdit()
@@ -1232,13 +1224,13 @@ class ThUiToolBoxCtrlToObject(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.suffix)
         #
         fIndex += 1
-        self.ifUseObjectName = QtWidgets.QCheckBox(ThLanguage.tr('使用物件名稱做命名'))
+        self.ifUseObjectName = thTrCheckBoxF('ui.toolboxes_3.ctrl_to_object.use_obj_name_naming')
         self.ifUseObjectName.setChecked(False)
         self.ifUseObjectName.stateChanged.connect(self.setUseObjectNameUiF)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifUseObjectName)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('替換字符:'))
+        label = thTrLabelF('ui.toolboxes_3.ctrl_to_object.replace')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.replaceStr = QtWidgets.QLineEdit()
@@ -1251,17 +1243,17 @@ class ThUiToolBoxCtrlToObject(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制器造型:'))
+        label = thTrLabelF('ui.toolboxes_3.ctrl_to_object.ctrl_style')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.ctrlStyle = ThUiComboBox()
         for label in ThUiCtrlStyleListData.getCtrlStyleListF():
-            self.ctrlStyle.addItem(QtGui.QIcon(f"{TH_TOOLS_FILE_PATH}/files/icons/ctrl_{label[1]}.png"), label[0])
+            addLabelItem(self.ctrlStyle, label[0], icon=QtGui.QIcon(f"{TH_TOOLS_FILE_PATH}/files/icons/ctrl_{label[1]}.png"))
         self.ctrlStyle.setInputMaxWidthF()
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ctrlStyle)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制器方向:'))
+        label = thTrLabelF('ui.toolboxes_3.ctrl_to_object.ctrl_axial')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.ctrlAxialList = [['x', 'x'], ['y', 'y'], ['z', 'z']]
@@ -1273,7 +1265,7 @@ class ThUiToolBoxCtrlToObject(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制模式:'))
+        label = thTrLabelF('ui.toolboxes_3.ctrl_to_object.ctrl_mode')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.conMode = ThUiComboBox()
@@ -1287,7 +1279,7 @@ class ThUiToolBoxCtrlToObject(ThUiToolBox):
         #
         fIndex += 1
         self.conModeWidgetList = []
-        label = QtWidgets.QLabel(ThLanguage.tr('控制屬性:'))
+        label = thTrLabelF('ui.toolboxes_3.ctrl_to_object.ctrl_attr')
         self.conModeWidgetList.append(label)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
@@ -1306,7 +1298,7 @@ class ThUiToolBoxCtrlToObject(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('鎖定屬性:'))
+        label = thTrLabelF('ui.toolboxes_3.ctrl_to_object.lock_attr')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.lockAttr = ThUiCheckBox(
@@ -1318,21 +1310,21 @@ class ThUiToolBoxCtrlToObject(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
         fIndex += 1
-        self.ifMainGrp = QtWidgets.QCheckBox(ThLanguage.tr('創建主要 group'))
+        self.ifMainGrp = thTrCheckBoxF('ui.toolboxes_3.ctrl_to_object.create_main_grp')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifMainGrp)
         #
         fIndex += 1
-        self.ifCtrlFollowObj = QtWidgets.QCheckBox(ThLanguage.tr('控制器軸向與物件對齊'))
+        self.ifCtrlFollowObj = thTrCheckBoxF('ui.toolboxes_3.ctrl_to_object.ctrl_axis_align_with_obj')
         self.ifCtrlFollowObj.setChecked(True)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifCtrlFollowObj)
         #
         fIndex += 1
-        self.ifParent = QtWidgets.QCheckBox(ThLanguage.tr('建立 parent'))
+        self.ifParent = thTrCheckBoxF('ui.toolboxes_3.ctrl_to_object.create_parent')
         self.ifParent.setChecked(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifParent)
         #
         fIndex += 1
-        self.ifWeight = QtWidgets.QCheckBox(ThLanguage.tr('創建權重控制'))
+        self.ifWeight = thTrCheckBoxF('ui.toolboxes_3.ctrl_to_object.create_weight_ctrl')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifWeight)
         #
         fIndex += 1
@@ -1340,21 +1332,21 @@ class ThUiToolBoxCtrlToObject(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制器大小:'))
+        label = thTrLabelF('ui.toolboxes_3.ctrl_to_object.ctrl_size')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.ctrlSize = ThUiDoubleSpinBox(value_=1)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ctrlSize)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('新增群組數量:'))
+        label = thTrLabelF('ui.toolboxes_3.ctrl_to_object.grp_quantity')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.ctrlGrp = ThUiSpinBox(value_=3)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ctrlGrp)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制器顏色:'))
+        label = thTrLabelF('ui.toolboxes_3.ctrl_to_object.ctrl_color')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         layout3 = QtWidgets.QHBoxLayout()
@@ -1365,7 +1357,7 @@ class ThUiToolBoxCtrlToObject(ThUiToolBox):
         self.ctrlColor = ThUiSpinBox(value_=18)
         layout3.addWidget(self.ctrlColor, 40)
         #
-        self.ctrlColorButton = ThUiAppPushButton(ThLanguage.tr('顏色選擇器'))
+        self.ctrlColorButton = ThUiAppPushButton(tr_key='ui.toolboxes_3.ctrl_to_object.color_picker')
         layout3.addWidget(self.ctrlColorButton, 60)
         #
         fIndex += 1
@@ -1377,14 +1369,14 @@ class ThUiToolBoxCtrlToObject(ThUiToolBox):
         line = ThUiSeparationLine('H')
         layout1.addWidget(line)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('創建於選擇物件'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.ctrl_to_object.create_on_select_object')
         button.clicked.connect(lambda: self.applyF('one'))
         layout1.addWidget(button)
         #
         line = ThUiSeparationLine('H')
         layout1.addWidget(line)
         #
-        label = ThUiLabelAnnotation(ThLanguage.tr('* 創建於選擇物件的層級以下'))
+        label = ThUiLabelAnnotation(tr_key='ui.toolboxes_3.ctrl_to_object.create_below_level_of_select_object')
         layout1.addWidget(label)
         #
         layout2 = QtWidgets.QHBoxLayout()
@@ -1392,18 +1384,18 @@ class ThUiToolBoxCtrlToObject(ThUiToolBox):
         layout2.setSpacing(2 * ThUiConfig.pxSize)
         layout1.addLayout(layout2)
         #
-        self.isExcludeLastBone = QtWidgets.QCheckBox(ThLanguage.tr('排除最後一根骨骼'))
+        self.isExcludeLastBone = thTrCheckBoxF('ui.toolboxes_3.ctrl_to_object.exclude_last_bone')
         self.isExcludeLastBone.setChecked(False)
         layout2.addWidget(self.isExcludeLastBone, 65)
         #
         line = ThUiSeparationLine('V')
         layout2.addWidget(line)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.ctrl_to_object.apply')
         button.clicked.connect(lambda: self.applyF('batch'))
         layout2.addWidget(button, 35)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('{ 編輯當前創建內容 }'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_3.ctrl_to_object.edit_current_creation')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -1422,7 +1414,7 @@ class ThUiToolBoxCtrlToObject(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('選擇:'))
+        label = thTrLabelF('ui.toolboxes_3.ctrl_to_object.select')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         layout3 = QtWidgets.QHBoxLayout()
@@ -1430,19 +1422,19 @@ class ThUiToolBoxCtrlToObject(ThUiToolBox):
         layout3.setSpacing(2 * ThUiConfig.pxSize)
         layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('物件'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.ctrl_to_object.obj')
         button.clicked.connect(self.selectObjF)
         layout3.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('控制器'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.ctrl_to_object.ctrl')
         button.clicked.connect(self.selectCtrlF)
         layout3.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('轉換為頂點'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.ctrl_to_object.to_vertex')
         button.clicked.connect(self.toVtxF)
         layout3.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('建立 parent(直接執行)'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.ctrl_to_object.create_parent_direct_apply')
         button.clicked.connect(self.parentCtrlF)
         layout1.addWidget(button)
 
@@ -1560,7 +1552,7 @@ class ThUiToolBoxObjToCtrl(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('命名:'))
+        label = thTrLabelF('ui.toolboxes_3.obj_to_ctrl.name')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.addLabel = QtWidgets.QLineEdit()
@@ -1568,29 +1560,29 @@ class ThUiToolBoxObjToCtrl(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.addLabel)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('定位器:'))
+        label = thTrLabelF('ui.toolboxes_3.obj_to_ctrl.locator')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.locator = ThUiLineBoxList(ifShowHideButton=False, flatten=True)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.locator)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('旋轉控制器:*'))
+        label = thTrLabelF('ui.toolboxes_3.obj_to_ctrl.rotate_ctrl')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.rotateCtrl = ThUiLineBox(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.rotateCtrl)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('創建模式:'))
+        label = thTrLabelF('ui.toolboxes_3.obj_to_ctrl.create_mode')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.createMode = ThUiComboBox()
-        self.createModeList = [[ThLanguage.tr('控制器'), 'ctrl'],
-            [ThLanguage.tr('鎖定位移的控制器'), 'ctrl follow'],
-            [ThLanguage.tr('只有定位器'), 'not']]
+        self.createModeList = [['ui.toolboxes_3.obj_to_ctrl.ctrl', 'ctrl'],
+            ['ui.toolboxes_3.obj_to_ctrl.lock_move_ctrl', 'ctrl follow'],
+            ['ui.toolboxes_3.obj_to_ctrl.locator_only', 'not']]
         for label in self.createModeList:
-            self.createMode.addItem(label[0])
+            addLabelItem(self.createMode, label[0])
         self.createMode.setInputMaxWidthF()
         self.createMode.activated.connect(self.setCreateModeUiF)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.createMode)
@@ -1610,17 +1602,17 @@ class ThUiToolBoxObjToCtrl(ThUiToolBox):
         self.createModeWidgets.setLayout(layout2_1)
         #
         fIndex_1 += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制器造型:'))
+        label = thTrLabelF('ui.toolboxes_3.obj_to_ctrl.ctrl_style')
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
         # w
         self.ctrlStyle = ThUiComboBox()
         for label in ThUiCtrlStyleListData.getCtrlStyleListF():
-            self.ctrlStyle.addItem(QtGui.QIcon(f"{TH_TOOLS_FILE_PATH}/files/icons/ctrl_{label[1]}.png"), label[0])
+            addLabelItem(self.ctrlStyle, label[0], icon=QtGui.QIcon(f"{TH_TOOLS_FILE_PATH}/files/icons/ctrl_{label[1]}.png"))
         self.ctrlStyle.setInputMaxWidthF()
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.ctrlStyle)
         #
         fIndex_1 += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制器方向:'))
+        label = thTrLabelF('ui.toolboxes_3.obj_to_ctrl.ctrl_axial')
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.ctrlAxialList = [['x', 'x'], ['y', 'y'], ['z', 'z']]
@@ -1628,21 +1620,21 @@ class ThUiToolBoxObjToCtrl(ThUiToolBox):
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.ctrlAxial)
         #
         fIndex_1 += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制器大小:'))
+        label = thTrLabelF('ui.toolboxes_3.obj_to_ctrl.ctrl_size')
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.ctrlSize = ThUiDoubleSpinBox(value_=1)
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.ctrlSize)
         #
         fIndex_1 += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制器層級數:'))
+        label = thTrLabelF('ui.toolboxes_3.obj_to_ctrl.ctrl_layer_quantity')
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.ctrlGrpLayrt = ThUiSpinBox(value_=3)
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.ctrlGrpLayrt)
         #
         fIndex_1 += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制器顏色:'))
+        label = thTrLabelF('ui.toolboxes_3.obj_to_ctrl.ctrl_color')
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
         #
         layout3_1 = QtWidgets.QHBoxLayout()
@@ -1653,7 +1645,7 @@ class ThUiToolBoxObjToCtrl(ThUiToolBox):
         self.ctrlColor = ThUiSpinBox(value_=18)
         layout3_1.addWidget(self.ctrlColor, 40)
         #
-        self.ctrlColorButton = ThUiAppPushButton(ThLanguage.tr('顏色選擇器'))
+        self.ctrlColorButton = ThUiAppPushButton(tr_key='ui.toolboxes_3.obj_to_ctrl.color_picker')
         layout3_1.addWidget(self.ctrlColorButton, 60)
         #
         fIndex_1 += 1
@@ -1663,7 +1655,7 @@ class ThUiToolBoxObjToCtrl(ThUiToolBox):
         self.ctrlColorButton.clicked.connect(self.setCtrlColorButtonF)
         #
         fIndex += 1
-        self.ifMeshLoc = QtWidgets.QCheckBox(ThLanguage.tr('創建三角模型定位器'))
+        self.ifMeshLoc = thTrCheckBoxF('ui.toolboxes_3.obj_to_ctrl.create_triangle_loc')
         self.ifMeshLoc.setChecked(True)
         self.ifMeshLoc.stateChanged.connect(lambda n: self.ifMeshLocWidgets.setHidden(not n))
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifMeshLoc)
@@ -1682,7 +1674,7 @@ class ThUiToolBoxObjToCtrl(ThUiToolBox):
         self.ifMeshLocWidgets.setLayout(layout2_1)
         #
         fIndex_1 += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制模式:'))
+        label = thTrLabelF('ui.toolboxes_3.obj_to_ctrl.ctrl_mode')
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.meshLocConMode = ThUiComboBox()
@@ -1694,14 +1686,14 @@ class ThUiToolBoxObjToCtrl(ThUiToolBox):
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.meshLocConMode)
         #
         fIndex_1 += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制輸入:*'))
+        label = thTrLabelF('ui.toolboxes_3.obj_to_ctrl.control_inp')
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.meshLocFollowOut = ThUiLineBox(False)
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.meshLocFollowOut)
         #
         fIndex_1 += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('定位器方向:'))
+        label = thTrLabelF('ui.toolboxes_3.obj_to_ctrl.loc_axial')
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.meshLocAxialList = [['x', 'x'], ['y', 'y'], ['z', 'z']]
@@ -1709,14 +1701,14 @@ class ThUiToolBoxObjToCtrl(ThUiToolBox):
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.meshLocAxial)
         #
         fIndex_1 += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('定位器大小:'))
+        label = thTrLabelF('ui.toolboxes_3.obj_to_ctrl.loc_size')
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.meshLocSize = ThUiDoubleSpinBox(value_=1)
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.meshLocSize)
         #
         fIndex_1 += 1
-        self.testLocSizeBtn = ThUiAppPushButton(ThLanguage.tr('測試定位器大小'))
+        self.testLocSizeBtn = ThUiAppPushButton(tr_key='ui.toolboxes_3.obj_to_ctrl.test_loc_size')
         self.testLocSizeBtn.clicked.connect(self.testLocSizeF)
         layout2_1.setWidget(fIndex_1, QtWidgets.QFormLayout.FieldRole, self.testLocSizeBtn)
         #
@@ -1725,18 +1717,18 @@ class ThUiToolBoxObjToCtrl(ThUiToolBox):
         layout2.setSpacing(2 * ThUiConfig.pxSize)
         layout1.addLayout(layout2)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.obj_to_ctrl.apply')
         button.clicked.connect(self.applyF)
         layout2.addWidget(button)
         #
         line = ThUiSeparationLine('V')
         layout2.addWidget(line)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('contrain'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.obj_to_ctrl.contrain')
         button.clicked.connect(self.applyContrainF)
         layout2.addWidget(button)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('{ 編輯當前創建內容 }'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_3.obj_to_ctrl.edit_current_creation')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -1755,7 +1747,7 @@ class ThUiToolBoxObjToCtrl(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('選擇:'))
+        label = thTrLabelF('ui.toolboxes_3.obj_to_ctrl.select')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         layout3 = QtWidgets.QHBoxLayout()
@@ -1767,11 +1759,11 @@ class ThUiToolBoxObjToCtrl(ThUiToolBox):
         button.clicked.connect(self.selectFollicleF)
         layout3.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('控制器'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.obj_to_ctrl.ctrl')
         button.clicked.connect(self.selectCtrlF)
         layout3.addWidget(button)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('{ 統一權重 }'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_3.obj_to_ctrl.uniform_weight')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -1783,11 +1775,11 @@ class ThUiToolBoxObjToCtrl(ThUiToolBox):
         layout1.setSpacing(2 * ThUiConfig.pxSize)
         grpBox.setLayout(layout1)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('選擇三角定位器執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.obj_to_ctrl.select_triangle_loc_apply')
         button.clicked.connect(thDoUndoF(thGetSysMessageF(lambda: ThVtxLocator().uniteWightF(cmds.ls(sl=True)))))
         layout1.addWidget(button)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('{ 重新設定 UV 座標 }'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_3.obj_to_ctrl.reset_uv_coordinates')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -1812,11 +1804,11 @@ class ThUiToolBoxObjToCtrl(ThUiToolBox):
         self.rePosFollicleList = ThUiLineBoxList()
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.rePosFollicleList)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('選擇三角定位器執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.obj_to_ctrl.select_triangle_loc_apply')
         button.clicked.connect(self.rePosApplyF)
         layout1.addWidget(button)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('{ Create Vl Scale Cluster }'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_3.obj_to_ctrl.create_vl_scale_cluster')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -1828,7 +1820,7 @@ class ThUiToolBoxObjToCtrl(ThUiToolBox):
         layout1.setSpacing(2 * ThUiConfig.pxSize)
         grpBox.setLayout(layout1)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('選擇 vl 模型執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.obj_to_ctrl.select_a_vl_model_to_run')
         button.clicked.connect(self.vlScaleClusterF)
         layout1.addWidget(button)
 
@@ -1842,10 +1834,10 @@ class ThUiToolBoxObjToCtrl(ThUiToolBox):
     def testLocSizeF(self):
         sData = ThVtxLocator().testCreateVlF()
         if sData:
-            self.testLocSizeBtn.setText(ThLanguage.tr('測試定位器大小'))
+            setKeyText(self.testLocSizeBtn, 'ui.toolboxes_3.obj_to_ctrl.test_loc_size', 'text')
             self.meshLocSize.setValue(sData)
         else:
-            self.testLocSizeBtn.setText(ThLanguage.tr('return'))
+            setKeyText(self.testLocSizeBtn, 'ui.toolboxes_3.obj_to_ctrl.return', 'text')
 
     @thDoUndoF
     @thGetSysMessageF
@@ -1929,7 +1921,7 @@ class ThUiToolBoxDrivenKeySys(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制器與屬性:'))
+        label = thTrLabelF('ui.toolboxes_3.driven_key_sys.ctrl_and_attr')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.ctrlAttr = ThUiLineBoxObjAttr(True)
@@ -1963,7 +1955,7 @@ class ThUiToolBoxDrivenKeySys(ThUiToolBox):
         layout3.addWidget(button)
         #
         fIndex += 1
-        self.isAutoReadData = QtWidgets.QCheckBox(ThLanguage.tr('auto read data'))
+        self.isAutoReadData = thTrCheckBoxF('ui.toolboxes_3.driven_key_sys.auto_read_data')
         self.isAutoReadData.setChecked(True)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.isAutoReadData)
         #
@@ -1972,14 +1964,14 @@ class ThUiToolBoxDrivenKeySys(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('輸出列表:*'))
+        label = thTrLabelF('ui.toolboxes_3.driven_key_sys.out_list')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.inpList = ThUiLineBoxList(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.inpList)
         #
         fIndex += 1
-        button = ThUiAppPushButton(ThLanguage.tr('讀取存檔'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.driven_key_sys.read_data')
         button.clicked.connect(self.getSysF)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, button)
         #
@@ -1988,7 +1980,7 @@ class ThUiToolBoxDrivenKeySys(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('輸出屬性列表:'))
+        label = thTrLabelF('ui.toolboxes_3.driven_key_sys.out_attrs')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.attrList = ThUiLineBoxAttrList(False)
@@ -2000,13 +1992,13 @@ class ThUiToolBoxDrivenKeySys(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
         fIndex += 1
-        self.ifGrp = QtWidgets.QCheckBox(ThLanguage.tr('創建 group'))
+        self.ifGrp = thTrCheckBoxF('ui.toolboxes_3.driven_key_sys.create_group')
         self.ifGrp.setChecked(True)
         self.ifGrp.stateChanged.connect(self.setIfReGrpF)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifGrp)
         #
         fIndex += 1
-        self.ifReGrp = QtWidgets.QCheckBox(ThLanguage.tr('以控制器名稱做前綴'))
+        self.ifReGrp = thTrCheckBoxF('ui.toolboxes_3.driven_key_sys.prefix_with_ctrl_name')
         self.ifReGrp.setChecked(True)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifReGrp)
         #
@@ -2014,11 +2006,11 @@ class ThUiToolBoxDrivenKeySys(ThUiToolBox):
         line = ThUiSeparationLine('H')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.driven_key_sys.apply')
         button.clicked.connect(self.applyF)
         layout1.addWidget(button)
         #
-        grpBox = QtWidgets.QGroupBox(ThLanguage.tr('{ 編輯系統 }'))
+        grpBox = thTrGroupBoxF('ui.toolboxes_3.driven_key_sys.edit_system')
         self.layout.addWidget(grpBox)
         #
         layout1 = QtWidgets.QVBoxLayout()
@@ -2037,10 +2029,10 @@ class ThUiToolBoxDrivenKeySys(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('選擇:'))
+        label = thTrLabelF('ui.toolboxes_3.driven_key_sys.select')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('輸出列表的 group'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.driven_key_sys.out_list_group')
         button.clicked.connect(self.selGrpF)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, button)
         #
@@ -2050,11 +2042,11 @@ class ThUiToolBoxDrivenKeySys(ThUiToolBox):
         layout3.setSpacing(2 * ThUiConfig.pxSize)
         layout2.setLayout(fIndex, QtWidgets.QFormLayout.FieldRole, layout3)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('全部 ctrl'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.driven_key_sys.all_ctrl')
         button.clicked.connect(self.selCtrlAllF)
         layout3.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('全部 group'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.driven_key_sys.all_group')
         button.clicked.connect(self.selGrpAllF)
         layout3.addWidget(button)
         #
@@ -2063,7 +2055,7 @@ class ThUiToolBoxDrivenKeySys(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('縮放值/ 列表:*'))
+        label = thTrLabelF('ui.toolboxes_3.driven_key_sys.scale_list')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         layout3 = QtWidgets.QHBoxLayout()
@@ -2078,7 +2070,7 @@ class ThUiToolBoxDrivenKeySys(ThUiToolBox):
         layout3.addWidget(self.scaleList)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('編輯 KEY:'))
+        label = thTrLabelF('ui.toolboxes_3.driven_key_sys.edit_key')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         layout3 = QtWidgets.QHBoxLayout()
@@ -2105,7 +2097,7 @@ class ThUiToolBoxDrivenKeySys(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('重命名控制器:'))
+        label = thTrLabelF('ui.toolboxes_3.driven_key_sys.rename_ctrl')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         layout3 = QtWidgets.QHBoxLayout()
@@ -2116,7 +2108,7 @@ class ThUiToolBoxDrivenKeySys(ThUiToolBox):
         self.editRename = QtWidgets.QLineEdit()
         layout3.addWidget(self.editRename, 80)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.driven_key_sys.apply')
         button.clicked.connect(self.renameF)
         layout3.addWidget(button, 20)
         #
@@ -2125,10 +2117,10 @@ class ThUiToolBoxDrivenKeySys(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.SpanningRole, line)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('刪除:'))
+        label = thTrLabelF('ui.toolboxes_3.driven_key_sys.delete')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('選擇物件執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.driven_key_sys.select_obj_apply')
         button.clicked.connect(self.deleteF)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, button)
         #
@@ -2140,15 +2132,15 @@ class ThUiToolBoxDrivenKeySys(ThUiToolBox):
         layout2.setSpacing(2 * ThUiConfig.pxSize)
         layout1.addLayout(layout2)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('選擇系統節點'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.driven_key_sys.select_sys_node')
         button.clicked.connect(self.selSysF)
         layout2.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('刪除工具'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.driven_key_sys.delete_tool')
         button.clicked.connect(self.deleteToolF)
         layout2.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('更新數據'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.driven_key_sys.update')
         button.clicked.connect(lambda: ThDrivenKeySystem().reDataF())
         layout2.addWidget(button)
         #
@@ -2160,15 +2152,15 @@ class ThUiToolBoxDrivenKeySys(ThUiToolBox):
         layout2.setSpacing(2 * ThUiConfig.pxSize)
         layout1.addLayout(layout2)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('優先選擇\n手柄工具'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.driven_key_sys.preferred_handle_tool')
         button.clicked.connect(self.handlesF)
         layout2.addWidget(button, 30)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('動畫曲線\n編輯器'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.driven_key_sys.anim_curve_editor')
         button.clicked.connect(cmds.GraphEditor)
         layout2.addWidget(button, 30)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('刪除\n靜態的 key'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.driven_key_sys.delete_static_key')
         button.clicked.connect(self.delUnitlessF)
         layout2.addWidget(button, 40)
         #
@@ -2182,15 +2174,15 @@ class ThUiToolBoxDrivenKeySys(ThUiToolBox):
         #
         self.filePath = None
         #
-        button = ThUiAppPushButton(ThLanguage.tr('存檔'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.driven_key_sys.save')
         button.clicked.connect(self.saveF)
         layout2.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('加載'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.driven_key_sys.load')
         button.clicked.connect(self.loadF)
         layout2.addWidget(button)
         #
-        button = ThUiAppPushButton(ThLanguage.tr('打開路徑'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.driven_key_sys.open_path')
         button.clicked.connect(self.openPathF)
         layout2.addWidget(button)
 
@@ -2407,28 +2399,28 @@ class ThUiToolBoxAnimToDrivenKey(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('控制器與屬性:'))
+        label = thTrLabelF('ui.toolboxes_3.anim_to_driven_key.ctrl_and_attr')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.ctrlAttr = ThUiLineBoxObjAttr()
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ctrlAttr)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('輸出列表:'))
+        label = thTrLabelF('ui.toolboxes_3.anim_to_driven_key.out_list')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.objList = ThUiLineBoxList(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.objList)
         #
         fIndex += 1
-        label = QtWidgets.QLabel(ThLanguage.tr('輸出屬性列表:*'))
+        label = thTrLabelF('ui.toolboxes_3.anim_to_driven_key.out_attrs')
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.objAttrList = ThUiLineBoxAttrList(False)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.objAttrList)
         #
         fIndex += 1
-        self.ifMyRange = QtWidgets.QCheckBox(ThLanguage.tr('自訂時間範圍'))
+        self.ifMyRange = thTrCheckBoxF('ui.toolboxes_3.anim_to_driven_key.custom_time_range')
         self.ifMyRange.setChecked(True)
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.ifMyRange)
         #
@@ -2437,7 +2429,7 @@ class ThUiToolBoxAnimToDrivenKey(ThUiToolBox):
         layout2.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.timeRange)
         self.ifMyRange.stateChanged.connect(lambda n: self.timeRange.setHidden(not n))
         #
-        button = ThUiAppPushButton(ThLanguage.tr('執行'))
+        button = ThUiAppPushButton(tr_key='ui.toolboxes_3.anim_to_driven_key.apply')
         button.clicked.connect(self.applyF)
         layout1.addWidget(button)
 

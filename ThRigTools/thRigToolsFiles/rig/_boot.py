@@ -57,6 +57,34 @@ except ImportError:  # pragma: no cover - Maya 2024 及以前
     from PySide2 import QtGui, QtCore, QtWidgets
     from shiboken2 import wrapInstance
 
+# 集中式 i18n（方案 B）：所有 rig 模組透過 _boot 星號匯入取得同一組 API
+from ..i18n import (
+    ThI18n,
+    tr,
+    bindText,
+    setKeyText,
+    bindCallback,
+    unbindWidget,
+    addTrItem,
+    addLabelItem,
+    isTrKeyF,
+    setItemKeyText,
+    registerTrWidget,
+    thTrWidgetF,
+    thTrLabelF,
+    thTrGroupBoxF,
+    thTrCheckBoxF,
+    thTrRadioButtonF,
+    thTrListItemF,
+    validateCatalogsF,
+    loadCatalogF,
+    extractPlaceholdersF,
+    SUPPORTED_LANGUAGES,
+    DEFAULT_LANGUAGE,
+    catalogDirF,
+    normalizeLanguageF,
+)
+
 # ————————————————————————————————————————————————————————————————————————————————
 # __init__
 
@@ -98,7 +126,7 @@ def thGetSysMessageF(func=None, *, uiName='ThUiMain'):
                 htmlText = f'<span style="color: rgb(140,200,110); white-space: pre-wrap;">{stdoutMessage}</span>'
         #
         if not htmlText:
-            successText = f'{func.__name__} -> 執行完成！'
+            successText = tr('rig.boot.message.execution_complete', p0=func.__name__)
             htmlText = f'<span style="color: rgb(140,200,110);">{successText}</span>'
         #
         currentTime = datetime.datetime.now().strftime("%H:%M:%S")
@@ -119,10 +147,10 @@ def thGetSysMessageF(func=None, *, uiName='ThUiMain'):
                 scrollBar.setValue(scrollBar.maximum())
             else:
                 if not targetUi:
-                    print(f"[Log 輸出錯誤]: 在模組中找不到指定的 UI 名稱 -> {uiName}")
+                    print(f"{tr('rig.boot.message.log_error_specified_ui_name_not_found_in')}{uiName}")
                 # else: UI 未開啟，不輸出錯誤
         except Exception as exceptionErr:
-            print(f"[Log 輸出錯誤]: {exceptionErr}")
+            print(f"{tr('rig.boot.message.log_error')}{exceptionErr}")
         #
         return ret
 

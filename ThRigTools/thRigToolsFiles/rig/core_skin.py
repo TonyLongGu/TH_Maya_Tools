@@ -38,7 +38,7 @@ class ThSimplifyPolyDoSkin:
 
     def simplifyF(self):
         if cmds.objExists(self.system):
-            cmds.warning(ThLanguage.tr('請先刪除 data 再執行!'))
+            cmds.warning(tr('rig.core_skin.th_simplify_poly_do_skin.please_delete_data_before_apply'))
             return
         #
         self.select = cmds.polyListComponentConversion(self.select, tv=True)
@@ -66,10 +66,10 @@ class ThSimplifyPolyDoSkin:
         if not self.data:
             return
         if not cmds.objExists(self.data['mesh']):
-            cmds.warning(ThLanguage.tr('局部模型不存在!'))
+            cmds.warning(tr('rig.core_skin.th_simplify_poly_do_skin.local_model_does_not_exist'))
             return
         if not cmds.objExists(self.data['base']):
-            cmds.warning(ThLanguage.tr('base 模型不存在!'))
+            cmds.warning(tr('rig.core_skin.th_simplify_poly_do_skin.the_base_model_does_not_exist'))
             return
         # 複製新模型
         newMesh = cmds.duplicate(self.data['base'], rr=True)[0]
@@ -492,7 +492,7 @@ class ThSoftToSkin:
                 self._setOm2F(self.joint)
                 self.cwa.setWeightDataF()
             except RuntimeError:
-                cmds.warning(ThLanguage.tr('對象與此方法不兼容!'))
+                cmds.warning(tr('rig.core_skin.th_soft_to_skin.object_is_not_compatible_with_this_method'))
         else:
             self._setF(self.joint)
         cmds.select(self.joint, r=True)
@@ -588,7 +588,7 @@ class ThReconstructionParentOld:
         if repeatList:
             cmds.select(repeatList, r=True)
             cmds.warning(
-                ThLanguage.tr('程序未執行，選擇物件中包含重複名稱!'))
+                tr('rig.core_skin.th_reconstruction_parent_old.program_not_apply_select_object_contains_duplica'))
             return
         # 獲取 list_ 父物件
         dataList = []
@@ -924,7 +924,7 @@ class ThCopySkinAndWeight:
         refUv = cmds.polyUVSet(self.refList, q=True, cuv=True)
         objUv = cmds.polyUVSet(self.objList, q=True, cuv=True)
         if self.refSize > 1 and self.objSize == 1:
-            sys.stdout.write(ThLanguage.tr('無法使用此模式!'))
+            sys.stdout.write(tr('rig.core_skin.th_copy_skin_and_weight.this_mode_cannot_be_used'))
             return
         if self.refSize == self.objSize:
             for i, obj in enumerate(self.objList):

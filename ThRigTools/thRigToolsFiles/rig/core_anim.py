@@ -494,7 +494,7 @@ class ThLiveLinkFace:
         #
         if not cmds.objExists(f'{cls.namespace}ARKIT_ctrl_grp'):
             cmds.warning(
-                ThLanguage.tr('場景中找不到控制器，請確認 "命名空間" 輸入是否正確!'))
+                tr('rig.core_anim.th_live_link_face.controller_not_found_in_the_scene_please_make_su'))
             return
         #
         if not cmds.play(q=True, st=True):
@@ -543,7 +543,7 @@ class ThLiveLinkFace:
         #
         if not cmds.objExists(f'{cls.namespace}ARKIT_ctrl_grp'):
             cmds.warning(
-                ThLanguage.tr('場景中找不到控制器，請確認 "命名空間" 輸入是否正確!'))
+                tr('rig.core_anim.th_live_link_face.controller_not_found_in_the_scene_please_make_su'))
             return False
         # 重入安全：先收掉既有連線，不留第二條執行緒
         cls._stopThreadF()
@@ -585,7 +585,7 @@ class ThLiveLinkFace:
             sock.settimeout(cls._pollSec)
         except OSError as error:
             sock.close()
-            cmds.warning(ThLanguage.tr('無法綁定連接埠 {}: {}').format(cls.port, error))
+            cmds.warning(tr('rig.core_anim.th_live_link_face.cannot_bind_port_format', p0=cls.port, p1=error))
             return False
         cls.serverSocket = sock
         return True
@@ -612,8 +612,7 @@ class ThLiveLinkFace:
         if thread.is_alive():
             thread.join(cls._joinTimeoutSec)
             if thread.is_alive():
-                cmds.warning(ThLanguage.tr('LiveLink 執行緒未在 {} 秒內結束').format(
-                    cls._joinTimeoutSec))
+                cmds.warning(tr('rig.core_anim.th_live_link_face.livelink_thread_did_not_finish_within_seconds_format', p0=cls._joinTimeoutSec))
 
     @classmethod
     def _startThreadF(cls):
@@ -655,12 +654,12 @@ class ThLiveLinkFace:
                     payload = sock.recvfrom(1024)[0]
                 except socket.timeout:
                     if not warned and time.time() - lastDataTime >= cls._idleWarnSec:
-                        cmds.warning(ThLanguage.tr('超時內未收到數據!'))
+                        cmds.warning(tr('rig.core_anim.th_live_link_face.no_data_received_within_the_timeout'))
                         warned = True
                     continue
                 except OSError as error:
                     if cls.isApp:  # stop 時主動關 socket 不算錯誤
-                        cmds.warning(ThLanguage.tr('讀取 LiveLink 資料失敗: {}').format(error))
+                        cmds.warning(tr('rig.core_anim.th_live_link_face.failed_to_read_livelink_data_format', p0=error))
                     break
                 arkitData = cls.parsePacketF(payload)
                 if arkitData is None:  # 壞包直接丟掉，連線繼續
@@ -716,7 +715,7 @@ class ThLiveLinkFace:
         cls.namespace = namespace
         if not cmds.objExists(f'{cls.namespace}ARKIT_ctrl_grp'):
             cmds.warning(
-                ThLanguage.tr('場景中找不到控制器，請確認 "命名空間" 輸入是否正確!'))
+                tr('rig.core_anim.th_live_link_face.controller_not_found_in_the_scene_please_make_su'))
             return
         if not cls.animData:
             return
@@ -737,7 +736,7 @@ class ThLiveLinkFace:
         cls.namespace = namespace
         if not cmds.objExists(f'{cls.namespace}ARKIT_ctrl_grp'):
             cmds.warning(
-                ThLanguage.tr('場景中找不到控制器，請確認 "命名空間" 輸入是否正確!'))
+                tr('rig.core_anim.th_live_link_face.controller_not_found_in_the_scene_please_make_su'))
             return
         gsd = ThGrpSaveData(f'{cls.namespace}ARKIT_ctrl_grp')
         data = gsd.getF()
@@ -799,7 +798,7 @@ class ThLiveLinkFace:
             try:
                 om2.MMessage.removeCallback(cls.callbackId)
             except Exception as error:  # noqa: BLE001 回調可能已被 Maya 清掉
-                cmds.warning(ThLanguage.tr('移除 LiveLink 回調失敗: {}').format(error))
+                cmds.warning(tr('rig.core_anim.th_live_link_face.failed_to_remove_livelink_callback_format', p0=error))
             cls.callbackId = None
         cls._stopThreadF()
         #
@@ -807,7 +806,7 @@ class ThLiveLinkFace:
             cmds.play(st=False)
         if not cmds.objExists(f'{cls.namespace}ARKIT_ctrl_grp'):
             cmds.warning(
-                ThLanguage.tr('場景中找不到控制器，請確認 "命名空間" 輸入是否正確!'))
+                tr('rig.core_anim.th_live_link_face.controller_not_found_in_the_scene_please_make_su'))
             return
         # 恢復連線
         ThDisconnectConnect('ThLiveLinkFace_data').switchF()
@@ -1083,8 +1082,7 @@ class ThArkitCustomFace(ThEditArkit):
         """保存控制器數據"""
         if not cmds.objExists(f'{self.namespace}{self.iphoneSys}'):
             cmds.warning(
-                ThLanguage.tr(
-                    '1.場景中找不到控制器; 2.該功能無法在 reference 下使用'))
+                tr('rig.core_anim.th_arkit_custom_face.1_the_controller_cannot_be_found_in_the_scene_2'))
             return
         # 調整時間軸
         cmds.currentUnit(time='ntsc')
@@ -1138,8 +1136,7 @@ class ThArkitCustomFace(ThEditArkit):
         """表情 frame 到 ctrl"""
         if not cmds.objExists(f'{self.namespace}{self.iphoneSys}'):
             cmds.warning(
-                ThLanguage.tr(
-                    '1.場景中找不到控制器; 2.該功能無法在 reference 下使用'))
+                tr('rig.core_anim.th_arkit_custom_face.1_the_controller_cannot_be_found_in_the_scene_2'))
             return
         self.modifyConnectModeBsF('off')  # 斷開 BS
         # 使用 DG 評估模式
@@ -1230,8 +1227,7 @@ class ThArkitCustomFace(ThEditArkit):
         """刪除 key"""
         if not cmds.objExists(f'{self.namespace}{self.iphoneSys}'):
             cmds.warning(
-                ThLanguage.tr(
-                    '1.場景中找不到控制器; 2.該功能無法在 reference 下使用'))
+                tr('rig.core_anim.th_arkit_custom_face.1_the_controller_cannot_be_found_in_the_scene_2'))
             return
         if not self.data:
             return
@@ -1326,8 +1322,7 @@ class ThArkitCustomFace(ThEditArkit):
     def openArkitFileF(self):
         if not cmds.objExists(f'{self.namespace}{self.iphoneSys}'):
             cmds.warning(
-                ThLanguage.tr(
-                    '1.場景中找不到控制器; 2.該功能無法在 reference 下使用'))
+                tr('rig.core_anim.th_arkit_custom_face.1_the_controller_cannot_be_found_in_the_scene_2'))
             return
         # 開啟 CSV 檔案
         path = cmds.file(q=True, sn=True) or 'D:/'
@@ -1359,7 +1354,7 @@ class ThArkitCustomFace(ThEditArkit):
             # 使用進度條
             progressBar = ThUiProgressBar(1)
             progressBar.show()
-            progressBar.setStratF(0, '時間', len(time[::2]))
+            progressBar.setStratF(0, tr('rig.core.message.progress_time'), len(time[::2]))
             for i, n in enumerate(time[::2]):  # 時間
                 progressBar.setFrameF(0)
                 for nn in self.attrTongueList:
@@ -1522,7 +1517,7 @@ class ThSmoothIkAnim:
         self.smoothLoop = smoothLoop
         self.sumDisValueScale = sumDisValueScale
         if len(self.refList) % 4 != 0:
-            cmds.warning(ThLanguage.tr('選擇物件數量錯誤!'))
+            cmds.warning(tr('rig.core_anim.th_smooth_ik_anim.select_objects_quantity_wrong'))
             return
         #
         if cmds.objExists(self.sysName):
@@ -1595,15 +1590,14 @@ class ThResetBlendShape:
         for n in meshList:
             if '|' in n:
                 cmds.warning(
-                    ThLanguage.tr(
-                        '所選物件中有重複名稱，請先重新命名，再執行本功能!'))
+                    tr('rig.core_anim.th_reset_blend_shape.the_select_object_has_the_same_name_please_renam'))
                 return False
         if cmds.objExists('ThResetBlendShape'):
             cmds.delete('ThResetBlendShape')
         # 創建資料夾
         self.path = cmds.file(q=True, sn=True)
         if not self.path:
-            cmds.warning(ThLanguage.tr('請先保存當前檔案!'))
+            cmds.warning(tr('rig.core_anim.th_reset_blend_shape.please_save_the_current_file_first'))
             return False
         nodeDict = {}
         nodeDictData = []
@@ -1670,16 +1664,16 @@ class ThEditSelectJointSkinWeight:
         self.copyWeightMode = copyWeightMode
         self.skinNode = thFindSkinNodeF([self.mesh])[0]
         # 添加骨骼列表
-        progressBar.setFrameF(0, ThLanguage.tr('添加骨骼列表'))
+        progressBar.setFrameF(0, tr('rig.core_anim.th_edit_select_joint_skin_weight.add_joints'))
         self._reJointListF(self.mesh, self.jointList)
         # 獲取 vtx list
-        progressBar.setFrameF(0, ThLanguage.tr('獲取 vtx list'))
+        progressBar.setFrameF(0, tr('rig.core_anim.th_edit_select_joint_skin_weight.get_vtx_list'))
         self._getSkinVtxF()
         # 複製權重模型
-        progressBar.setFrameF(0, ThLanguage.tr('複製權重模型'))
+        progressBar.setFrameF(0, tr('rig.core_anim.th_edit_select_joint_skin_weight.copy_weight_mdl'))
         self._copySkinMeshF()
         # 複製編輯權重模型
-        progressBar.setFrameF(0, ThLanguage.tr('複製編輯權重模型'))
+        progressBar.setFrameF(0, tr('rig.core_anim.th_edit_select_joint_skin_weight.copy_edit_weight_mdl'))
         self._copyEditSkinMeshF()
         # hidden
         try:
@@ -2034,7 +2028,7 @@ class ThClearChShapeNode:
         if delList:
             cmds.delete(delList)
             if self.isPrint:
-                sys.stdout.write(ThLanguage.tr('刪除多餘 shape: {}').format(delList))
+                sys.stdout.write(tr('rig.core_anim.th_clear_ch_shape_node.remove_redundant_shapes_format', p0=delList))
 
 
 class ThFrameToTime:

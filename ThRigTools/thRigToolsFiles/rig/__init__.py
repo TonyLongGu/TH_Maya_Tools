@@ -24,7 +24,7 @@
 #   __init__.py              201     0     0   入口  re-export 全部公開名字＋相容層（UI 名字注入 core）
 #   __main__.py               20     0     0   __main__ 套件直接執行入口（原 test 段）
 #   _boot.py                 155     0     4   _boot   匯入區、Maya 版本、TH_TOOLS_FILE_PATH、裝飾器（原 rig.py 1-164 行）
-#   core.py                 4772    34   108   core    base：108 個頂層函數＋ThLanguage／ThUiConfig＋孤兒類
+#   core.py                 4772    33   108   core    base：108 個頂層函數＋ThUiConfig＋孤兒類（i18n 在 thRigToolsFiles/i18n）
 #   core_anim.py            2250    18     0   anim    動畫／ARKit（階段 2 第 5 批，18 類）
 #   core_ctrl.py             445     3     0   ctrl    控制器（階段 2 第 1 批，3 類）
 #   core_data.py              59     0     2   data    .notes／.nts 共用讀寫層（ast.literal_eval＋repr）
@@ -43,7 +43,7 @@
 #   ui/toolboxes_6.py       2503    16     0   ui       工具箱分頁 6
 #   ui/widgets.py           1080    26     4   ui       GUI 通用性元件（原「GUI (通用性)」段）
 #
-#   關鍵入口：thGetResourcePathF:_boot.py:72   thGetSysMessageF:_boot.py:79   thDoUndoF:_boot.py:132   ThLanguage:core.py:14   ThUiConfig:core.py:54   ThUiMain:ui/main.py:13   ThUiLogoShow:ui/main.py:384   ThInitUi:core.py:4746   ThUiProgressBar:ui/progress.py:11
+#   關鍵入口：thGetResourcePathF:_boot.py:72   thGetSysMessageF:_boot.py:79   thDoUndoF:_boot.py:132   ThI18n:thRigToolsFiles/i18n/service.py   ThUiConfig:core.py:54   ThUiMain:ui/main.py:13   ThUiLogoShow:ui/main.py:384   ThInitUi:core.py:4746   ThUiProgressBar:ui/progress.py:11
 #   命名統計：頂層函數 118 個，其中嚴格符合 th*F 的 107 個（例外 11 個）；類別 241 個（ThUi* 115、非 UI 126）。
 # ——————————————————————————————————————————————————————————————————————
 # === INDEX END ===

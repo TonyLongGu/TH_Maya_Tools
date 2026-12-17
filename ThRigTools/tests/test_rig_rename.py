@@ -392,9 +392,13 @@ class TestRenamePanelSource(unittest.TestCase):
         self.assertIn('thBatchRenameF', renameSrc)
         self.assertIn('applyAffixF', prefixSrc)
         self.assertNotIn('cmds.rename', prefixSrc)
-        for text in ('去除重複名稱', '批量重命名', '添加(前/ 後)綴',
-                     '去除指定字符', '清除指定長度', '交換名稱'):
-            self.assertIn("ThLanguage.tr('%s')" % text, src)
+        for key in ('ui.toolboxes_2.rename.remove_duplicate_names',
+                    'ui.toolboxes_2.rename.batch_rename',
+                    'ui.toolboxes_2.rename.add_pre_post_suffix',
+                    'ui.toolboxes_2.rename.remove_specified_characters',
+                    'ui.toolboxes_2.rename.clear_the_specified_length',
+                    'ui.toolboxes_2.rename.exchange_name'):
+            self.assertIn("'%s'" % key, src)
         for handler in ('findRepeatRenameF', 'clearRepeatRenameF', 'renameF',
                         'addPrefixF', 'replaceNameF', 'relApplyF',
                         'exchangeApplyF'):

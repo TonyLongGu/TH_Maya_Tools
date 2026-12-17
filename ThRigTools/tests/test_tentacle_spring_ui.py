@@ -96,13 +96,13 @@ class TestTentacleSpringUi(unittest.TestCase):
     def test_chain_list_numbering(self):
         """清單編號要跟觸手波動一致：兩位數字 01／02，第一列標「（屬性）」。"""
         source = inspect.getsource(ui.ThUiToolBoxTentacleSpring._setChainListF)
-        self.assertIn("'%02d  %s'", source)
-        self.assertIn('（屬性）', source)
+        self.assertIn("spring.ui.tentacle_spring.02d_s_attributes_fmt", source)
+        self.assertIn("spring.ui.tentacle_spring.02d_s_fmt", source)
 
     def test_driver_row_is_read_only(self):
         source = inspect.getsource(ui.ThUiToolBoxTentacleSpring._driverSectionF)
         self.assertIn("driverLabel", source)
-        self.assertIn("驅動來源", source)
+        self.assertIn("spring.ui.tentacle_spring.not_determined_yet", source)
         self.assertNotIn("setEnabled(True)", source)
 
     def test_bake_disabled_without_motion_source(self):
@@ -112,7 +112,7 @@ class TestTentacleSpringUi(unittest.TestCase):
 
     def test_extend_chain_button(self):
         source = inspect.getsource(ui.ThUiToolBoxTentacleSpring._chainSectionF)
-        self.assertIn("補齊下游", source)
+        self.assertIn("spring.ui.tentacle_spring.extend_downstream", source)
         self.assertIn("_extendChainF", source)
 
     def test_no_read_without_write_attributes(self):
@@ -175,7 +175,7 @@ class TestTentacleSpringUi(unittest.TestCase):
         """使用者不該手動填根控制器：介面上不該再有根欄位。"""
         source = inspect.getsource(ui.ThUiToolBoxTentacleSpring._chainSectionF)
         self.assertNotIn("rootEdit", source)
-        self.assertIn("讀取選取", source)
+        self.assertIn("spring.ui.tentacle_spring.load_selection", source)
 
     def test_install_uses_chain_list_head(self):
         """安裝時屬性的家＝清單第一個（使用者選取順序的第一顆）。"""
@@ -211,7 +211,7 @@ class TestTentacleSpringUi(unittest.TestCase):
     def test_reset_button_clears_panel_only(self):
         """「重置」＝清單與參數回預設；不得順手拆掉場景裡的安裝（那是「移除」）。"""
         action = inspect.getsource(ui.ThUiToolBoxTentacleSpring._actionSectionF)
-        self.assertIn("重置", action)
+        self.assertIn("spring.ui.tentacle_spring.reset", action)
         self.assertIn("_resetF", action)
         reset = inspect.getsource(ui.ThUiToolBoxTentacleSpring._resetF)
         self.assertIn("_setChainListF([])", reset)
@@ -224,7 +224,7 @@ class TestTentacleSpringUi(unittest.TestCase):
         """三個動作鈕與分隔線接在「參數（存在根控制器上）」框的 layout 裡。"""
         param = inspect.getsource(ui.ThUiToolBoxTentacleSpring._paramSectionF)
         action = inspect.getsource(ui.ThUiToolBoxTentacleSpring._actionSectionF)
-        self.assertIn('參數（存在根控制器上）', param)
+        self.assertIn('spring.ui.tentacle_spring.parameters_stored_on_root_controller', param)
         self.assertIn('self._paramLayout = outer', param)
         self.assertIn("ThUiSeparationLine('H')", action)
         self.assertLess(action.index('self.optionsSeparator'),
@@ -256,7 +256,7 @@ class TestTentacleSpringUi(unittest.TestCase):
         """狀態列顏色要自己指定：全域 QSS 把 annotation 固定成紅色（2026-11-13 回報）。"""
         self.assertEqual(ui.STATUS_COLOR_OK, 'rgb(150,200,170)')
         self.assertEqual(ui.STATUS_COLOR_ERROR, 'rgb(220,150,140)')
-        source = inspect.getsource(ui.ThUiToolBoxTentacleSpring._statusF)
+        source = inspect.getsource(ui.ThUiToolBoxTentacleSpring._renderStatusF)
         self.assertIn('setStyleSheet', source)
         self.assertIn('STATUS_COLOR_OK', source)
         self.assertIn('STATUS_COLOR_ERROR', source)
@@ -266,26 +266,26 @@ class TestTentacleSpringUi(unittest.TestCase):
         source = inspect.getsource(ui.ThUiToolBoxTentacleSpring._rescanF)
         self.assertIn('_syncInstalledPickerF', source)
         self.assertNotIn('refreshF', source)
-        self.assertIn('沒有本工具的安裝', source)
+        self.assertIn('scan_result_no_installation_of_this_tool_in_the', source)
 
     def test_chain_title_shows_installed_state(self):
         """清單有東西 ≠ 已安裝：標題要標 `· 已安裝 N 節` / `· 未安裝`。"""
         state = inspect.getsource(ui.ThUiToolBoxTentacleSpring._setChainGroupStateF)
-        self.assertIn('已安裝', state)
-        self.assertIn('未安裝', state)
+        self.assertIn('installed_d_joints_fmt', state)
+        self.assertIn('not_installed', state)
         apply = inspect.getsource(ui.ThUiToolBoxTentacleSpring._applyStateF)
         self.assertIn('_setChainGroupStateF', apply)
 
     def test_remove_all_disabled_explains_why(self):
         sync = inspect.getsource(ui.ThUiToolBoxTentacleSpring._syncInstalledPickerF)
         self.assertIn('setEnabled(False)', sync)
-        self.assertIn('setToolTip', sync)
-        self.assertIn('不能按', sync)
+        self.assertIn('setKeyText', sync)
+        self.assertIn('nothing_is_installed_in_the_scene_so_this_is_dis', sync)
 
     def test_installed_picker_loads_existing_effect(self):
         """要能從 UI 載入場景裡已裝好的效果（不是只能靠開窗自動挑一套）。"""
         section = inspect.getsource(ui.ThUiToolBoxTentacleSpring._installedSectionF)
-        self.assertIn('場景中已安裝的效果', section)
+        self.assertIn('effects_installed_in_scene', section)
         self.assertIn('_syncInstalledPickerF', section)
         self.assertIn('_pickerChangedF', section)
         picker = inspect.getsource(ui.ThUiToolBoxTentacleSpring._pickerChangedF)
@@ -294,16 +294,16 @@ class TestTentacleSpringUi(unittest.TestCase):
         self.assertIn('_applyStateF', picker)
         sync = inspect.getsource(ui.ThUiToolBoxTentacleSpring._syncInstalledPickerF)
         self.assertIn('thGetInstalledTentacleSpringRootsF', sync)
-        self.assertIn('addItem', sync)
+        self.assertIn('addTrItem', sync)
 
     def test_remove_all_button(self):
         """要有一顆「移除全部」，走核心 API 而不是 UI 自己迴圈。"""
         section = inspect.getsource(ui.ThUiToolBoxTentacleSpring._installedSectionF)
-        self.assertIn('移除全部', section)
+        self.assertIn('remove_all', section)
         self.assertIn('_removeAllF', section)
         handler = inspect.getsource(ui.ThUiToolBoxTentacleSpring._removeAllF)
         self.assertIn('thRemoveAllTentacleSpringsF', handler)
-        self.assertIn('_logF', handler)
+        self.assertIn('_logProviderF', handler)
 
     def test_button_actions_log_to_script_editor(self):
         """按鈕動作要同時寫面板與 Script Editor，格式照安裝檔的 [TentacleSpring]。"""
@@ -314,9 +314,10 @@ class TestTentacleSpringUi(unittest.TestCase):
         for name in ("_loadSelectionF", "_installF", "_removeF", "_bakeF",
                      "_clearBakeF", "_resetF", "_extendChainF", "_selectChainF"):
             source = inspect.getsource(getattr(ui.ThUiToolBoxTentacleSpring, name))
-            self.assertIn("_logF", source, name)
+            self.assertTrue(any(tag in source for tag in
+                                ("_logF", "_logKeyF", "_logProviderF")), name)
         # 滑桿寫入不得印訊息（會洗版）
-        self.assertNotIn("_logF", inspect.getsource(
+        self.assertNotIn("_log", inspect.getsource(
             ui.ThUiToolBoxTentacleSpring._writeF))
 
     def test_install_warns_static_driver(self):
@@ -325,7 +326,7 @@ class TestTentacleSpringUi(unittest.TestCase):
         self.assertIn("_warnStaticDriverF", source)
         warn = inspect.getsource(ui.ThUiToolBoxTentacleSpring._warnStaticDriverF)
         self.assertIn("thCheckTentacleSpringDriverF", warn)
-        self.assertIn("沒有旋轉", warn)
+        self.assertIn("installed_but_nothing_will_move_yet", warn)
 
     def test_installed_roots_api(self):
         self.assertTrue(callable(ts.thGetInstalledTentacleSpringRootsF))
@@ -359,7 +360,7 @@ class TestStatusWrap(unittest.TestCase):
         self.assertIn('QSizePolicy.Ignored', src)
 
     def test_status_uses_breakable_text_and_raw_tooltip(self):
-        src = inspect.getsource(ui.ThUiToolBoxTentacleSpring._statusF)
+        src = inspect.getsource(ui.ThUiToolBoxTentacleSpring._renderStatusF)
         self.assertIn('_breakableTextF', src)
         self.assertIn('setToolTip', src)
 
@@ -384,7 +385,7 @@ class TestTentacleSpringUiFixes(unittest.TestCase):
         self.assertIn('thGetInstalledTentacleSpringRootsF', source)
         self.assertIn('_applyStateF', source)
         self.assertNotIn('cmds.ls(selection', source)
-        self.assertIn('沒有本工具的安裝', source)
+        self.assertIn('scan_result_no_installation_of_this_tool_in_the', source)
 
     def test_bake_range_initialized_and_updates_driver_state(self):
         source = inspect.getsource(ui.ThUiToolBoxTentacleSpring._bakeSectionF)
@@ -407,7 +408,7 @@ class TestTentacleSpringUiFixes(unittest.TestCase):
         self.assertIn('_axisRowWidget', apply)
         extend = inspect.getsource(ui.ThUiToolBoxTentacleSpring._extendChainF)
         self.assertIn('_setChainGroupStateF', extend)
-        self.assertIn('安裝 / 更新', extend)
+        self.assertIn('extended_downstream_d_joints_press_install_updat_fmt', extend)
         reset = inspect.getsource(ui.ThUiToolBoxTentacleSpring._resetF)
         self.assertIn('_setChainGroupStateF(None)', reset)
 
@@ -422,13 +423,13 @@ class TestTentacleSpringUiFixes(unittest.TestCase):
         self.assertIn('refreshF', show)
         warn = inspect.getsource(ui.ThUiToolBoxTentacleSpring._warnStaticDriverF)
         self.assertNotIn('只有平移不算', warn)
-        self.assertIn('沒有旋轉', warn)
+        self.assertIn('installed_but_nothing_will_move_yet', warn)
         installed = inspect.getsource(ui.ThUiToolBoxTentacleSpring._installedTextF)
         self.assertIn('lastError', installed)
         picker = inspect.getsource(ui.ThUiToolBoxTentacleSpring._syncInstalledPickerF)
-        self.assertIn("ThLanguage.tr('%02d  %s  ·  %d 節')", picker)
+        self.assertIn("addTrItem(picker, 'spring.ui.tentacle_spring.02d_s_d_joints_fmt'", picker)
         chainlist = inspect.getsource(ui.ThUiToolBoxTentacleSpring._setChainListF)
-        self.assertIn("ThLanguage.tr('%02d  %s（屬性）')", chainlist)
+        self.assertIn("spring.ui.tentacle_spring.02d_s_attributes_fmt", chainlist)
         self.assertIn('_fullNodeF', chainlist)
 
 

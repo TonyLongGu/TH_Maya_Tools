@@ -829,9 +829,10 @@ class TestTentacleSpringFixes(unittest.TestCase):
         info = ts.thGetTentacleSpringInfoF(root)
         self.assertIsNotNone(info)
         self.assertTrue(info["engine"]["ready"])
-        # batch/mayapy 不建 Qt timer
-        self.assertFalse(info["engine"]["fastTimer"])
-        self.assertFalse(info["engine"]["watchTimer"])
+        # batch/mayapy 不建 Qt timer；Maya GUI 內有事件迴圈會建 watch timer
+        if cmds.about(batch=True):
+            self.assertFalse(info["engine"]["fastTimer"])
+            self.assertFalse(info["engine"]["watchTimer"])
         result = ts.thSetTentacleSpringEnabledF(root, False)
         self.assertTrue(result["ok"])
         self.assertFalse(result["enabled"])
