@@ -390,8 +390,9 @@ def thShowNewToolWindowF(parent=None):
     top = window.toolBox.topBotton
     for button in (top.copyWidgetButton, top.help, top.demo):
         button.hide()
-    # 視窗標題已經寫著工具名：獨立視窗不再重複一條同名可收合標題列
-    top.hide()
+    # 保留 top title bar（工具標題列），只隱藏 +／...／? 按鈕；獨立視窗
+    # （含 direct-run）維持與主工具「+」相同的完整 ThUiOther 版面。
+    top.show()
     window.toolBox.setSizePolicy(
         QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
     window.toolBox.widget.setSizePolicy(

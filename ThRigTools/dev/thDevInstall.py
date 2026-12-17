@@ -299,10 +299,58 @@ def _closeDevWindowsF(title_prefix, keep=None):
     return closed
 
 
+def _normalizePrototypeWindowF(window):
+    """確認原型入口回傳完整 ThUiOther 獨立視窗（top 標題列＋展開內容）。
+
+    direct-run 與例外 shelf 按鈕都走 ``thShow<Name>WindowF()``；若 UI 入口只有
+    內容 widget、不是頂層視窗，或把 top 標題列隱藏／把內容收合，這裡一律還原成
+    與主工具「+」相同的完整 ThUiOther 版面並重算尺寸。純 Python 測試的假視窗
+    （dict／非 Qt 物件）原樣回傳，避免強制依賴 Qt。
+    """
+    if window is None:
+        raise RuntimeError(
+            'thShow...WindowF 沒有回傳獨立視窗（direct-run 需要完整 ThUiOther）')
+    qt = _qtWidgetsF()
+    if qt is None:
+        return window
+    widget_cls = getattr(qt, 'QWidget', None)
+    if widget_cls is None or not isinstance(window, widget_cls):
+        return window
+    is_window = getattr(window, 'isWindow', None)
+    if callable(is_window) and not is_window():
+        raise RuntimeError(
+            'thShow...WindowF 必須回傳獨立的 ThUiOther 頂層視窗，不能只回內容 widget')
+    tool_box = getattr(window, 'toolBox', None)
+    if tool_box is None:
+        raise RuntimeError(
+            'thShow...WindowF 必須以 ThUiOther 包住完整工具箱（缺少 toolBox 外殼）')
+    top = getattr(tool_box, 'topBotton', None)
+    content = getattr(tool_box, 'widget', None)
+    if content is not None and hasattr(content, 'isHidden') and content.isHidden():
+        content.show()
+        try:
+            tool_box.check = True
+        except Exception:
+            pass
+    if top is not None and hasattr(top, 'isHidden') and top.isHidden():
+        top.show()
+    set_size = getattr(window, 'setSizeF', None)
+    if callable(set_size):
+        try:
+            set_size()
+        except Exception:
+            pass
+    show = getattr(window, 'show', None)
+    is_visible = getattr(window, 'isVisible', None)
+    if callable(show) and callable(is_visible) and not is_visible():
+        show()
+    return window
+
+
 def _openPrototypeF(ui_module, show_name, show_func, title_prefix):
-    """先關掉同標題舊 dev 窗口，再開新的 ThUiOther 原型窗。"""
+    """先關掉同標題舊 dev 窗口，再開新的完整 ThUiOther 原型窗。"""
     closed = _closeDevWindowsF(title_prefix)
-    window = show_func()
+    window = _normalizePrototypeWindowF(show_func())
     return closed, window
 
 

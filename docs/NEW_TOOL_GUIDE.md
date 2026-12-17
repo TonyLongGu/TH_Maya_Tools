@@ -68,8 +68,11 @@
   原本的 `ThUiToolBox` 類別直接放進另一個 `QMainWindow` 外殼，外觀與主題相同。
 - 四支新工具的 `thShow<Name>WindowF()` 也是把**同一個** `ThUiToolBox<Name>` 包進
   `ThUiOther`（通常 `ifSpacerItem=False`、寬 380），設定版本標題、重用已開視窗、
-  關掉舊版／已關閉的隱藏實例，並隱藏 `copyWidgetButton`／`help`／`demo`（短表單也
-  可 `top.hide()`）。
+  關掉舊版／已關閉的隱藏實例，只隱藏 `copyWidgetButton`／`help`／`demo` 三個按鈕；
+  **保留 top title bar**（工具標題列），讓獨立視窗（含 direct-run）與主工具「+」的
+  完整 `ThUiOther` 版面一致。`thDevRunUiF`／`thDevInstallF` 也會在開窗後驗證並還原
+  完整外殼（缺 `ThUiOther`／`toolBox` 會報錯，top 被隱藏或內容被收合會自動展開並
+  重算尺寸）。
 - 注意：`+` 按鈕只存在於已嵌入 `ThUiMain` 的 toolbox。**升格前**沒有 `+` 可按，
   所以開發期先用 `thShow<Name>WindowF()` 這個獨立 `ThUiOther` 原型視窗；它與升格
   後的 `+` 視窗共用同一個 UI 類別，行為一致。升格後 constructor 裡的
@@ -405,7 +408,8 @@ fresh exec 同一份 helper 再呼叫 `thDevRunF`。兩者共用同一套重載�
   在清單下方；點清單一節在場景以完整長路徑選取；按鈕用字依 `UI_STYLE.md` 對照表。
 - 獨立視窗：`thShow<Name>WindowF()`／`thClose<Name>WindowF()` 用 `ThUiOther` 包同一個
   toolbox；標題含版本、property 記版本、重用／重建、`topLevelWidgets()` 清理，
-  只關 `ThUiOther` 不關內嵌實例；隱藏 `+`／`...`／`?` 或用不到時隱藏 top 列。
+  只關 `ThUiOther` 不關內嵌實例；只隱藏 `+`／`...`／`?` 三個按鈕，**不可隱藏 top
+  標題列**（要與主工具「+」的完整 `ThUiOther` 一致，direct-run 也要看到 top title bar）。
 
 ### 回饋慣例（print 與框架 `thGetSysMessageF` 的實際邊界）
 

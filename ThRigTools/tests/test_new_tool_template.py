@@ -371,6 +371,15 @@ class TestNewToolTemplate(unittest.TestCase):
                 'topLevelWidgets',
                 'deleteLater'):
             self.assertIn(token, uiSrc, '模板 UI 缺少：%s' % token)
+        # 獨立視窗必須保留 top title bar（只隱藏 +／...／? 按鈕），不能 top.hide()
+        self.assertNotIn('top.hide()', uiSrc,
+                         '模板獨立視窗不可隱藏 top title bar')
+        self.assertIn('top.show()', uiSrc)
+        for path in (TEMPLATE_UI, REAL_XGEN_UI_PATH):
+            realSrc = _readF(path)
+            self.assertNotIn('top.hide()', realSrc,
+                             '%s 獨立視窗不可隱藏 top title bar' % path)
+            self.assertIn('top.show()', realSrc)
         # 模板從 widgets 匯入的名字必須真的存在（widgets.py 定義或 _boot/core 轉出）
         widgetsTree = ast.parse(_readF(WIDGETS_PATH), WIDGETS_PATH)
         available = _widgetNamesF(widgetsTree) | _WIDGET_REEXPORTS

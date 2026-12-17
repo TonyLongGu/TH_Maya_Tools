@@ -914,6 +914,47 @@ class XGenGuideFixUiTest(unittest.TestCase):
         self.assertTrue(hasattr(self.box, '_runF'))
         self.assertTrue(hasattr(self.box, '_resetF'))
 
+    def test_window_is_full_ui_other_with_visible_title_bar(self):
+        window = self.window
+        box = self.box
+        self._setLanguageF('zh_TW')
+        self._settleF()
+        self.assertTrue(window.isWindow(), '獨立視窗必須是頂層視窗')
+        self.assertTrue(window.isVisible())
+        # top title bar（黑色「XGen Guide 校正」）必須可見，不是只有內容 widget
+        self.assertTrue(box.topBotton.isVisible(), 'top title bar 不可被隱藏')
+        self.assertEqual(box.topBotton.text(), 'XGen Guide 校正')
+        self.assertGreater(box.topBotton.height(), 0)
+        self.assertTrue(box.widget.isVisible(), '內容區必須展開')
+        self.assertTrue(box.check)
+        for button in (box.topBotton.copyWidgetButton,
+                       box.topBotton.help, box.topBotton.demo):
+            self.assertFalse(button.isVisible(), '+／...／? 在獨立視窗應隱藏')
+        self.assertIs(box.helpLabel.parentWidget(), box.widget)
+        self.assertTrue(box.helpLabel.isVisible())
+        self.assertEqual(window.doWidth, 380)
+        self.assertEqual(
+            window.width(), int(self.ThUiConfig.pxF(380)),
+            '獨立視窗寬度應是設定的 380 px 版面寬')
+        self.assertIsInstance(window, self.ThUiOther)
+
+    def test_embedded_toolbox_keeps_collapsed_default(self):
+        parent = self.QtWidgets.QWidget()
+        layout = self.QtWidgets.QVBoxLayout()
+        parent.setLayout(layout)
+        embedded = self.ui.ThUiToolBoxXGenGuideFix(layout, False)
+        parent.show()
+        self._settleF()
+        self.assertTrue(embedded.topBotton.isVisible())
+        self.assertEqual(embedded.topBotton.text(), 'XGen Guide 校正')
+        self.assertFalse(embedded.check)
+        self.assertFalse(embedded.widget.isVisible(),
+                         '主工具嵌入預設維持收合，不影響既有行為')
+        parent.close()
+        embedded.close()
+        parent.deleteLater()
+        self._settleF()
+
     def test_form_layout_labels_fields_and_defaults(self):
         box = self.box
         self.assertIsInstance(box.formLayout, self.ThUiFormLayout)
@@ -1200,6 +1241,77 @@ class XGenGuideFixUiTest(unittest.TestCase):
             self.assertGreaterEqual(
                 helper.height(), need - 2,
                 '說明文字高度 %d 小於換行所需 %d' % (helper.height(), need))
+
+
+class XGenGuideFixDirectRunUiTest(unittest.TestCase):
+    """thDevRunUiF（direct-run 尾端）開的是完整 ThUiOther 視窗，不是只有內容。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.skipReason = None
+        cls.app = _widgetAppF()
+        if cls.app is None:
+            cls.skipReason = '這個環境沒有可建 QWidget 的 QApplication'
+            return
+        cls.QtWidgets = _qtWidgetsF()
+        from thRigToolsFiles.rig.ui.widgets import ThUiConfig, ThUiOther
+        cls.ThUiConfig = ThUiConfig
+        cls.ThUiOther = ThUiOther
+        cls.parent = cls.QtWidgets.QMainWindow()
+        cls.window = None
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls.skipReason is None and cls.parent is not None:
+            cls.parent.close()
+            cls.parent.deleteLater()
+
+    @classmethod
+    def _settleF(cls):
+        for _ in range(3):
+            cls.app.processEvents()
+
+    def setUp(self):
+        if self.skipReason:
+            self.skipTest(self.skipReason)
+
+    def test_direct_run_dev_runner_opens_full_ui_other_window(self):
+        from dev.thDevInstall import thDevRunUiF
+        import thRigToolsFiles.thXGenGuideFixUI as ui
+        from thRigToolsFiles.rig.ui import widgets as widgets_mod
+        parent = self.parent
+        # 先開一扇舊同標題視窗，direct-run 應先關舊再開新的完整視窗
+        old = ui.thShowXGenGuideFixWindowF(parent)
+        oldTitle = old.windowTitle()
+        self._settleF()
+        # offscreen mayapy 沒有 Maya 主視窗可包；提供測試 parent 當 ThUiOther 父級
+        with mock.patch.object(
+                widgets_mod, 'thGetParentMainWindowF', return_value=parent):
+            result = thDevRunUiF(
+                'thXGenGuideFix', 'thShowXGenGuideFixWindowF')
+        self._settleF()
+        self.addCleanup(self._settleF)
+        self.assertEqual(result['status'], 'ok')
+        self.assertIn(oldTitle, result['closed'])
+        window = result['window']
+        self.assertIsInstance(window, self.ThUiOther)
+        self.assertTrue(window.isWindow())
+        self.assertTrue(window.isVisible())
+        box = window.toolBox
+        self.assertEqual(box.__class__.__name__, 'ThUiToolBoxXGenGuideFix')
+        self.assertTrue(box.topBotton.isVisible(),
+                        'direct-run 視窗必須保留 top title bar')
+        self.assertEqual(box.topBotton.text(), 'XGen Guide 校正')
+        self.assertGreater(box.topBotton.height(), 0)
+        self.assertTrue(box.check)
+        self.assertTrue(box.widget.isVisible())
+        self.assertTrue(box.helpLabel.isVisible())
+        self.assertEqual(window.doWidth, 380)
+        self.assertEqual(window.width(), int(self.ThUiConfig.pxF(380)))
+        self.assertIn('v', window.windowTitle())
+        window.close()
+        window.deleteLater()
+        self._settleF()
 
 
 

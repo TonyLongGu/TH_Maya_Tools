@@ -705,6 +705,82 @@ class TestDevRunnerHelper(_DevHelperTestBase):
         self.assertEqual((official.closed, official.deleted), (0, 0))
         self.assertEqual((other.closed, other.deleted), (0, 0))
 
+    def test_prototype_window_normalization_keeps_full_ui_other(self):
+        class _FakeWidget(object):
+            def __init__(self, hidden=True):
+                self.hidden = hidden
+                self.shown = 0
+
+            def isHidden(self):
+                return self.hidden
+
+            def show(self):
+                self.hidden = False
+                self.shown += 1
+
+        class _FakeToolBox(object):
+            def __init__(self):
+                self.topBotton = _FakeWidget(hidden=True)
+                self.widget = _FakeWidget(hidden=True)
+                self.check = False
+
+        class _FakeTopWidget(object):
+            def __init__(self, tool_box=True, top_level=True,
+                         visible=True):
+                self.toolBox = _FakeToolBox() if tool_box else None
+                self._top_level = top_level
+                self._visible = visible
+                self.size_calls = 0
+                self.show_calls = 0
+
+            def isWindow(self):
+                return self._top_level
+
+            def isVisible(self):
+                return self._visible
+
+            def setSizeF(self):
+                self.size_calls += 1
+
+            def show(self):
+                self._visible = True
+                self.show_calls += 1
+
+        fake_qt = types.SimpleNamespace(QWidget=_FakeTopWidget)
+        self.helper._qtWidgetsF = lambda: fake_qt
+
+        window = _FakeTopWidget(tool_box=True, top_level=True, visible=False)
+        normalized = self.helper._normalizePrototypeWindowF(window)
+        self.assertIs(normalized, window)
+        self.assertFalse(window.toolBox.widget.isHidden())
+        self.assertTrue(window.toolBox.check)
+        self.assertFalse(window.toolBox.topBotton.isHidden())
+        self.assertEqual(window.toolBox.topBotton.shown, 1)
+        self.assertEqual(window.size_calls, 1)
+        self.assertEqual(window.show_calls, 1)
+        self.assertTrue(window.isVisible())
+
+        # 內容與 top title bar 都已正常：不重複 show／setSizeF
+        self.helper._normalizePrototypeWindowF(window)
+        self.assertEqual(window.toolBox.topBotton.shown, 1)
+        self.assertEqual(window.size_calls, 2)
+
+        # 只有內容 widget／沒有 ThUiOther 外殼（缺 toolBox）必須明確報錯
+        bare = _FakeTopWidget(tool_box=False, top_level=True)
+        with self.assertRaises(RuntimeError):
+            self.helper._normalizePrototypeWindowF(bare)
+        # 非頂層視窗（內容 widget 誤當獨立視窗回傳）也要報錯
+        child = _FakeTopWidget(tool_box=True, top_level=False)
+        with self.assertRaises(RuntimeError):
+            self.helper._normalizePrototypeWindowF(child)
+        with self.assertRaises(RuntimeError):
+            self.helper._normalizePrototypeWindowF(None)
+
+        # 純 Python 測試的假視窗（非 Qt widget）原樣回傳
+        sentinel = {'fake': 'window'}
+        self.assertIs(
+            self.helper._normalizePrototypeWindowF(sentinel), sentinel)
+
 
 def _subprocessPythonExeF():
     """找真正的 Python 直譯器；Maya GUI 內 sys.executable 是 maya.exe。"""
