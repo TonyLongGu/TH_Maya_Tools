@@ -544,6 +544,89 @@ class TestNewToolTemplate(unittest.TestCase):
                 self.assertTrue(errors, '%s 應該被 checker 抓到' % label)
                 self.assertIn(expected, joined, errors)
 
+    def test_reviewed_legacy_tools_pass_promoted_and_required_helpers_kept(self):
+        # 六支已升格工具都應 PASS；四支 legacy 只放寬明確列出的 helper 例外。
+        for name in ('thCurveCVSmooth', 'thHairCard2Curve',
+                     'thTentacleWave', 'thTentacleSpring',
+                     'thXGenGuideFix', 'thTimeFrameConvert'):
+            with self.subTest(tool=name):
+                corePath = os.path.join(
+                    TH_TOOLS_DIR, 'thRigToolsFiles', name + '.py')
+                uiPath = os.path.join(
+                    TH_TOOLS_DIR, 'thRigToolsFiles', name + 'UI.py')
+                errors = self.checker.checkFilesF(
+                    corePath, uiPath, repoRoot=REPO_DIR, stage='promoted')
+                self.assertEqual(errors, [], errors)
+        # 必檢清單本身不可被刪項目；例外只是獨立、範圍限定的豁免表。
+        for token in ('ThUiFormLayout', 'thTrLabelF', 'ThUiFieldLabel',
+                      'ThUiOther'):
+            self.assertIn(token, self.checker._UI_REQUIRED_CALLS)
+        for stem, allowed in (
+                ('thCurveCVSmoothUI', {'ThUiFieldLabel'}),
+                ('thHairCard2CurveUI', {'ThUiFieldLabel'}),
+                ('thTentacleWaveUI', {'ThUiFormLayout'}),
+                ('thTentacleSpringUI', {'ThUiFormLayout', 'thTrLabelF'})):
+            self.assertEqual(
+                set(self.checker._LEGACY_UI_REQUIRED_CALL_EXCEPTIONS[stem]),
+                allowed)
+        # 例外限縮：同一支 legacy UI 換成非例外檔名，仍要因缺 helper 轉紅。
+        tmp = tempfile.mkdtemp(prefix='new_tool_legacy_scope_')
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        cloneCore = os.path.join(tmp, 'thTentacleSpringClone.py')
+        cloneUi = os.path.join(tmp, 'thTentacleSpringCloneUI.py')
+        _writeF(cloneCore, _readF(os.path.join(
+            TH_TOOLS_DIR, 'thRigToolsFiles', 'thTentacleSpring.py')))
+        _writeF(cloneUi, _readF(os.path.join(
+            TH_TOOLS_DIR, 'thRigToolsFiles', 'thTentacleSpringUI.py')))
+        errors = self.checker.checkFilesF(
+            cloneCore, cloneUi, repoRoot=REPO_DIR, stage='prototype')
+        joined = '\n'.join(errors)
+        self.assertIn('UI 必須使用框架元件／helper：ThUiFormLayout', joined,
+                      errors)
+        self.assertIn('UI 必須使用框架元件／helper：thTrLabelF', joined,
+                      errors)
+
+    def test_thuiother_accepts_inheritance_and_reports_unused(self):
+        # 模板直接用 ThUiOther(...) 已由 PASS 證明；改成 class 繼承也要通過。
+        def toSubclassF(source):
+            self.assertIn('window = ThUiOther(', source)
+            source = source.replace(
+                'window = ThUiOther(', 'window = _NewToolWindow(')
+            marker = 'def thShowNewToolWindowF(parent=None):'
+            self.assertIn(marker, source)
+            return source.replace(
+                marker,
+                'class _NewToolWindow(ThUiOther):\n'
+                '    pass\n\n\n'
+                + marker)
+
+        errors = self._mutateAndCheckF(uiMutate=toSubclassF)
+        self.assertEqual(errors, [], errors)
+        # 真正沒用到（既非直接呼叫也非繼承）才報錯。
+        errors = self._mutateAndCheckF(
+            uiMutate=lambda s: s.replace(
+                'window = ThUiOther(', 'window = _MissingOther('))
+        joined = '\n'.join(errors)
+        self.assertIn('UI 必須使用框架元件／helper：ThUiOther', joined, errors)
+
+    def test_template_missing_framework_helpers_still_fails(self):
+        cases = [
+            ('ThUiFormLayout',
+             lambda s: s.replace('ThUiFormLayout()', '_FakeFormLayout()')),
+            ('thTrLabelF',
+             lambda s: s.replace('thTrLabelF(', '_fakeTrLabel(')),
+            ('ThUiFieldLabel',
+             lambda s: s.replace('ThUiFieldLabel(', '_fakeFieldLabel(')),
+            ('ThUiOther',
+             lambda s: s.replace('ThUiOther(', '_fakeOther(')),
+        ]
+        for token, mutate in cases:
+            with self.subTest(token=token):
+                errors = self._mutateAndCheckF(uiMutate=mutate)
+                joined = '\n'.join(errors)
+                self.assertIn(
+                    'UI 必須使用框架元件／helper：%s' % token, joined, errors)
+
     def test_direct_run_checker_catches_mutations(self):
         footer = (
             "if _thDevDirectRun:\n"

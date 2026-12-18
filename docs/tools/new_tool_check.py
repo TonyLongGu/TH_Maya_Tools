@@ -32,7 +32,13 @@
      _runF／_resetF，提供 ``thShow<Name>WindowF``／``thClose<Name>WindowF``，使用
      框架畫布（thUiSectionF／ThUiFormLayout／ThUiFieldLabel／ThTrLabelF／
      ThUiSeparationLine／thUiButtonRowF／ThUiLabelAnnotation）與 ThUiOther；
+     ``ThUiOther`` 接受直接呼叫或類別繼承（``class X(ThUiOther)``）；
      只從 rig.ui.widgets 取 Qt／框架，不直接 import PySide／Qt。
+     已審閱的 legacy 舊版面 UI 有明確且範圍限定的例外（見
+     ``_LEGACY_UI_REQUIRED_CALL_EXCEPTIONS``：CurveCVSmooth／HairCard2Curve 免
+     ThUiFieldLabel，TentacleWave 免 ThUiFormLayout，TentacleSpring 免
+     ThUiFormLayout／thTrLabelF）；只按 UI 檔名精確豁免列出的 helper，模板與新工具
+     仍要求全部框架畫布。
   4. 禁止寫法：舊 i18n API（ThLanguage 等）、私有子類框架（class _ThUi）、自訂
      樣式（QGroupBox::title／subcontrol-position／非狀態色的 setStyleSheet）、
      QGridLayout、直接 QGroupBox／QFormLayout／QLabel、全域 QApplication 主題、
@@ -119,6 +125,22 @@ _UI_REQUIRED_CALLS = (
     'topLevelWidgets',
     'deleteLater',
 )
+
+# 已審閱的 legacy 舊版面 UI 例外（方案 A：保留舊 UI，不改版面／版權，只在 checker
+# 明確豁免已確認不適用或屬舊架構的 helper）。範圍只按 UI 檔名 stem 精確比對：
+# * 不從 _UI_REQUIRED_CALLS 移除任何項目，模板與新工具仍全部必檢。
+# * 只豁免列出的 token，其他框架畫布照常要求。
+# * template=True 不套用，避免模板被當成 legacy。
+_LEGACY_UI_REQUIRED_CALL_EXCEPTIONS = {
+    # CV 點平滑：全部表單走 ThUiFormLayout，沒有手排列標籤，不需 ThUiFieldLabel。
+    'thCurveCVSmoothUI': frozenset({'ThUiFieldLabel'}),
+    # 髮片轉曲線：全部表單走 ThUiFormLayout，沒有手排列標籤，不需 ThUiFieldLabel。
+    'thHairCard2CurveUI': frozenset({'ThUiFieldLabel'}),
+    # 觸手波動：舊手排版面，未使用 ThUiFormLayout；ThUiOther 由 _WaveWindow 繼承使用。
+    'thTentacleWaveUI': frozenset({'ThUiFormLayout'}),
+    # 觸手彈簧：舊手排列／舊標籤架構，未使用 ThUiFormLayout 與 thTrLabelF。
+    'thTentacleSpringUI': frozenset({'ThUiFormLayout', 'thTrLabelF'}),
+}
 
 # dev thin wrapper（ThRigTools/dev/install_<Name>.py）只允許的最終呼叫名稱。
 # 目的不是防惡意程式，而是防止把 shelf／重載／寫檔邏輯複製回 wrapper。
@@ -346,7 +368,21 @@ def _checkCoreF(tree, source, path, errors):
     _checkImportsF(tree, path, errors, 'core')
 
 
-def _checkUiF(tree, source, path, errors, coreStem, toolboxClass, showName, closeName):
+def _uiUsedSymbolsF(tree):
+    """回傳 UI 實際使用的框架符號名稱：直接呼叫，以及 class 繼承（ThUiOther）。"""
+    used = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            used.add(_funcNameF(node.func))
+        elif isinstance(node, ast.ClassDef):
+            for base in node.bases:
+                if _funcNameF(base) == 'ThUiOther':
+                    used.add('ThUiOther')
+    return used
+
+
+def _checkUiF(tree, source, path, errors, coreStem, toolboxClass, showName,
+              closeName, uiStem=None, template=False):
     doc = ast.get_docstring(tree) or ''
     if not doc.strip():
         _errF(errors, path, 'UI 模組缺少 docstring（說明用法與版型）')
@@ -391,13 +427,17 @@ def _checkUiF(tree, source, path, errors, coreStem, toolboxClass, showName, clos
     for name in (showName, closeName):
         if name not in funcs:
             _errF(errors, path, '缺少函式 %s' % name)
-    # 框架畫布必須真的被呼叫（不是只 import）
-    calls = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Call):
-            calls.add(_funcNameF(node.func))
+    # 框架畫布必須真的被呼叫（不是只 import）；ThUiOther 亦接受 class 繼承。
+    # 已審閱 legacy UI 只豁免列出的 helper，模板與新工具仍全部要求。
+    usedSymbols = _uiUsedSymbolsF(tree)
+    legacyExceptions = frozenset()
+    if not template and uiStem:
+        legacyExceptions = _LEGACY_UI_REQUIRED_CALL_EXCEPTIONS.get(
+            uiStem, frozenset())
     for token in _UI_REQUIRED_CALLS:
-        if token not in calls:
+        if token in legacyExceptions:
+            continue
+        if token not in usedSymbols:
             _errF(errors, path, 'UI 必須使用框架元件／helper：%s' % token)
     names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
     if 'ThUiConfig' not in names:
@@ -1008,7 +1048,7 @@ def checkFilesF(corePath, uiPath=None, repoRoot=None, template=False, prefix=Non
 
     _checkCoreF(coreTree, coreSource, corePath, errors)
     _checkUiF(uiTree, uiSource, uiPath, errors, coreStem, toolboxClass,
-              showName, closeName)
+              showName, closeName, uiStem=uiStem, template=template)
     checkDirectRunF(uiSource, uiTree, uiPath, errors, coreStem, showName)
     _checkForbiddenTextF(coreSource, corePath, errors, 'core')
     _checkForbiddenTextF(uiSource, uiPath, errors, 'ui')

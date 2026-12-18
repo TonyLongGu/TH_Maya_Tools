@@ -289,7 +289,9 @@ fresh exec 同一份 helper 再呼叫 `thDevRunF`。兩者共用同一套重載�
    `if _thDevDirectRun:` 守衛內呼叫共用 `thDevRunUiF`（正常 import 不觸發），   這是必要機制。若例外建了 `ThRigTools/dev/install_<Name>.py`，checker 也會加驗它是薄
   wrapper（只可 import os／sys／dev.thDevInstall、單一 `thDevInstallF` 呼叫、不可直接碰
   Maya／Qt／shelf／寫檔）；一旦其中一處已註冊就會要求另一處一致，升格後加
-  `--stage promoted` 強制兩處都完成，且殘留 dev wrapper 會轉紅。
+  `--stage promoted` 強制兩處都完成，且殘留 dev wrapper 會轉紅。checker 只對
+  `_LEGACY_UI_REQUIRED_CALL_EXCEPTIONS` 明確列出、按舊 UI 檔名限定的 helper 例外放寬
+  （見 §5），模板與新工具仍要求全部框架畫布。
 
 ### 4) 升格整合主工具（只改必要入口）
 
@@ -435,6 +437,15 @@ fresh exec 同一份 helper 再呼叫 `thDevRunF`。兩者共用同一套重載�
   `ThUiSeparationLine('H')`；按鈕列用 `thUiButtonRowF`；說明用 `ThUiLabelAnnotation`。
   不要直接 `QGroupBox(`／`QFormLayout(`／`QGridLayout`，不要用 `QLabel(...) + setMinimumWidth`
   自製屬性標籤。完整幾何／顏色／按鈕命名表見 `docs/UI_STYLE.md`。
+- `ThUiOther` 可直接呼叫（`ThUiOther(...)`）或由 UI 類別繼承（`class X(ThUiOther)`），
+  `new_tool_check.py` 兩者都承認為實際使用。
+- **已審閱 legacy 舊版面例外（方案 A：保留舊 UI，不改版面）**：
+  `docs/tools/new_tool_check.py` 的 `_LEGACY_UI_REQUIRED_CALL_EXCEPTIONS` 只按 UI 檔名
+  精確豁免列出的 helper：`thCurveCVSmoothUI`／`thHairCard2CurveUI` 免 `ThUiFieldLabel`
+  （全用 `ThUiFormLayout`、無手排列）；`thTentacleWaveUI` 免 `ThUiFormLayout`（舊手排
+  版面；`ThUiOther` 以 `_WaveWindow` 繼承）；`thTentacleSpringUI` 免
+  `ThUiFormLayout`／`thTrLabelF`（舊手排表單／標籤架構）。例外不是從必檢清單刪項目，
+  模板與新工具仍須全部使用，非例外工具漏用會 FAIL；`template=True` 不套用例外。
 - 尺寸全部乘 `pxSize` 或 `ThUiConfig.pxF(設計值)`（內距、間距、分隔線、spinner 寬、
   視窗初始／最小尺寸都算）；不要寫死 px，不要改 `ThUiConfig.pxSize`。
 - 主題：只套在自建頂層視窗（`ThUiOther` 已呼叫 `ThUiConfig.applyThemeF(self)`）；
