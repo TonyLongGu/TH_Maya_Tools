@@ -670,8 +670,8 @@ def thDevRunUiF(tool_id, show_func_name=None, cleanup_title_prefix=None,
                 tools_root=None):
     """預設 direct-run 入口：Script Editor 直接執行 UI 檔時呼叫（與例外 shelf 按鈕共用 thDevRunF）。
 
-    tool_id: 核心模組檔名（例 ``thXGenGuideFix``）；show_func_name 預設自動推成
-        ``thShow<Name>WindowF``，也可明確傳入（例 ``thShowXGenGuideFixWindowF``）。
+    tool_id: 核心模組檔名（例 ``thTimeFrameConvert``）；show_func_name 預設自動推成
+        ``thShow<Name>WindowF``，也可明確傳入（例 ``thShowTimeFrameConvertWindowF``）。
     """
     return thDevRunF(
         tool_id, show_func_name=show_func_name,

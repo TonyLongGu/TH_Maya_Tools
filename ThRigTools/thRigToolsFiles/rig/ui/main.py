@@ -336,9 +336,6 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         # CV 點平滑（外部工具 UI；與髮片轉曲線同屬曲線／XGen guide 流程）
         from thRigToolsFiles.thCurveCVSmoothUI import ThUiToolBoxCurveCVSmooth
         widgetList.append(ThUiToolBoxCurveCVSmooth(layout, False))
-        # XGen guide 校正（外部工具 UI；與髮片轉曲線／CV 點平滑同屬 XGen guide 流程）
-        from thRigToolsFiles.thXGenGuideFixUI import ThUiToolBoxXGenGuideFix
-        widgetList.append(ThUiToolBoxXGenGuideFix(layout, False))
         # 隨機工具集
         widgetList.append(ThUiToolBoxRand(layout, False))
         # 物件等距對齊

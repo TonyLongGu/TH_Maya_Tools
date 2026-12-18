@@ -2652,29 +2652,6 @@
    "選"
   ]
  },
- "ThUiToolBoxXGenGuideFix": {
-  "counts": {
-   "QGroupBox": 1,
-   "QLabel": 4,
-   "QLineEdit": 5,
-   "QWidget": 2,
-   "ThUiAppPushButton": 2,
-   "ThUiDoubleSpinBox": 3,
-   "ThUiFieldLabel": 1,
-   "ThUiLabelAnnotation": 1,
-   "ThUiPushButton": 3,
-   "ThUiSeparationLine": 1,
-   "ThUiToolBoxTopBtn": 1
-  },
-  "texts": [
-   "+",
-   "...",
-   "?",
-   "XGen Guide 校正",
-   "校正並同步髮絲",
-   "重置"
-  ]
- },
  "ThUiToolUiCtrl": {
   "counts": {
    "QFrame": 1,

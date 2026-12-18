@@ -15,8 +15,6 @@ _TH_INTERNAL_TOOLS = (
     'thRigToolsFiles.thHairCard2CurveUI',
     'thRigToolsFiles.thCurveCVSmooth',
     'thRigToolsFiles.thCurveCVSmoothUI',
-    'thRigToolsFiles.thXGenGuideFix',
-    'thRigToolsFiles.thXGenGuideFixUI',
     'thRigToolsFiles.thTimeFrameConvert',
     'thRigToolsFiles.thTimeFrameConvertUI',
     'thRigToolsFiles.thTentacleSpring',
@@ -92,7 +90,7 @@ def _closeOldWindowsF():
                     _title = _w.windowTitle() or ''
                     if (_title.startswith(('Tentacle Wave', 'Tentacle Spring',
                                            'Hair Card 2 Curve', 'Curve CV Smooth',
-                                           'XGen Guide Fix', 'Time Frame Convert'))):
+                                           'Time Frame Convert'))):
                         # 觸手波動正在預覽時先停掉，避免關掉後計時器還在寫場景
                         try:
                             if hasattr(_w, 'toolBox') and hasattr(_w.toolBox, '_stopPreviewF'):

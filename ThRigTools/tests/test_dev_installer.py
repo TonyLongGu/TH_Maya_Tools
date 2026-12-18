@@ -713,7 +713,7 @@ class TestDevRunnerHelper(_DevHelperTestBase):
 
         # 模擬 Script Editor 查詢失敗：caller __file__ 是 UI 檔時仍要找到 repo、
         # 正規化去重插入 sys.path（即使 helper 不拿到 helperFile）。
-        uiPath = os.path.join(TH_TOOLS_DIR, 'thRigToolsFiles', 'thXGenGuideFixUI.py')
+        uiPath = os.path.join(TH_TOOLS_DIR, 'thRigToolsFiles', 'thTimeFrameConvertUI.py')
         self.assertIs(
             self.helper.thDevPrepareDirectRunF(
                 {'__name__': '__main__', '__file__': uiPath}, [], None),

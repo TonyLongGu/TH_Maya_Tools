@@ -55,12 +55,12 @@
 | `ThRigTools/tests/test_<name>.py` 等 | 測試 | 核心行為、UI 版面契約、i18n 掃描；升格後再更新 `test_installers.py`、`test_ui_panel_widths.py`、`ui_snapshot.json` 等（§3）。 |
 | `docs/tools/<name>.md`、`docs/tools/IMPORTABLE_TOOLBOX.md`、`README.md` | 文件 | 每個工具一頁說明；可 import／有 UI 的表各加一列；README 工具表加一列。 |
 
-六支已整合的新工具可直接當成參考實作（UI 檔都共用同一份約 15 行精簡 direct-run
+五支已整合的新工具可直接當成參考實作（UI 檔都共用同一份約 15 行精簡 direct-run
 bootstrap：檔頭從 Script Editor 分頁／`__file__` 載入 `ThRigTools/dev/thDevInstall.py`
 的 `thDevPrepareDirectRunF`，尾端 `if _thDevDirectRun:` 呼叫 `thDevRunUiF`）：
 `thCurveCVSmooth.py`／`thCurveCVSmoothUI.py`、`thHairCard2Curve.py`／`thHairCard2CurveUI.py`、
 `thTentacleSpring.py`／`thTentacleSpringUI.py`、`thTentacleWave.py`／`thTentacleWaveUI.py`、
-`thXGenGuideFix.py`／`thXGenGuideFixUI.py`、`thTimeFrameConvert.py`／`thTimeFrameConvertUI.py`。
+`thTimeFrameConvert.py`／`thTimeFrameConvertUI.py`。
 舊工具箱（`rig/ui/toolboxes_1..6.py` 內的 `ThUiToolBox*`）是歷史寫法，**不要**把新工具
 類別塞進 `rig/`：`test_contract.py` 鎖定 `rig/` 的類別／函式數與 `RIG_PY_NAVIGATION.md`
 列數，新增工具請放 `thRigToolsFiles/` 根目錄。
@@ -72,7 +72,7 @@ bootstrap：檔頭從 Script Editor 分頁／`__file__` 載入 `ThRigTools/dev/t
 - 主工具列每個 toolbox 標題列右上角的 `+` 按鈕由 `ThUiToolBoxTopBtn.connShowOtherWinF()`
   接到 `showOtherWinF()`，它建立 `self.otherWin = ThUiOther(func, ...)` 並 `show()`；
   原本的 `ThUiToolBox` 類別直接放進另一個 `QMainWindow` 外殼，外觀與主題相同。
-- 六支新工具的 `thShow<Name>WindowF()` 也是把**同一個** `ThUiToolBox<Name>` 包進
+- 五支新工具的 `thShow<Name>WindowF()` 也是把**同一個** `ThUiToolBox<Name>` 包進
   `ThUiOther`（`ifSpacerItem=True`、寬 380，和主工具「+」按鈕一致：內容包在
   `ThUiScrollAreaWithAnimation`、垂直滾動條 `AlwaysOn`、底部 Expanding spacer），
   設定版本標題、重用已開視窗、關掉舊版／已關閉的隱藏實例，只隱藏

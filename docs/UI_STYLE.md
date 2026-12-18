@@ -432,10 +432,6 @@ python ThRigTools/tests/test_i18n.py        # 純 Python service／binding／cat
   的行為。測試：`test_tentacle_spring_ui.py`、`test_ui_layout.py`、
   `test_ui_panel_widths.py`。
 
-* 2026-12-17 新增 XGen 曲線一鍵校正（`thXGenGuideFixUI.py`）：主工具「通用」分頁；
-  「校正選項」框內表單＋手排 `ThUiFieldLabel`＋分隔線＋「校正並同步髮絲／重置」按鈕列，
-  框外說明文字，print `[thXGenGuideFix]` 回饋（無狀態列）；補三語 catalog、
-  `docs/tools/thXGenGuideFix.md`、寬度／installer／核心與 UI 契約測試。
 * 2026-12-17 操作回饋規則補查證：確認 `thGetSysMessageF`（`rig/_boot.py:107`）
   存在但只適用舊 `ThUiMain` 工具箱方法的日誌框，`ThUiOther`／新工具 UI 無效；
   新工具維持 `print`＋`[th<Name>]` 到 Script Editor、不自建狀態列／日誌控件，

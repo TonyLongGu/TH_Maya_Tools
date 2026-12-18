@@ -40,8 +40,6 @@ DEV_HELPER_PATH = os.path.join(TH_TOOLS_DIR, 'dev', 'thDevInstall.py')
 WIDGETS_PATH = os.path.join(
     TH_TOOLS_DIR, 'thRigToolsFiles', 'rig', 'ui', 'widgets.py')
 GUIDE_PATH = os.path.join(REPO_DIR, 'docs', 'NEW_TOOL_GUIDE.md')
-REAL_XGEN_UI_PATH = os.path.join(
-    TH_TOOLS_DIR, 'thRigToolsFiles', 'thXGenGuideFixUI.py')
 UI_STYLE_PATH = os.path.join(REPO_DIR, 'docs', 'UI_STYLE.md')
 WORKFLOW_PATH = os.path.join(REPO_DIR, 'docs', 'WORKFLOW.md')
 IMPORTABLE_PATH = os.path.join(
@@ -463,11 +461,10 @@ class TestNewToolTemplate(unittest.TestCase):
         self.assertNotIn('top.hide()', uiSrc,
                          '模板獨立視窗不可隱藏 top title bar')
         self.assertIn('top.show()', uiSrc)
-        for path in (TEMPLATE_UI, REAL_XGEN_UI_PATH):
-            realSrc = _readF(path)
-            self.assertNotIn('top.hide()', realSrc,
-                             '%s 獨立視窗不可隱藏 top title bar' % path)
-            self.assertIn('top.show()', realSrc)
+        realSrc = _readF(TEMPLATE_UI)
+        self.assertNotIn('top.hide()', realSrc,
+                         '模板獨立視窗不可隱藏 top title bar')
+        self.assertIn('top.show()', realSrc)
         # 模板從 widgets 匯入的名字必須真的存在（widgets.py 定義或 _boot/core 轉出）
         widgetsTree = ast.parse(_readF(WIDGETS_PATH), WIDGETS_PATH)
         available = _widgetNamesF(widgetsTree) | _WIDGET_REEXPORTS
@@ -569,10 +566,10 @@ class TestNewToolTemplate(unittest.TestCase):
                 self.assertIn(expected, joined, errors)
 
     def test_reviewed_legacy_tools_pass_promoted_and_required_helpers_kept(self):
-        # 六支已升格工具都應 PASS；四支 legacy 只放寬明確列出的 helper 例外。
+        # 五支已升格工具都應 PASS；四支 legacy 只放寬明確列出的 helper 例外。
         for name in ('thCurveCVSmooth', 'thHairCard2Curve',
                      'thTentacleWave', 'thTentacleSpring',
-                     'thXGenGuideFix', 'thTimeFrameConvert'):
+                     'thTimeFrameConvert'):
             with self.subTest(tool=name):
                 corePath = os.path.join(
                     TH_TOOLS_DIR, 'thRigToolsFiles', name + '.py')
@@ -762,7 +759,6 @@ class TestNewToolTemplate(unittest.TestCase):
         import re
         targets = (
             (TEMPLATE_UI, 'thNewTool', 'thShowNewToolWindowF'),
-            (REAL_XGEN_UI_PATH, 'thXGenGuideFix', 'thShowXGenGuideFixWindowF'),
         )
         for path, toolId, showName in targets:
             source = _readF(path)
@@ -855,10 +851,9 @@ class TestNewToolTemplate(unittest.TestCase):
             self.assertLess(flagLine, firstImportLine,
                             '%s _thDevDirectRun 必須在頂部套件 import 之前' % path)
 
-    def test_all_six_ui_use_short_shared_bootstrap_and_visible_top_bar(self):
+    def test_all_five_ui_use_short_shared_bootstrap_and_visible_top_bar(self):
         targets = (
             (TEMPLATE_UI, 'thNewTool', 'thShowNewToolWindowF'),
-            (REAL_XGEN_UI_PATH, 'thXGenGuideFix', 'thShowXGenGuideFixWindowF'),
             (os.path.join(TH_TOOLS_DIR, 'thRigToolsFiles', 'thTimeFrameConvertUI.py'),
              'thTimeFrameConvert', 'thShowTimeFrameConvertWindowF'),
             (os.path.join(TH_TOOLS_DIR, 'thRigToolsFiles', 'thCurveCVSmoothUI.py'),
@@ -912,9 +907,6 @@ class TestNewToolTemplate(unittest.TestCase):
             (os.path.join(TH_TOOLS_DIR, 'thRigToolsFiles',
                           'thTimeFrameConvertUI.py'),
              'ThUiToolBoxTimeFrameConvert'),
-            (os.path.join(TH_TOOLS_DIR, 'thRigToolsFiles',
-                          'thXGenGuideFixUI.py'),
-             'ThUiToolBoxXGenGuideFix'),
             (TEMPLATE_UI, 'ThUiToolBoxNewTool'),
         )
         for path, toolbox in targets:
@@ -1036,34 +1028,6 @@ class TestNewToolTemplate(unittest.TestCase):
                 self.assertEqual(result['dev_call']['tool_id'], 'thNewTool')
                 self.assertEqual(
                     result['dev_call']['show_func'], 'thShowNewToolWindowF')
-
-    def test_real_xgen_ui_direct_exec_top_import_clean_sys_path(self):
-        """實際 thXGenGuideFixUI.py 也要能在乾淨直譯情境完成頂部 import 與 dev run。"""
-        xgenCore = (
-            '__version__ = "0.5.0"\n'
-            'DEFAULT_SCALP_SHAPE = "SCALP_growShape"\n'
-            'ROOT_CLEARANCE = 0.08\n'
-            'CURVE_CLEARANCE = 0.08\n'
-            'MASK_ROOT_RADIUS = 0.2\n'
-        )
-        for mode in ('no_package_key', 'file_none', 'persistent_globals',
-                     'persistent_package_like', 'stale_file',
-                     'multi_executer_wrong_focus', 'stale_file_wrong_focus'):
-            with self.subTest(mode=mode):
-                result = _runDirectUiFileF(
-                    _readF(REAL_XGEN_UI_PATH), xgenCore, 'thXGenGuideFix',
-                    'thXGenGuideFixUI', 'ThUiToolBoxXGenGuideFix', mode=mode)
-                self.assertEqual(result['before_thrig_path'], [], result)
-                self.assertIsNone(result['error'], result['_output'])
-                self.assertTrue(result['has_toolbox'], result)
-                self.assertTrue(result['core_file'], result)
-                self.assertIn(
-                    'thRigToolsFiles', result['core_file'].replace('\\', '/'))
-                self.assertIsNotNone(result['dev_call'], result)
-                self.assertEqual(result['dev_call']['tool_id'], 'thXGenGuideFix')
-                self.assertEqual(
-                    result['dev_call']['show_func'],
-                    'thShowXGenGuideFixWindowF')
 
     def test_direct_exec_persistent_globals_stale_file_and_script_editor_tabs(self):
         """persistent globals／stale __file__／多 Script Editor 分頁仍靠分頁檔名定位。"""

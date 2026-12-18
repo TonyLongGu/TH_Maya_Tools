@@ -22,7 +22,6 @@ Maya 綁定（rig）與臉部工具集。整包是純 Python，不需要編譯�
 | **Tentacle Wave** | 主工具「動畫」分頁 | 觸手波動：用表達式驅動整條鏈的擺動，可指定軸、振幅、相位，可 bake（獨立視窗：`thShowTentacleWaveWindowF()`）。 |
 | **髮片轉曲線 Hair Card 2 Curve** | 主工具「通用」分頁 | 把選取的髮片 mesh 一張卡片抽一條置中 NURBS 曲線（`<mesh>_NURBS_grp`／`<prefix>_guide_##`），可直接餵 XGen Interactive Groom 的 Guide；面板在「轉換選項」框內集中參數與「轉換選取／重置」按鈕，「曲線頂點選取」為獨立框（獨立視窗：`thShowHairCard2CurveWindowF()`）。 |
 | **CV 點平滑 Curve CV Smooth** | 主工具「通用」分頁 | 對選取的 NURBS 曲線 CV 做 Laplacian 平滑：λ 可調（預設 0.5）、預設固定根端／尾端 CV，每按一次一步、可重複累積，適合微調 XGen guide 曲線；面板在「平滑選項」框內集中參數與「平滑選取／重置」按鈕（獨立視窗：`thShowCurveCVSmoothWindowF()`）。 |
-| **XGen Guide 校正 XGenGuideFix** | 主工具「通用」分頁 | 一鍵校正選取的一或多條 XGen guide／work curve（多條依序處理、共用一次 undo，個別失敗不中斷其他）：root 吸附頭皮 0.08 cm、穿入修正、新曲線加入 dynamic guide、更新 Density Mask（修改前備份）、更新 baseline 與 preview；面板在「校正選項」框內集中參數與「校正並同步髮絲／重置」按鈕（獨立視窗：`thShowXGenGuideFixWindowF()`）。 |
 | **時間／影格換算 TimeFrameConvert** | 主工具「動畫」分頁 | 把「時:分:秒:影格」與總影格數互換（純計算、不改場景）：面板分「影格 → 時間」「時間 → 影格」兩區段，FPS 可輸入小數（預設 30），結果以 `[thTimeFrameConvert]` 前綴印到 Script Editor；核心 `thTimeFrameConvert.py` 不 import rig／Qt（獨立視窗：`thShowTimeFrameConvertWindowF()`）。 |
 | **_other 小工具** | 單檔執行 | `thCopyToDesktopF`（複製工具到桌面）、`removeScriptNodeF`（清 scene 內的 scriptNode）、`startMcp`、`ThQtTranslationManager`（UI 翻譯）。 |
 
@@ -62,11 +61,11 @@ Maya 綁定（rig）與臉部工具集。整包是純 Python，不需要編譯�
 
 | 安裝檔 | shelf 按鈕 | 開的視窗 |
 | --- | --- | --- |
-| `ThRigTools/install.py` | 圖示 `icon.png`（annotation `TH RIG TOOLS`） | `ThUiMain`（含六支內建工具；另有啟動 logo 視窗） |
+| `ThRigTools/install.py` | 圖示 `icon.png`（annotation `TH RIG TOOLS`） | `ThUiMain`（含五支內建工具；另有啟動 logo 視窗） |
 
-> 六支工具都內建在主工具，正式 shelf 安裝只有 `install.py` 這一個入口：
+> 五支工具都內建在主工具，正式 shelf 安裝只有 `install.py` 這一個入口：
 > 「通用」分頁 → 髮片轉曲線、CV 點平滑、XGen Guide 校正；「動畫」分頁 → 時間／影格換算（對位並 KEY 之後、Solver display 之前）、觸手跟隨、觸手波動（位於 Dynamics outliner 之後、平滑動畫曲線之前，預設收起）。
-> 需要獨立視窗時可直接呼叫 `thShowHairCard2CurveWindowF()`／`thShowCurveCVSmoothWindowF()`／`thShowXGenGuideFixWindowF()`／`thShowTimeFrameConvertWindowF()`／`thShowTentacleSpringWindowF()`／`thShowTentacleWaveWindowF()`。
+> 需要獨立視窗時可直接呼叫 `thShowHairCard2CurveWindowF()`／`thShowCurveCVSmoothWindowF()`／`thShowTimeFrameConvertWindowF()`／`thShowTentacleSpringWindowF()`／`thShowTentacleWaveWindowF()`。
 >
 > 開發中、尚未升格進主工具的新工具預設走 direct-run，**不需要安裝檔**：把核心與 UI 檔放進
 > `ThRigTools/thRigToolsFiles/`，在 Maya Script Editor 選 `File > Open Script` 開啟
@@ -109,8 +108,6 @@ Th_Maya_Tools/
       thHairCard2CurveUI.py     髮片轉曲線 UI
       thCurveCVSmooth.py        CV 點平滑核心（Laplacian 平滑／undo／選取保留）
       thCurveCVSmoothUI.py      CV 點平滑 UI
-      thXGenGuideFix.py         XGen guide 一鍵校正核心
-      thXGenGuideFixUI.py       XGen guide 一鍵校正 UI
       thTimeFrameConvert.py     時間／影格換算核心（純計算、回傳 dict）
       thTimeFrameConvertUI.py   時間／影格換算 UI
       files/                    圖示、json 設定、.ma 範例場景、翻譯檔、字型

@@ -20,19 +20,18 @@
 | 觸手跟隨模擬 | `thRigToolsFiles.thTentacleSpringUI` | `thShowTentacleSpringWindowF()` | `ThUiToolBoxTentacleSpring(layout, False)`（主工具「動畫」分頁，與 Wave 相鄰） | [thTentacleSpring.md](thTentacleSpring.md) |
 | 髮片轉曲線 | `thRigToolsFiles.thHairCard2CurveUI` | `thShowHairCard2CurveWindowF()` | `ThUiToolBoxHairCard2Curve(layout, False)`（主工具「通用」分頁） | [thHairCard2Curve.md](thHairCard2Curve.md) |
 | CV 點平滑 | `thRigToolsFiles.thCurveCVSmoothUI` | `thShowCurveCVSmoothWindowF()` | `ThUiToolBoxCurveCVSmooth(layout, False)`（主工具「通用」分頁，與髮片轉曲線相鄰） | [thCurveCVSmooth.md](thCurveCVSmooth.md) |
-| XGen 曲線一鍵校正 | `thRigToolsFiles.thXGenGuideFixUI` | `thShowXGenGuideFixWindowF()` | `ThUiToolBoxXGenGuideFix(layout, False)`（主工具「通用」分頁，與 CV 點平滑相鄰；支援多選曲線批次） | [thXGenGuideFix.md](thXGenGuideFix.md) |
 | 時間／影格換算 | `thRigToolsFiles.thTimeFrameConvertUI` | `thShowTimeFrameConvertWindowF()` | `ThUiToolBoxTimeFrameConvert(layout, True)`（主工具「動畫」分頁，對位並 KEY 之後、Solver display 之前） | [time_frame_convert.md](time_frame_convert.md) |
 
 UI 模組是唯一允許 import `rig` 的例外（它要用 `ThUiOther`／`ThUiToolBox`）；
-工具本體 `thTentacleWave.py`／`thTentacleSpring.py`／`thHairCard2Curve.py`／`thCurveCVSmooth.py`／`thXGenGuideFix.py`／`thTimeFrameConvert.py`
+工具本體 `thTentacleWave.py`／`thTentacleSpring.py`／`thHairCard2Curve.py`／`thCurveCVSmooth.py`／`thTimeFrameConvert.py`
 仍然只依賴 maya、標準庫、`i18n.tr` 與非 UI 共用套件 `thRigToolsFiles.shared`。
 
-六支工具都由主工具 `install.py` 的 shelf 按鈕直接載入（包含在 `ThUiMain` 的
-「通用」／「動畫」分頁，右上角 `+` 仍可另開小視窗）；六支 UI 仍可用
+五支工具都由主工具 `install.py` 的 shelf 按鈕直接載入（包含在 `ThUiMain` 的
+「通用」／「動畫」分頁，右上角 `+` 仍可另開小視窗）；五支 UI 仍可用
 `thShowTentacleWaveWindowF()`／`thShowTentacleSpringWindowF()`／
 `thShowHairCard2CurveWindowF()`／`thShowCurveCVSmoothWindowF()`／
-`thShowXGenGuideFixWindowF()`／`thShowTimeFrameConvertWindowF()` 開各自的獨立視窗。
-`install.py` 按主按鈕時會一併清掉 `thRigToolsFiles.rig*` 與這六支工具的 UI／核心模組快取
+`thShowTimeFrameConvertWindowF()` 開各自的獨立視窗。
+`install.py` 按主按鈕時會一併清掉 `thRigToolsFiles.rig*` 與這五支工具的 UI／核心模組快取
 （含父套件屬性）並關閉舊獨立視窗，所以改過程式、UI Size 或語系後按主按鈕就是最新版。
 
 **開發中、尚未升格進 `ThUiMain` 的新工具**預設走 direct-run，**不需要安裝檔**，也不必先改
