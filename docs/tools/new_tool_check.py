@@ -47,17 +47,19 @@
      UI 模組、_closeOldWindowsF 有 WINDOW_TITLE／TITLE_BASE；ThRigTools 根目錄
      不得有 install_<name>.py；升格後 ThRigTools/dev/install_<Name>.py 也必須刪除。
      --stage promoted 強制要求全部完成。
-  8. direct-run（必要機制，沒有 wrapper 也要驗）：UI 檔要有頂部
+  8. direct-run（必要機制，沒有 wrapper 也要驗）：UI 檔要有頂部短 bootstrap
      ``_thDevPrepareDirectRunF()``（在任何 ``thRigToolsFiles``／相對匯入之前執行，
      正常 package import 只回 False、不碰 sys.path）；它需以 ``globals().get('__name__')``／
-     ``globals().get('__package__')``＋``sys.modules`` 安全分辨直接執行與 package import，
-     且定位 repo 不可只靠單一 focused executer：需包含 ``__file__``、目前／最後 focused
-     與列舉所有 Script Editor 分頁（``cmdScrollFieldExecuter``／``lsUI``／
-     ``$gLastFocusedCommandExecuter``／``getCurrentExecuterFilename``）、
-     ``thRigToolsFiles``／``dev`` 目錄特徵、``sys.path``／``getcwd`` fallback 與
-     ``sys.path.insert``。UI 檔尾端要有模組層 ``if _thDevDirectRun:`` 守衛，內含
-     ``from dev.thDevInstall import thDevRunUiF`` 與字面 tool id／show 函式的共用呼叫；
-     ``thDevRunUiF`` 不得在守衛外被呼叫（正常 import 不執行）。
+     ``globals().get('__package__')``＋``sys.modules``＋``__spec__`` 安全分辨直接執行與
+     package import，收集 anchors（``__file__``、目前／最後 focused 與列舉所有 Script
+     Editor 分頁：``cmdScrollFieldExecuter``／``lsUI``／``$gLastFocusedCommandExecuter``／
+     ``getCurrentExecuterFilename``、已載入套件、``sys.path``／``getcwd``），找到合法
+     ``thRigToolsFiles``／``dev`` repo 後委派共用 ``dev/thDevInstall.py`` 的
+     ``thDevPrepareDirectRunF`` 定位與插入 ``sys.path``（bootstrap 需保持精簡，不可把
+     完整定位邏輯貼回 UI；檢查器限制 AST statement 數）。UI 檔尾端要有模組層
+     ``if _thDevDirectRun:`` 守衛，內含 ``from dev.thDevInstall import thDevRunUiF``
+     與字面 tool id／show 函式的共用呼叫；``thDevRunUiF`` 不得在守衛外被呼叫
+     （正常 import 不執行）。
   9. dev wrapper（可選例外）：``ThRigTools/dev/install_<Name>.py``（模板
      ``docs/templates/new_tool/install_dev.py``）必須是薄 wrapper：只 import os／sys／
      dev.thDevInstall、只有一個呼叫 thDevInstallF('<tool_id>')、不得直接碰 Maya／Qt／
@@ -129,6 +131,7 @@ _DEV_ALLOWED_CALLS = frozenset({
 })
 _DEV_ALLOWED_IMPORTS = frozenset({'os', 'sys', 'dev.thDevInstall'})
 _DEV_MAX_STATEMENTS = 30
+_DIRECT_RUN_MAX_BOOTSTRAP_STMTS = 60
 
 
 def _readF(path):
@@ -439,18 +442,19 @@ def _findBootstrapCallF(tree):
 
 
 def checkDirectRunF(source, tree, path, errors, toolId, showName):
-    """驗證 UI 檔 direct-run 機制（檔頭 bootstrap＋尾端共用 dev runner）。
+    """驗證 UI 檔 direct-run 機制（檔頭短 bootstrap＋尾端共用 dev runner）。
 
     要求：
     * 檔頭（所有 thRigToolsFiles／相對匯入之前）有 ``_thDevPrepareDirectRunF()``
       並以 ``_thDevDirectRun = _thDevPrepareDirectRunF()`` 決定是否直接執行；正常
       package import 只回 False、不碰 sys.path。bootstrap 需用
-      ``globals().get('__name__')``／``globals().get('__package__')`` 安全取值、以
-      ``sys.modules`` 驗證 parent package，且定位 repo 不依賴單一 focused executer：
-      要包含 ``__file__``、目前／最後 focused 與列舉所有 Script Editor 分頁
-      （cmdScrollFieldExecuter／lsUI／$gLastFocusedCommandExecuter／
-      getCurrentExecuterFilename）、``thRigToolsFiles``／``dev`` 目錄特徵、
-      ``sys.path``（含 getcwd）fallback 與把 repo root 插入 sys.path。
+      ``globals().get('__name__')``／``globals().get('__package__')``／
+      ``globals().get('__file__')`` 安全取值、以 ``sys.modules`` 與 ``__spec__``
+      驗證正常 package import，收集 anchors（__file__、目前／最後 focused 與列舉所有
+      Script Editor 分頁：cmdScrollFieldExecuter／lsUI／$gLastFocusedCommandExecuter／
+      getCurrentExecuterFilename、已載入套件、sys.path／getcwd），找到合法
+      thRigToolsFiles／dev repo 後呼叫共用 ``thDevPrepareDirectRunF``（位於
+      dev/thDevInstall.py）做定位與 sys.path 插入；bootstrap 必須保持精簡。
     * 核心／框架 import 分支以 ``_thDevDirectRun`` 判斷，不再只看原始
       ``__package__``（避免 persistent globals 有值時誤走相對匯入）。
     * 模組層 ``if _thDevDirectRun:`` 守衛內恰好呼叫一次 ``thDevRunUiF``，以字面
@@ -509,22 +513,42 @@ def checkDirectRunF(source, tree, path, errors, toolId, showName):
                 _errF(result, path,
                       'UI direct-run bootstrap 缺少 %s' % label,
                       bootstrapFn.lineno)
-        hasPathInsert = any(
-            isinstance(sub, ast.Call)
-            and _funcNameF(sub.func) == 'insert'
-            and isinstance(sub.func, ast.Attribute)
-            and isinstance(sub.func.value, ast.Attribute)
-            and sub.func.value.attr == 'path'
-            for sub in ast.walk(bootstrapFn)
-        )
-        if not hasPathInsert:
-            _errF(result, path,
-                  'UI direct-run bootstrap 需把 repo 的 ThRigTools 插入 sys.path',
-                  bootstrapFn.lineno)
         if not re.search(r'\.path\b', fnSrc):
             _errF(result, path,
-                  'UI direct-run bootstrap 需有 sys.path fallback（檢查已載入 repo root）',
+                  'UI direct-run bootstrap 需收集 sys.path anchors', bootstrapFn.lineno)
+        helperCalls = [
+            sub for sub in ast.walk(bootstrapFn)
+            if isinstance(sub, ast.Call)
+            and _funcNameF(sub.func) == 'thDevPrepareDirectRunF'
+        ]
+        if not helperCalls:
+            _errF(result, path,
+                  'UI direct-run bootstrap 需委派共用 thDevPrepareDirectRunF()'
+                  '（dev/thDevInstall.py）定位 repo 與插入 sys.path',
                   bootstrapFn.lineno)
+        if ('thDevInstall.py' not in fnSrc
+                and 'dev.thDevInstall' not in fnSrc):
+            _errF(result, path,
+                  'UI direct-run bootstrap 需載入 dev/thDevInstall.py 的共用 helper',
+                  bootstrapFn.lineno)
+        stmtCount = sum(
+            1 for node in ast.walk(bootstrapFn)
+            if isinstance(node, ast.stmt))
+        if stmtCount > _DIRECT_RUN_MAX_BOOTSTRAP_STMTS:
+            _errF(result, path,
+                  'UI direct-run bootstrap 過於肥大（%d 個 statement，上限 %d）：'
+                  '請把定位邏輯留在 dev/thDevInstall.py 的 thDevPrepareDirectRunF'
+                  % (stmtCount, _DIRECT_RUN_MAX_BOOTSTRAP_STMTS),
+                  bootstrapFn.lineno)
+        helperPath = os.path.join(TH_TOOLS_DIR, 'dev', 'thDevInstall.py')
+        if os.path.isfile(helperPath):
+            helperSource = _readF(helperPath)
+            if 'def thDevPrepareDirectRunF(' not in helperSource:
+                _errF(result, helperPath,
+                      '共用 dev helper 缺少 thDevPrepareDirectRunF(...)')
+            elif 'sys.path.insert' not in helperSource:
+                _errF(result, helperPath,
+                      '共用 dev helper 需把 repo 的 ThRigTools 插入 sys.path')
 
     # 核心 import 分支需以 _thDevDirectRun 判斷，不能只看 __package__ 真值。
     guardBranchFound = False

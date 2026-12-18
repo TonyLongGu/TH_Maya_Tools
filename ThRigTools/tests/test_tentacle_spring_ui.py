@@ -515,6 +515,13 @@ class TentacleSpringUiWidgetTest(unittest.TestCase):
                              '%s 超出框下緣' % label)
         return topLeft, bottomRight
 
+    def test_window_keeps_visible_top_title_bar_and_window_title_constant(self):
+        self.assertEqual(ui.WINDOW_TITLE, 'Tentacle Spring')
+        self.assertTrue(self.window.isWindow())
+        self.assertTrue(self.box.topBotton.isVisible(),
+                        '獨立視窗必須保留 top title bar')
+        self.assertGreater(self.box.topBotton.height(), 0)
+
     def test_action_buttons_live_in_param_group(self):
         group = self.box._paramGroup
         self.assertIsInstance(group, self.QtWidgets.QGroupBox)

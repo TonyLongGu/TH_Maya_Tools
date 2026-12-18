@@ -5,10 +5,12 @@ r"""開發中工具（原型）的共用 dev runner／shelf 安裝 helper（ThRi
 ----------------------------------
 新工具開發預設不新增安裝檔：核心 ``th<Name>.py`` 與 UI ``th<Name>UI.py`` 放進
 ``ThRigTools/thRigToolsFiles/``，在 Maya Script Editor「File > Open Script」開啟 UI 檔
-（新分頁會保留檔名關聯）後執行整份檔案。UI 檔最前面會先以 direct-run bootstrap
-``_thDevPrepareDirectRunF()``（``_thDevDirectRun``）強健定位 repo 並把 ``ThRigTools``
-加進 ``sys.path``（必須早於頂部核心／widgets import；正常 package import 不碰 sys.path），
-尾端 ``if _thDevDirectRun:`` 段呼叫 ``thDevRunUiF``（內部走 ``thDevRunF``）：從磁碟
+（新分頁會保留檔名關聯）後執行整份檔案。UI 檔最前面只留短 bootstrap
+``_thDevPrepareDirectRunF()``（``_thDevDirectRun``）：收集 anchors 後呼叫本模組的
+``thDevPrepareDirectRunF`` 共用定位 repo 並把 ``ThRigTools`` 正規化去重加進
+``sys.path``（必須早於頂部核心／widgets import；正常 package import 不碰 sys.path；
+不再掃描鄰近資料夾），尾端 ``if _thDevDirectRun:`` 段呼叫 ``thDevRunUiF``（內部走
+``thDevRunF``）：從磁碟
 fresh exec／import 本工具核心／UI 模組，只清這支工具相關模組快取並重載 i18n catalog，
 關掉舊的同標題獨立視窗，必要時初始化 UI，再呼叫 UI 模組的
 ``thShow<Name>WindowF()`` 開 ``ThUiOther`` 原型窗；不建立任何 shelf 按鈕。
@@ -72,6 +74,7 @@ __all__ = [
     'thDevRunF',
     'thDevRunUiF',
     'thDevRunUiFileF',
+    'thDevPrepareDirectRunF',
     'thDevUninstallF',
     'thDevUninstallAllF',
     'thDevFindShelfButtonsF',
@@ -109,6 +112,87 @@ def _toolsRootF(tools_root=None):
         raise IOError(
             'Cannot find thRigToolsFiles under tools root: %s' % root)
     return root
+
+
+def _isToolsRootF(folder):
+    """是否為同時含 thRigToolsFiles/ 與 dev/ 的 ThRigTools repo 根。"""
+    if not folder or not isinstance(folder, str):
+        return False
+    try:
+        return (os.path.isdir(os.path.join(folder, 'thRigToolsFiles'))
+                and os.path.isdir(os.path.join(folder, 'dev')))
+    except Exception:
+        return False
+
+
+def _resolveToolsRootFromF(anchors, helperFile=None):
+    """從 helper 檔位置或 anchors 解析 repo root（不做隨機鄰近資料夾掃描）。
+
+    固定規則：helperFile 的上兩層優先；否則逐一走訪 anchor（__file__、
+    Script Editor 分頁檔名、已載入套件路徑、sys.path、cwd）本身與其上層
+    目錄，以及每層的 ThRigTools 子目錄。不再 listdir 掃描鄰近資料夾，避免
+    多個 checkout 並存時挑錯 repo。
+    """
+    if isinstance(helperFile, str) and helperFile:
+        try:
+            candidate = os.path.dirname(os.path.dirname(
+                os.path.abspath(helperFile)))
+        except Exception:
+            candidate = ''
+        if _isToolsRootF(candidate):
+            return candidate
+    for anchor in list(anchors or []):
+        if not isinstance(anchor, str) or not anchor:
+            continue
+        try:
+            start = anchor if os.path.isdir(anchor) else os.path.dirname(anchor)
+            if not start:
+                continue
+            current = os.path.abspath(start)
+        except Exception:
+            continue
+        for _depth in range(6):
+            for candidate in (current, os.path.join(current, 'ThRigTools')):
+                if _isToolsRootF(candidate):
+                    return candidate
+            parent = os.path.dirname(current)
+            if parent == current:
+                break
+            current = parent
+    return ''
+
+
+def thDevPrepareDirectRunF(callerGlobals=None, anchors=None, helperFile=None):
+    """UI 檔 direct-run bootstrap 的共用定位 helper。
+
+    正常 package import（__package__ 有效、父套件在 sys.modules、__spec__ 相符）
+    回 False 且完全不碰 sys.path；直接執行時以 helperFile 所屬 repo 或 anchors
+    找出 ThRigTools repo root，正規化去重插入 sys.path 最前面並回 True。找不到
+    線索時仍回 True，讓 UI 頂部核心 import 的 ImportError 提供可執行的修正指示。
+    """
+    g = callerGlobals if isinstance(callerGlobals, dict) else {}
+    name = g.get('__name__')
+    package = g.get('__package__')
+    if (isinstance(package, str) and package and isinstance(name, str)
+            and name.startswith(package + '.')
+            and getattr(sys.modules.get(package), '__path__', None) is not None
+            and getattr(g.get('__spec__'), 'name', None) == name):
+        return False
+    if anchors is None:
+        anchors = list(sys.path)
+        try:
+            anchors.append(os.getcwd())
+        except Exception:
+            pass
+        for modName in ('thRigToolsFiles', 'dev'):
+            mod = sys.modules.get(modName)
+            if mod is not None:
+                anchors.append(getattr(mod, '__file__', None))
+                anchors.extend(getattr(mod, '__path__', None) or [])
+    root = _resolveToolsRootFromF(anchors, helperFile)
+    if root:
+        _ensureToolsPathF(root)
+    return True
 
 
 def _ensureToolsPathF(root):

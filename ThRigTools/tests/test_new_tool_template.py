@@ -171,8 +171,11 @@ def _runDirectUiFileF(uiSource, coreSource, coreStem, uiStem, toolboxClass,
         ))
         _writeF(os.path.join(devDir, '__init__.py'), '# fake dev\n')
         logPath = os.path.join(toolsRoot, 'dev_calls.json')
-        _writeF(os.path.join(devDir, 'thDevInstall.py'), (
-            'import json, os, sys\n'
+        # 共用 dev helper 用 repo 真正的 thDevInstall.py（涵蓋 shared bootstrap 定位），
+        # 只覆寫尾端 thDevRunUiF 記錄呼叫內容。
+        _writeF(os.path.join(devDir, 'thDevInstall.py'),
+                _readF(DEV_HELPER_PATH) + '\n\n' + (
+            'import json\n'
             'def thDevRunUiF(tool_id, show_func_name=None, **kwargs):\n'
             '    data = {"tool_id": tool_id, "show_func": show_func_name,\n'
             '            "ui_file": globals().get("__file__"),\n'
@@ -586,11 +589,20 @@ class TestNewToolTemplate(unittest.TestCase):
             ('bootstrap 排在套件 import 之後',
              lambda s: "from thRigToolsFiles import thNewTool as _badOrder\n" + s,
              '必須排在所有'),
-            ('bootstrap 未把 repo root 插入 sys.path',
+            ('bootstrap 未委派共用定位 helper',
              lambda s: s.replace(
-                 '_thDevSys.path.insert(0, root)',
-                 'pass'),
-             '插入 sys.path'),
+                 'return _mod.thDevPrepareDirectRunF(_g, _anchors, _helper)',
+                 'return True'),
+             '委派共用 thDevPrepareDirectRunF'),
+            ('bootstrap 未載入 dev/thDevInstall.py',
+             lambda s: s.replace("'thDevInstall.py'", "'other.py'"),
+             'dev/thDevInstall.py'),
+            ('bootstrap 過於肥大（回到複製大段定位）',
+             lambda s: s.replace(
+                 '    return True\n\n\n_thDevDirectRun',
+                 ''.join('    _extra%d = 1\n' % i for i in range(70))
+                 + '    return True\n\n\n_thDevDirectRun'),
+             '過於肥大'),
             ('bootstrap 未用 globals 安全判斷 __package__',
              lambda s: s.replace(
                  "_package = globals().get('__package__')",
@@ -608,13 +620,13 @@ class TestNewToolTemplate(unittest.TestCase):
              '__file__'),
             ('bootstrap 只看單一 focused executer（缺 lsUI）',
              lambda s: s.replace(
-                 "ctrls = cmdsMod.lsUI(type='cmdScrollFieldExecuter') or []",
-                 'ctrls = []'),
+                 "for _ctrl in (_cmds.lsUI(type='cmdScrollFieldExecuter') or []):",
+                 'for _ctrl in []:'),
              'lsUI'),
             ('bootstrap 缺少 getCurrentExecuterFilename',
              lambda s: s.replace(
-                 "            _addNameF(melMod.eval('getCurrentExecuterFilename()'))\n",
-                 '            pass\n'),
+                 "        _anchors.append(_mel.eval('getCurrentExecuterFilename()'))\n",
+                 '        pass\n'),
              'getCurrentExecuterFilename'),
             ('bootstrap 未檢查 __spec__',
              lambda s: s.replace(
@@ -728,6 +740,39 @@ class TestNewToolTemplate(unittest.TestCase):
                             '%s bootstrap 必須在頂部套件 import 之前' % path)
             self.assertLess(flagLine, firstImportLine,
                             '%s _thDevDirectRun 必須在頂部套件 import 之前' % path)
+
+    def test_all_six_ui_use_short_shared_bootstrap_and_visible_top_bar(self):
+        targets = (
+            (TEMPLATE_UI, 'thNewTool', 'thShowNewToolWindowF'),
+            (REAL_XGEN_UI_PATH, 'thXGenGuideFix', 'thShowXGenGuideFixWindowF'),
+            (os.path.join(TH_TOOLS_DIR, 'thRigToolsFiles', 'thTimeFrameConvertUI.py'),
+             'thTimeFrameConvert', 'thShowTimeFrameConvertWindowF'),
+            (os.path.join(TH_TOOLS_DIR, 'thRigToolsFiles', 'thCurveCVSmoothUI.py'),
+             'thCurveCVSmooth', 'thShowCurveCVSmoothWindowF'),
+            (os.path.join(TH_TOOLS_DIR, 'thRigToolsFiles', 'thHairCard2CurveUI.py'),
+             'thHairCard2Curve', 'thShowHairCard2CurveWindowF'),
+            (os.path.join(TH_TOOLS_DIR, 'thRigToolsFiles', 'thTentacleWaveUI.py'),
+             'thTentacleWave', 'thShowTentacleWaveWindowF'),
+            (os.path.join(TH_TOOLS_DIR, 'thRigToolsFiles', 'thTentacleSpringUI.py'),
+             'thTentacleSpring', 'thShowTentacleSpringWindowF'),
+        )
+        for path, toolId, showName in targets:
+            with self.subTest(path=os.path.basename(path)):
+                source = _readF(path)
+                tree = ast.parse(source, path)
+                errors = []
+                self.checker.checkDirectRunF(
+                    source, tree, path, errors, toolId, showName)
+                self.assertEqual(errors, [], path)
+                self.assertIn('def _thDevPrepareDirectRunF():', source)
+                self.assertIn('_thDevDirectRun = _thDevPrepareDirectRunF()', source)
+                self.assertIn('thDevPrepareDirectRunF(', source)
+                self.assertIn('thDevInstall.py', source)
+                self.assertIn("if _thDevDirectRun:", source)
+                self.assertIn("thDevRunUiF(%r, %r)" % (toolId, showName), source)
+                self.assertNotIn('top.hide()', source,
+                                 '%s 不可隱藏 top title bar' % path)
+                self.assertIn('top.show()', source)
 
     def test_template_ui_normal_import_does_not_run_dev_footer(self):
         """正常 import（__name__ 非 __main__）不執行尾端 dev run，也不呼叫共用 helper。"""

@@ -28,13 +28,100 @@ B) 併進主工具列::
 * 鏈清單在上、高度滑桿在下（全專案統一版面）。
 """
 
+# 直接執行（Maya Script Editor File > Open Script／runpy）時沒有 package，必須在任何
+# thRigToolsFiles 匯入之前先定位 repo 並把 ThRigTools 加進 sys.path；正常被 main.py
+# import 時 _thDevPrepareDirectRunF() 回 False、完全不碰 sys.path。完整定位／去重規則
+# 集中在 dev/thDevInstall.py 的 thDevPrepareDirectRunF；這裡只收集 anchors（__file__、
+# 目前／最後 focused／所有已開啟 Script Editor 分頁檔名、已載入套件、sys.path、cwd），
+# 找到合法 ThRigTools repo 後載入共用 helper 委派處理，不再掃描鄰近資料夾。
+def _thDevPrepareDirectRunF():
+    """判斷是否直接執行 UI 檔；直接執行時委派共用 dev helper 定位 repo root。"""
+    import os, sys
+    _g = globals()
+    _name = globals().get('__name__')
+    _package = globals().get('__package__')
+    if (isinstance(_package, str) and _package
+            and isinstance(_name, str)
+            and _name.startswith(_package + '.')):
+        _spec = globals().get('__spec__')
+        _parent = sys.modules.get(_package)
+        if (_parent is not None
+                and getattr(_parent, '__path__', None) is not None
+                and _spec is not None
+                and getattr(_spec, 'name', None) == _name):
+            return False
+    filePath = globals().get('__file__')
+    _anchors = [filePath]
+    try:
+        import maya.cmds as _cmds
+        import maya.mel as _mel
+        _about = getattr(_cmds, 'about', None)
+        if not (callable(_about) and _about(batch=True)):
+            _anchors.append(_mel.eval('getCurrentExecuterFilename()'))
+            _ctrl = _mel.eval(
+                '$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter')
+            if _ctrl:
+                _anchors.append(_cmds.cmdScrollFieldExecuter(
+                    _ctrl, q=True, filename=True))
+            for _ctrl in (_cmds.lsUI(type='cmdScrollFieldExecuter') or []):
+                _anchors.append(_cmds.cmdScrollFieldExecuter(
+                    _ctrl, q=True, filename=True))
+    except Exception:
+        pass
+    for _modName in ('thRigToolsFiles', 'dev'):
+        _mod = sys.modules.get(_modName)
+        if _mod is not None:
+            _anchors.append(getattr(_mod, '__file__', None))
+            _anchors.extend(getattr(_mod, '__path__', None) or [])
+    _anchors.extend(sys.path)
+    try:
+        _anchors.append(os.getcwd())
+    except Exception:
+        pass
+    for _anchor in _anchors:
+        if not isinstance(_anchor, str) or not _anchor:
+            continue
+        _base = _anchor if os.path.isdir(_anchor) else os.path.dirname(_anchor)
+        for _depth in range(4):
+            if not _base:
+                break
+            for _root in (_base, os.path.join(_base, 'ThRigTools')):
+                _helper = os.path.join(_root, 'dev', 'thDevInstall.py')
+                if (os.path.isdir(os.path.join(_root, 'thRigToolsFiles'))
+                        and os.path.isfile(_helper)):
+                    import importlib.util
+                    _spec = importlib.util.spec_from_file_location(
+                        '_thDevDirectRunBootstrap', _helper)
+                    _mod = importlib.util.module_from_spec(_spec)
+                    _spec.loader.exec_module(_mod)
+                    return _mod.thDevPrepareDirectRunF(_g, _anchors, _helper)
+            _parent = os.path.dirname(_base)
+            if _parent == _base:
+                break
+            _base = _parent
+    return True
+
+
+_thDevDirectRun = _thDevPrepareDirectRunF()
+
 import maya.cmds as cmds
 import os
 
-try:  # 以套件成員載入（建議）
+if not _thDevDirectRun:
     from . import thTentacleSpring as ts
-except ImportError:  # 以頂層模組載入（sys.path 指到 thRigToolsFiles）
-    import thTentacleSpring as ts
+else:  # 直接執行：上方 bootstrap 已把 repo 的 ThRigTools 加進 sys.path
+    try:
+        from thRigToolsFiles import thTentacleSpring as ts
+    except ImportError as _thDevImportErr:
+        raise ImportError(
+            '無法匯入 thRigToolsFiles.thTentacleSpring。\n'
+            '請在 Maya Script Editor 用 File > Open Script 開啟本檔（會開在新分頁並保留檔名），'
+            '在該分頁執行整份檔案；不要把內容貼到未關聯檔名的 Python 分頁。\n'
+            '若仍無法自動定位 repo，先在 Script Editor 執行這一行，再重跑本檔：\n'
+            '    import sys; sys.path.insert(0, r"<repo>\\ThRigTools")\n'
+            '（把 <repo> 換成 ThRigTools 的上一層資料夾），'
+            '或執行 thDevRunUiF("thTentacleSpring", "thShowTentacleSpringWindowF")。\n'
+            '原始錯誤：%s' % (_thDevImportErr,)) from _thDevImportErr
 
 #: 載入當下的檔案時間戳：之後若磁碟上的檔案被改（我改程式），就提示重新載入
 _LOADED_MTIME = {}
@@ -47,7 +134,7 @@ def _stampF(path):
         return None
 
 
-for _path in (getattr(ts, "__file__", None), __file__):
+for _path in (getattr(ts, "__file__", None), globals().get("__file__")):
     if _path:
         _LOADED_MTIME[_path] = _stampF(_path)
 
@@ -90,12 +177,20 @@ try:
         ThUiSlider,
         ThUiSpinBox,
         ThUiToolBox,
+        thUiButtonRowF,
+        thUiSectionF,
     )
 except ImportError as _importErr:  # pragma: no cover - 只在安裝不完整時發生
     raise ImportError(
         '找不到 ThRigTools 的通用 UI 部件（rig.ui.widgets）。\n'
         '請確認 ThRigTools 資料夾在 sys.path 裡，且 thRigToolsFiles\\rig\\ui\\ '
         '完整存在。原始錯誤：%s' % _importErr)
+
+# 核心不直接 import PySide／Qt：由 UI 把 QtCore 注入給 spring 引擎的計時器
+try:
+    ts._setQtProviderF(lambda: QtCore)
+except Exception:
+    pass
 
 __all__ = [
     'ThUiToolBoxTentacleSpring',
@@ -105,6 +200,9 @@ __all__ = [
     'SPRING_FIELDS',
     'AXIS_MODE_LABELS',
 ]
+
+#: 獨立視窗標題前綴（install.py 的 _closeOldWindowsF 要同步加這個字串）
+WINDOW_TITLE = 'Tentacle Spring'
 
 #: 浮點參數列：(屬性, 標籤, 滑桿下限, 滑桿上限, 小數位)
 #: 硬限與預設一律取自模組的 ``ROOT_ATTRS``，這裡只給「常用區間」。
@@ -592,14 +690,8 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         self.resetButton.clicked.connect(self._resetF)
 
     def _bakeSectionF(self):
-        group = thTrGroupBoxF('spring.ui.tentacle_spring.bake')
-        outer = QtWidgets.QVBoxLayout()
-        outer.setContentsMargins(
-            4 * ThUiConfig.pxSize, 4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize, 4 * ThUiConfig.pxSize)
-        outer.setSpacing(2 * ThUiConfig.pxSize)
-        group.setLayout(outer)
-        self.layout.addWidget(group)
+        group, outer = thUiSectionF(
+            self.layout, title_key='spring.ui.tentacle_spring.bake')
         self._bakeGroup = group
 
         # 起始格／結束格各一列：兩個標籤（87px）＋兩個數值框（58px）若擠在同一列，
@@ -644,22 +736,15 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         setKeyText(self.layerCheck, 'spring.ui.tentacle_spring.existing_animation_on_the_base_layer_is_untouche', 'toolTip')
         outer.addWidget(self.layerCheck)
 
-        rowButtons = QtWidgets.QHBoxLayout()
-        rowButtons.setContentsMargins(0, 0, 0, 0)
-        rowButtons.setSpacing(2 * ThUiConfig.pxSize)
-        self.bakeButton = ThUiAppPushButton(tr_key='spring.ui.tentacle_spring.bake')
+        _, (self.bakeButton, self.clearButton) = thUiButtonRowF(outer, [
+            ('spring.ui.tentacle_spring.bake', self._bakeF),
+            ('spring.ui.tentacle_spring.clear_bake', self._clearBakeF),
+        ])
         setKeyText(self.bakeButton, 'spring.ui.tentacle_spring.bake_the_1_fps_simulation_into_rotate_keyframes', 'toolTip')
-        rowButtons.addWidget(self.bakeButton)
-        self.clearButton = ThUiAppPushButton(tr_key='spring.ui.tentacle_spring.clear_bake')
         setKeyText(self.clearButton, 'spring.ui.tentacle_spring.remove_only_the_keys_baked_by_this_tool', 'toolTip')
-        rowButtons.addWidget(self.clearButton)
-        outer.addLayout(rowButtons)
 
         self.bakeLabel = ThUiLabelAnnotation('')
         outer.addWidget(self.bakeLabel)
-
-        self.bakeButton.clicked.connect(self._bakeF)
-        self.clearButton.clicked.connect(self._clearBakeF)
 
     # ---------------------------------------------------------- 狀態
 
@@ -1128,7 +1213,8 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
             root = selected[0] if selected else (names[0] if names else '')
         if not root or not cmds.objExists(root):
             self._logKeyF('spring.ui.tentacle_spring.controller_not_found_s_fmt',
-                          p0=root or (lambda: tr('common.empty')), error=True)
+                          p0=root or (lambda: tr('spring.ui.tentacle_spring.empty')),
+                          error=True)
             return
         try:
             chain = ts.thGetTentacleSpringChainF(root)
@@ -1204,9 +1290,7 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         try:
             start = int(self.startSpin.value()) if hasattr(self, 'startSpin') else None
             end = int(self.endSpin.value()) if hasattr(self, 'endSpin') else None
-            if start is not None and end is not None and end < start:
-                info = ts.thResolveTentacleSpringDriverF(names, start, end)
-            elif start is not None and end is not None:
+            if start is not None and end is not None:
                 info = ts.thResolveTentacleSpringDriverF(names, start, end)
             else:
                 info = ts.thResolveTentacleSpringDriverF(names)
@@ -1345,6 +1429,10 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         self._writeF('springAxisMode', int(value))
 
     # ---------------------------------------------------------- 動作
+
+    def _runF(self):
+        """主要動作：安裝 / 更新清單中的鏈（對齊新工具 _runF 慣例）。"""
+        self._installF()
 
     def _installF(self):
         names = [self.chainList.item(i).data(QtCore.Qt.UserRole)
@@ -1525,7 +1613,7 @@ def thShowTentacleSpringWindowF(parent=None):
         for widget in list(app.topLevelWidgets()):
             try:
                 if not (isinstance(widget, ThUiOther)
-                        and widget.windowTitle().startswith('Tentacle Spring')):
+                        and widget.windowTitle().startswith(WINDOW_TITLE)):
                     continue
                 if widget.isVisible() and widget.property('tsVersion') == ts.__version__:
                     _WINDOW = widget
@@ -1545,31 +1633,43 @@ def thShowTentacleSpringWindowF(parent=None):
     top = window.toolBox.topBotton
     for button in (top.copyWidgetButton, top.help, top.demo):
         button.hide()
+    top.show()
     window.toolBox.refreshF()
     window.show()
-    window.toolBox.refreshF()
     _WINDOW = window
+    window.toolBox.refreshF()
     return window
 
 
 def thCloseTentacleSpringWindowF():
     """關掉所有觸手跟隨視窗（沒開就什麼都不做；不動主工具內嵌實例）。"""
     global _WINDOW
-    try:
-        if _WINDOW is not None:
-            _WINDOW.close()
-            _WINDOW.deleteLater()
-    except RuntimeError:
-        pass
+    windows = []
+    if _WINDOW is not None:
+        windows.append(_WINDOW)
     _WINDOW = None
     app = QtWidgets.QApplication.instance()
     if app is not None and hasattr(app, 'topLevelWidgets'):
         for widget in list(app.topLevelWidgets()):
             try:
+                # 只收獨立視窗（ThUiOther）；主工具內嵌的實例不是頂層視窗
                 if (isinstance(widget, ThUiOther)
-                        and widget.windowTitle().startswith('Tentacle Spring')):
-                    widget.close()
-                    widget.deleteLater()
+                        and widget.windowTitle().startswith(WINDOW_TITLE)):
+                    windows.append(widget)
             except RuntimeError:
                 continue
-    _WINDOW = None
+    closed = []
+    for window in windows:
+        if any(window is seen for seen in closed):
+            continue
+        closed.append(window)
+        try:
+            window.close()
+            window.deleteLater()
+        except RuntimeError:
+            continue
+
+
+if _thDevDirectRun:
+    from dev.thDevInstall import thDevRunUiF
+    thDevRunUiF('thTentacleSpring', 'thShowTentacleSpringWindowF')

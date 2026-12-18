@@ -1128,6 +1128,20 @@ class XGenGuideFixUiTest(unittest.TestCase):
         self.assertIn(self.ui.TOOL_LOG_PREFIX, output.getvalue())
         self.assertIn('boom', output.getvalue())
 
+    def test_run_non_dict_or_none_result_prints_prefixed_failure_without_error(self):
+        cmds.select(clear=True)
+        for bad in (None, 'unexpected'):
+            with self.subTest(result=bad):
+                output = io.StringIO()
+                with mock.patch.object(
+                        self.ui.xg, 'thFixSelectedCurveF',
+                        return_value=bad):
+                    with redirect_stdout(output):
+                        self.box._runF()
+                text = output.getvalue()
+                self.assertIn(self.ui.TOOL_LOG_PREFIX, text)
+                self.assertTrue(text.strip(), '非 dict 回傳也要印可讀訊息')
+
     def test_run_single_curve_keeps_single_api(self):
         cmds.select(clear=True)
         box = self.box

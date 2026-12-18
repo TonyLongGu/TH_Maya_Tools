@@ -34,12 +34,99 @@ B) 併進主工具列（模組化）::
 * 預覽會轉動**目前層數的每一層**相位（三軸層轉 X／Y／Z），停止後還原成原本的值，不留 key。
 """
 
+# 直接執行（Maya Script Editor File > Open Script／runpy）時沒有 package，必須在任何
+# thRigToolsFiles 匯入之前先定位 repo 並把 ThRigTools 加進 sys.path；正常被 main.py
+# import 時 _thDevPrepareDirectRunF() 回 False、完全不碰 sys.path。完整定位／去重規則
+# 集中在 dev/thDevInstall.py 的 thDevPrepareDirectRunF；這裡只收集 anchors（__file__、
+# 目前／最後 focused／所有已開啟 Script Editor 分頁檔名、已載入套件、sys.path、cwd），
+# 找到合法 ThRigTools repo 後載入共用 helper 委派處理，不再掃描鄰近資料夾。
+def _thDevPrepareDirectRunF():
+    """判斷是否直接執行 UI 檔；直接執行時委派共用 dev helper 定位 repo root。"""
+    import os, sys
+    _g = globals()
+    _name = globals().get('__name__')
+    _package = globals().get('__package__')
+    if (isinstance(_package, str) and _package
+            and isinstance(_name, str)
+            and _name.startswith(_package + '.')):
+        _spec = globals().get('__spec__')
+        _parent = sys.modules.get(_package)
+        if (_parent is not None
+                and getattr(_parent, '__path__', None) is not None
+                and _spec is not None
+                and getattr(_spec, 'name', None) == _name):
+            return False
+    filePath = globals().get('__file__')
+    _anchors = [filePath]
+    try:
+        import maya.cmds as _cmds
+        import maya.mel as _mel
+        _about = getattr(_cmds, 'about', None)
+        if not (callable(_about) and _about(batch=True)):
+            _anchors.append(_mel.eval('getCurrentExecuterFilename()'))
+            _ctrl = _mel.eval(
+                '$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter')
+            if _ctrl:
+                _anchors.append(_cmds.cmdScrollFieldExecuter(
+                    _ctrl, q=True, filename=True))
+            for _ctrl in (_cmds.lsUI(type='cmdScrollFieldExecuter') or []):
+                _anchors.append(_cmds.cmdScrollFieldExecuter(
+                    _ctrl, q=True, filename=True))
+    except Exception:
+        pass
+    for _modName in ('thRigToolsFiles', 'dev'):
+        _mod = sys.modules.get(_modName)
+        if _mod is not None:
+            _anchors.append(getattr(_mod, '__file__', None))
+            _anchors.extend(getattr(_mod, '__path__', None) or [])
+    _anchors.extend(sys.path)
+    try:
+        _anchors.append(os.getcwd())
+    except Exception:
+        pass
+    for _anchor in _anchors:
+        if not isinstance(_anchor, str) or not _anchor:
+            continue
+        _base = _anchor if os.path.isdir(_anchor) else os.path.dirname(_anchor)
+        for _depth in range(4):
+            if not _base:
+                break
+            for _root in (_base, os.path.join(_base, 'ThRigTools')):
+                _helper = os.path.join(_root, 'dev', 'thDevInstall.py')
+                if (os.path.isdir(os.path.join(_root, 'thRigToolsFiles'))
+                        and os.path.isfile(_helper)):
+                    import importlib.util
+                    _spec = importlib.util.spec_from_file_location(
+                        '_thDevDirectRunBootstrap', _helper)
+                    _mod = importlib.util.module_from_spec(_spec)
+                    _spec.loader.exec_module(_mod)
+                    return _mod.thDevPrepareDirectRunF(_g, _anchors, _helper)
+            _parent = os.path.dirname(_base)
+            if _parent == _base:
+                break
+            _base = _parent
+    return True
+
+
+_thDevDirectRun = _thDevPrepareDirectRunF()
+
 import maya.cmds as cmds
 
-try:  # 以套件成員載入（建議）
+if not _thDevDirectRun:
     from . import thTentacleWave as tw
-except ImportError:  # 以頂層模組載入（sys.path 指到 thRigToolsFiles）
-    import thTentacleWave as tw
+else:  # 直接執行：上方 bootstrap 已把 repo 的 ThRigTools 加進 sys.path
+    try:
+        from thRigToolsFiles import thTentacleWave as tw
+    except ImportError as _thDevImportErr:
+        raise ImportError(
+            '無法匯入 thRigToolsFiles.thTentacleWave。\n'
+            '請在 Maya Script Editor 用 File > Open Script 開啟本檔（會開在新分頁並保留檔名），'
+            '在該分頁執行整份檔案；不要把內容貼到未關聯檔名的 Python 分頁。\n'
+            '若仍無法自動定位 repo，先在 Script Editor 執行這一行，再重跑本檔：\n'
+            '    import sys; sys.path.insert(0, r"<repo>\\ThRigTools")\n'
+            '（把 <repo> 換成 ThRigTools 的上一層資料夾），'
+            '或執行 thDevRunUiF("thTentacleWave", "thShowTentacleWaveWindowF")。\n'
+            '原始錯誤：%s' % (_thDevImportErr,)) from _thDevImportErr
 
 try:
     from thRigToolsFiles.rig.ui.widgets import (
@@ -71,6 +158,8 @@ try:
         ThUiSlider,
         ThUiSpinBox,
         ThUiToolBox,
+        thUiButtonRowF,
+        thUiSectionF,
     )
 except ImportError as _importErr:  # pragma: no cover - 只在安裝不完整時發生
     raise ImportError(
@@ -714,14 +803,9 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         連自動挑都沒有，只能自己重讀選取），有多套時沒辦法指定要編輯哪一套，
         也沒辦法一次清乾淨（使用者 2026-11-14 要求，與觸手跟隨面板一致）。
         """
-        group = thTrGroupBoxF('wave.ui.tentacle_wave.effects_installed_in_scene')
-        layout = QtWidgets.QVBoxLayout()
-        layout.setContentsMargins(
-            4 * ThUiConfig.pxSize, 4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize, 4 * ThUiConfig.pxSize)
-        layout.setSpacing(2 * ThUiConfig.pxSize)
-        group.setLayout(layout)
-        self.layout.addWidget(group)
+        group, layout = thUiSectionF(
+            self.layout,
+            title_key='wave.ui.tentacle_wave.effects_installed_in_scene')
 
         self.picker = ThUiComboBox()
         setKeyText(self.picker, 'wave.ui.tentacle_wave.lists_chains_with_waves_installed_in_the_scene_p', 'toolTip')
@@ -910,28 +994,13 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         layout.addWidget(self.listSlider)
         self.listSlider.valueChanged.connect(self.chainList.setHeightFromSliderF)
 
-        row = QtWidgets.QHBoxLayout()
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(2 * ThUiConfig.pxSize)
-        layout.addLayout(row)
-
-        chainButtons = []
-        button = ThUiAppPushButton(tr_key='wave.ui.tentacle_wave.load_selection')
-        button.clicked.connect(self._loadSelectionF)
-        row.addWidget(button, 1)
-        chainButtons.append(button)
-
-        button = ThUiAppPushButton(tr_key='wave.ui.tentacle_wave.extend_downstream')
-        setKeyText(button, 'wave.ui.tentacle_wave.extend_this_chain_to_the_next_controller_by_nami', 'toolTip')
-        button.clicked.connect(self._loadNamingChainF)
-        row.addWidget(button, 1)
-        chainButtons.append(button)
-
-        button = ThUiAppPushButton(tr_key='wave.ui.tentacle_wave.select_chain')
-        setKeyText(button, 'wave.ui.tentacle_wave.select_the_controllers_in_the_list_in_the_scene', 'toolTip')
-        button.clicked.connect(self._selectChainF)
-        row.addWidget(button, 1)
-        chainButtons.append(button)
+        _, chainButtons = thUiButtonRowF(layout, [
+            ('wave.ui.tentacle_wave.load_selection', self._loadSelectionF, 1),
+            ('wave.ui.tentacle_wave.extend_downstream', self._loadNamingChainF, 1),
+            ('wave.ui.tentacle_wave.select_chain', self._selectChainF, 1),
+        ])
+        setKeyText(chainButtons[1], 'wave.ui.tentacle_wave.extend_this_chain_to_the_next_controller_by_nami', 'toolTip')
+        setKeyText(chainButtons[2], 'wave.ui.tentacle_wave.select_the_controllers_in_the_list_in_the_scene', 'toolTip')
         maxButtonWidth = max(b.sizeHint().width() for b in chainButtons)
         for chainButton in chainButtons:
             chainButton.setMinimumWidth(maxButtonWidth)
@@ -1012,15 +1081,9 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
 
     def _layerSectionF(self, parentLayout, title, specs, enableAttr, axisAttr,
                        layer=1, titleParams=None):
-        group = QtWidgets.QGroupBox('')
-        bindText(group, title, 'title', **(titleParams or {}))
-        layout = QtWidgets.QVBoxLayout()
-        layout.setContentsMargins(
-            4 * ThUiConfig.pxSize, 4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize, 4 * ThUiConfig.pxSize)
-        layout.setSpacing(2 * ThUiConfig.pxSize)
-        group.setLayout(layout)
-        parentLayout.addWidget(group)
+        group, layout = thUiSectionF(
+            parentLayout, title_key=title)
+        setKeyText(group, title, 'title', **(titleParams or {}))
 
         enable = thTrCheckBoxF('wave.ui.tentacle_wave.enable_this_layer')
         enable.toggled.connect(
@@ -1316,10 +1379,11 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         setKeyText(self.speedSlider, 'wave.ui.tentacle_wave.degrees_per_frame_preview_converts_it_to_real_ti', 'toolTip')
         speedLayout.addWidget(self.speedSlider, 1)
 
-        self.speedLabel = QtWidgets.QLabel('6°/frame')
+        # 先建立 QLabel，下一行立刻由 _updateSpeedLabelF 綁到帶 {p0} 的速度值 key
+        self.speedLabel = thTrLabelF('wave.ui.tentacle_wave.preview_speed')
         speedLayout.addWidget(self.speedLabel)
-        self.speedSlider.valueChanged.connect(
-            lambda value: self.speedLabel.setText('%d°/frame' % value))
+        self._updateSpeedLabelF(6)
+        self.speedSlider.valueChanged.connect(self._updateSpeedLabelF)
 
     def _bakeSectionF(self):
         """烘焙：把波動結果寫成 rotate 關鍵影格，並暫停表達式（與觸手跟隨同一套做法）。"""
@@ -1734,6 +1798,19 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
         self.refreshF()
         self._statusKeyF('wave.ui.tentacle_wave.removed_wave_auto_created_groups_and_wave_attrib')
 
+    def _updateSpeedLabelF(self, value):
+        """預覽速度數值（度／frame）走語意 key，切語言時由 i18n binding 重算。"""
+        setKeyText(self.speedLabel, 'wave.ui.tentacle_wave.degrees_per_frame_fmt',
+                   'text', p0=int(value))
+
+    def _runF(self):
+        """主要動作：安裝 / 更新清單中的鏈（對齊新工具 _runF 慣例）。"""
+        self._applyChainF()
+
+    def _resetF(self):
+        """重置：清空清單、參數與狀態（只動面板，不動場景）。"""
+        self._clearUiF()
+
     def _clearUiF(self):
         """重置：清單、參數、烘焙/層數/預覽控制全部回初始（只動面板，不動場景）。"""
         self._stopPreviewForChangeF()
@@ -1766,7 +1843,7 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
             if hasattr(self, 'speedSlider'):
                 self.speedSlider.setValue(6)
             if hasattr(self, 'speedLabel'):
-                self.speedLabel.setText('6°/frame')
+                self._updateSpeedLabelF(6)
             if hasattr(self, 'bakeStartSpin'):
                 try:
                     self.bakeStartSpin.setValue(
@@ -2280,35 +2357,48 @@ def thShowTentacleWaveWindowF(parent=None):
     top = window.toolBox.topBotton
     for button in (top.copyWidgetButton, top.help, top.demo):
         button.hide()
+    top.show()
     window.show()
-    window.toolBox.refreshF()
     _WINDOW = window
+    window.toolBox.refreshF()
     return window
 
 
 def thCloseTentacleWaveWindowF():
     """關掉所有相關的獨立波動視窗（沒開就什麼都不做；不動主工具內嵌實例）。"""
     global _WINDOW
-    try:
-        if _WINDOW is not None:
-            _WINDOW.toolBox._stopPreviewF(refresh=False)
-            _WINDOW.close()
-            _WINDOW.deleteLater()
-    except RuntimeError:
-        pass
+    windows = []
+    if _WINDOW is not None:
+        windows.append(_WINDOW)
     _WINDOW = None
     app = QtWidgets.QApplication.instance()
     if app is not None and hasattr(app, 'topLevelWidgets'):
         for widget in list(app.topLevelWidgets()):
             try:
+                # 只收獨立視窗（ThUiOther）；主工具內嵌的實例不是頂層視窗
                 if (isinstance(widget, ThUiOther)
                         and widget.windowTitle().startswith(TITLE_BASE)):
-                    try:
-                        widget.toolBox._stopPreviewF(refresh=False)
-                    except Exception:
-                        pass
-                    widget.close()
-                    widget.deleteLater()
+                    windows.append(widget)
             except RuntimeError:
                 continue
-    _WINDOW = None
+    closed = []
+    for window in windows:
+        if any(window is seen for seen in closed):
+            continue
+        closed.append(window)
+        try:
+            box = getattr(window, 'toolBox', None)
+            if box is not None and hasattr(box, '_stopPreviewF'):
+                box._stopPreviewF(refresh=False)
+        except Exception:
+            pass
+        try:
+            window.close()
+            window.deleteLater()
+        except RuntimeError:
+            continue
+
+
+if _thDevDirectRun:
+    from dev.thDevInstall import thDevRunUiF
+    thDevRunUiF('thTentacleWave', 'thShowTentacleWaveWindowF')

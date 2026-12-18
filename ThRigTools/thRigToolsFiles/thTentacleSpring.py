@@ -34,7 +34,8 @@ Maya 在播放時會**抑制 scriptJob**：實測 ``timeChanged`` 與 ``idleEven
 * 快速計時器（16 ms）只在「有動靜」時啟動（拖控制器、播放、拖時間滑桿），靜止後自動關閉。
 * 慢速監看計時器（100 ms）只做一件事：看 Maya 是否在播放，是就啟動快速計時器。
   它不進模擬、不動場景，所以靜止時**模擬 tick = 0**（見 ``thGetTentacleSpringInfoF``）。
-* 沒有 Qt（例如 ``mayapy`` 背景）時退回 scriptJob，或由呼叫端手動推進（測試用）。
+* Qt 計時器由 UI 模組注入 QtCore provider（核心本身不 import PySide／Qt）；
+  沒有 UI 或沒有 Qt（例如 ``mayapy`` 背景）時退回 scriptJob，或由呼叫端手動推進（測試用）。
 
 用法（Maya Script Editor）
 -------------------------
@@ -262,26 +263,38 @@ def _isPlayingF():
         return False
 
 
+#: UI 模組注入的 QtCore provider（核心不直接 import PySide）；沒有 UI／Qt 時為 None。
+_QT_PROVIDER = None
+
+
+def _setQtProviderF(provider):
+    """由 UI 注入回傳 QtCore 的 callable；核心本身不 import Qt/PySide。"""
+    global _QT_PROVIDER
+    _QT_PROVIDER = provider
+
+
 def _qtF():
-    """回傳 QtCore，沒有 Qt（mayapy／batch）就 None。"""
+    """回傳 QtCore，沒有 UI 注入或沒有 Qt（mayapy／batch）就 None。"""
+    provider = _QT_PROVIDER
+    if provider is None:
+        return None
     try:
         if cmds.about(batch=True):
             return None
     except Exception:
         return None
     try:
-        from PySide6 import QtCore  # noqa: F401
-    except ImportError:
-        try:
-            from PySide2 import QtCore  # noqa: F401
-        except ImportError:
-            return None
+        qt = provider()
+    except Exception:
+        return None
+    if qt is None:
+        return None
     try:
-        if QtCore.QCoreApplication.instance() is None:
+        if qt.QCoreApplication.instance() is None:
             return None
     except Exception:
         return None
-    return QtCore
+    return qt
 
 
 def _isGroupF(name):
@@ -372,6 +385,10 @@ def _uniqueNodeF(base):
 # ------------------------------------------------------------------ 鏈偵測
 
 
+class _AmbiguousNameError(ValueError):
+    """短名同時命中多個節點（名稱重複）時用的內部例外型別。"""
+
+
 def _resolveNodeF(name, strict=True):
     """把短名或路徑解析成**唯一的完整路徑**（重複名稱時不再亂猜）。
 
@@ -388,7 +405,7 @@ def _resolveNodeF(name, strict=True):
         # Maya 在短名重複時自己就會丟 "More than one object matches name"
         candidates = cmds.ls("*|%s" % _shortNameF(name), long=True) or []
         if strict:
-            raise ValueError(
+            raise _AmbiguousNameError(
                 "名稱重複，無法判斷是哪一個：%s\\n請在 Outliner 直接選取（含完整路徑）再安裝。\\n候選：%s"
                 % (name, "、".join(candidates[:4]) or "（找不到）"))
         return None
@@ -400,7 +417,7 @@ def _resolveNodeF(name, strict=True):
         if len(exact) == 1:
             return exact[0]
         if strict:
-            raise ValueError(
+            raise _AmbiguousNameError(
                 "名稱重複，無法判斷是哪一個：%s\\n請在 Outliner 選取（或用完整路徑／namespace）"
                 "再安裝：%s" % (name, "、".join(matches[:4])))
         return None
@@ -1718,9 +1735,9 @@ def thGetTentacleSpringInfoF(rootCtrl=None):
     """回報目前安裝狀態；沒安裝回傳 ``None``。"""
     try:
         root = _resolveInstalledRootF(rootCtrl) or _resolveRootF(rootCtrl)
-    except ValueError as exc:
-        if "名稱重複" in str(exc):
-            raise
+    except _AmbiguousNameError:
+        raise
+    except ValueError:
         return None
     node = _dataNodeF(root)
     meta = _readMetaF(node) if node else None

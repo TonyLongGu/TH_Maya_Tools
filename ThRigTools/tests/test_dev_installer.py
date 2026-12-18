@@ -670,6 +670,29 @@ class TestDevRunnerHelper(_DevHelperTestBase):
         self.assertFalse(result['init']['initialized'])
         self.assertIs(mainCls.instanceCls, originalMain)
 
+    def test_prepare_direct_run_helper_normal_import_and_shared_path_insert(self):
+        package = 'thRigToolsFiles'
+        globalsDict = {
+            '__name__': package + '.thNewToolUI',
+            '__package__': package,
+            '__spec__': types.SimpleNamespace(name=package + '.thNewToolUI'),
+        }
+        pathBefore = list(sys.path)
+        self.assertIs(
+            self.helper.thDevPrepareDirectRunF(globalsDict, [], None), False)
+        self.assertEqual(sys.path, pathBefore,
+                         '正常 package import 不可碰 sys.path')
+
+        helperFile = os.path.join(self.repo.root, 'dev', 'thDevInstall.py')
+        _writeF(helperFile, '# helper sentinel\n')
+        self.assertIs(
+            self.helper.thDevPrepareDirectRunF(
+                {'__name__': '__main__'}, [], helperFile),
+            True)
+        self.assertEqual(
+            os.path.normcase(os.path.normpath(sys.path[0])),
+            os.path.normcase(os.path.normpath(self.repo.root)))
+
     def test_run_ui_file_derives_tool_and_rejects_bad_paths(self):
         result = self.helper.thDevRunUiFileF(
             self.repo.ui_path, tools_root=self.repo.root)

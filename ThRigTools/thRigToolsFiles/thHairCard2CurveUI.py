@@ -41,14 +41,101 @@ B) 併進主工具列（模組化）::
 * 間距與尺寸：一律 ``ThUiConfig.pxSize``／``ThUiConfig.pxF()``。
 """
 
+# 直接執行（Maya Script Editor File > Open Script／runpy）時沒有 package，必須在任何
+# thRigToolsFiles 匯入之前先定位 repo 並把 ThRigTools 加進 sys.path；正常被 main.py
+# import 時 _thDevPrepareDirectRunF() 回 False、完全不碰 sys.path。完整定位／去重規則
+# 集中在 dev/thDevInstall.py 的 thDevPrepareDirectRunF；這裡只收集 anchors（__file__、
+# 目前／最後 focused／所有已開啟 Script Editor 分頁檔名、已載入套件、sys.path、cwd），
+# 找到合法 ThRigTools repo 後載入共用 helper 委派處理，不再掃描鄰近資料夾。
+def _thDevPrepareDirectRunF():
+    """判斷是否直接執行 UI 檔；直接執行時委派共用 dev helper 定位 repo root。"""
+    import os, sys
+    _g = globals()
+    _name = globals().get('__name__')
+    _package = globals().get('__package__')
+    if (isinstance(_package, str) and _package
+            and isinstance(_name, str)
+            and _name.startswith(_package + '.')):
+        _spec = globals().get('__spec__')
+        _parent = sys.modules.get(_package)
+        if (_parent is not None
+                and getattr(_parent, '__path__', None) is not None
+                and _spec is not None
+                and getattr(_spec, 'name', None) == _name):
+            return False
+    filePath = globals().get('__file__')
+    _anchors = [filePath]
+    try:
+        import maya.cmds as _cmds
+        import maya.mel as _mel
+        _about = getattr(_cmds, 'about', None)
+        if not (callable(_about) and _about(batch=True)):
+            _anchors.append(_mel.eval('getCurrentExecuterFilename()'))
+            _ctrl = _mel.eval(
+                '$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter')
+            if _ctrl:
+                _anchors.append(_cmds.cmdScrollFieldExecuter(
+                    _ctrl, q=True, filename=True))
+            for _ctrl in (_cmds.lsUI(type='cmdScrollFieldExecuter') or []):
+                _anchors.append(_cmds.cmdScrollFieldExecuter(
+                    _ctrl, q=True, filename=True))
+    except Exception:
+        pass
+    for _modName in ('thRigToolsFiles', 'dev'):
+        _mod = sys.modules.get(_modName)
+        if _mod is not None:
+            _anchors.append(getattr(_mod, '__file__', None))
+            _anchors.extend(getattr(_mod, '__path__', None) or [])
+    _anchors.extend(sys.path)
+    try:
+        _anchors.append(os.getcwd())
+    except Exception:
+        pass
+    for _anchor in _anchors:
+        if not isinstance(_anchor, str) or not _anchor:
+            continue
+        _base = _anchor if os.path.isdir(_anchor) else os.path.dirname(_anchor)
+        for _depth in range(4):
+            if not _base:
+                break
+            for _root in (_base, os.path.join(_base, 'ThRigTools')):
+                _helper = os.path.join(_root, 'dev', 'thDevInstall.py')
+                if (os.path.isdir(os.path.join(_root, 'thRigToolsFiles'))
+                        and os.path.isfile(_helper)):
+                    import importlib.util
+                    _spec = importlib.util.spec_from_file_location(
+                        '_thDevDirectRunBootstrap', _helper)
+                    _mod = importlib.util.module_from_spec(_spec)
+                    _spec.loader.exec_module(_mod)
+                    return _mod.thDevPrepareDirectRunF(_g, _anchors, _helper)
+            _parent = os.path.dirname(_base)
+            if _parent == _base:
+                break
+            _base = _parent
+    return True
+
+
+_thDevDirectRun = _thDevPrepareDirectRunF()
+
 import re
 
 import maya.cmds as cmds
 
-try:  # 以套件成員載入（建議）
+if not _thDevDirectRun:
     from . import thHairCard2Curve as h2c
-except ImportError:  # 以頂層模組載入（sys.path 指到 thRigToolsFiles）
-    import thHairCard2Curve as h2c
+else:  # 直接執行：上方 bootstrap 已把 repo 的 ThRigTools 加進 sys.path
+    try:
+        from thRigToolsFiles import thHairCard2Curve as h2c
+    except ImportError as _thDevImportErr:
+        raise ImportError(
+            '無法匯入 thRigToolsFiles.thHairCard2Curve。\n'
+            '請在 Maya Script Editor 用 File > Open Script 開啟本檔（會開在新分頁並保留檔名），'
+            '在該分頁執行整份檔案；不要把內容貼到未關聯檔名的 Python 分頁。\n'
+            '若仍無法自動定位 repo，先在 Script Editor 執行這一行，再重跑本檔：\n'
+            '    import sys; sys.path.insert(0, r"<repo>\\ThRigTools")\n'
+            '（把 <repo> 換成 ThRigTools 的上一層資料夾），'
+            '或執行 thDevRunUiF("thHairCard2Curve", "thShowHairCard2CurveWindowF")。\n'
+            '原始錯誤：%s' % (_thDevImportErr,)) from _thDevImportErr
 
 try:
     from thRigToolsFiles.rig.ui.widgets import (
@@ -127,6 +214,8 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
         #: 使用者手動按過「用選取」後，showEvent 不可再覆蓋 scalp 欄位
         self._scalpUserTouched = False
         self._buildUiF()
+        # 即時切換語系時重新量欄高與說明換行高度
+        bindCallback(self, self._onLanguageChangedF)
 
     # ---------------------------------------------------------- 介面組裝
 
@@ -278,6 +367,9 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
         need = label.heightForWidth(width)
         if need > 0 and label.minimumHeight() != need:
             label.setMinimumHeight(need)
+
+    def _onLanguageChangedF(self):
+        self._alignRowHeightsF()
 
     def showEvent(self, event):
         try:
@@ -493,15 +585,15 @@ def thShowHairCard2CurveWindowF(parent=None):
     top = window.toolBox.topBotton
     for button in (top.copyWidgetButton, top.help, top.demo):
         button.hide()
-    # 視窗標題已經寫著工具名：獨立視窗不再重複一條同名的標題列
-    # （ThUiMain 裡仍保留可收合的標題列）
-    top.hide()
+    # 保留 top title bar（工具標題列），只隱藏 +／...／? 按鈕；與主工具「+」一致
+    top.show()
     # 視窗變高時讓工具箱跟著長，版面撐滿視窗
     window.toolBox.setSizePolicy(
         QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
     window.toolBox.widget.setSizePolicy(
         QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
     window.show()
+    _WINDOW = window
     if app is not None:
         app.processEvents()
     # 版面定寬後再算一次高度：說明文字換行後的高度才算得準
@@ -514,29 +606,38 @@ def thShowHairCard2CurveWindowF(parent=None):
         window.resize(window.width(), window.height() + ThUiConfig.pxF(14))
     except RuntimeError:
         pass
-    _WINDOW = window
     return window
 
 
 def thCloseHairCard2CurveWindowF():
     """關掉所有髮片轉曲線視窗（沒開就什麼都不做）。"""
     global _WINDOW
-    try:
-        if _WINDOW is not None:
-            _WINDOW.close()
-            _WINDOW.deleteLater()
-    except RuntimeError:
-        pass
+    windows = []
+    if _WINDOW is not None:
+        windows.append(_WINDOW)
     _WINDOW = None
     app = QtWidgets.QApplication.instance()
     if app is not None and hasattr(app, 'topLevelWidgets'):
         for widget in list(app.topLevelWidgets()):
             try:
-                # 只收獨立視窗（ThUiOther）；主工具內嵌的實例不是頂層視窗，不會被關掉
+                # 只收獨立視窗（ThUiOther）；主工具內嵌的實例不是頂層視窗
                 if (isinstance(widget, ThUiOther)
                         and widget.windowTitle().startswith(WINDOW_TITLE)):
-                    widget.close()
-                    widget.deleteLater()
+                    windows.append(widget)
             except RuntimeError:
                 continue
-    _WINDOW = None
+    closed = []
+    for window in windows:
+        if any(window is seen for seen in closed):
+            continue
+        closed.append(window)
+        try:
+            window.close()
+            window.deleteLater()
+        except RuntimeError:
+            continue
+
+
+if _thDevDirectRun:
+    from dev.thDevInstall import thDevRunUiF
+    thDevRunUiF('thHairCard2Curve', 'thShowHairCard2CurveWindowF')
