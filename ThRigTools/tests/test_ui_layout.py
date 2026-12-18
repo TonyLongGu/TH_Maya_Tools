@@ -213,5 +213,48 @@ class TestOptionTitlesTranslated(unittest.TestCase):
                              '舊翻譯檔 %s 應已移除（改用 JSON catalog）' % langFile)
 
 
+class TestPreferencesPanelCleanup(unittest.TestCase):
+    """偏好設定面板只留標題、preferences 與官方網站，作者／權責區塊已移除。"""
+
+    TITLE_EXPECTED = {
+        'zh_TW': '< 偏好設定 >',
+        'zh_CN': '< 偏好设定 >',
+        'en': '< preferences >',
+    }
+    REMOVED_KEYS = (
+        'ui.toolboxes_2.author_information.about_the_author',
+        'ui.toolboxes_2.author_information.powers_and_responsibilities',
+        'ui.toolboxes_2.author_information.author_tonylonggu_pseudonym_tool_description_th',
+        'ui.toolboxes_2.author_information.this_tool_is_released_under_the_mit_license_see',
+    )
+
+    def test_source_removed_author_and_responsibility_blocks(self):
+        source = _sourceF('thRigToolsFiles/rig/ui/toolboxes_2.py')
+        clsSrc = _classSourceF(source, 'ThUiAuthorInformation')
+        self.assertIn(
+            'ui.toolboxes_2.author_information.about_this_tool_preferences',
+            clsSrc)
+        self.assertIn(
+            'ui.toolboxes_2.author_information.preferences', clsSrc)
+        self.assertIn(
+            'ui.toolboxes_2.author_information.official_website', clsSrc)
+        for gone in (
+                'about_the_author', 'powers_and_responsibilities',
+                'author_tonylonggu', 'this_tool_is_released_under_the_mit_license',
+                'textWidget1', 'textWidget2', 'setStretchFactorF',
+                'ThUiSplitter', 'ThUiPlainTextEdit'):
+            self.assertNotIn(gone, clsSrc, '偏好設定面板不可再殘留 %s' % gone)
+
+    def test_catalog_title_and_removed_keys(self):
+        for lang, title in self.TITLE_EXPECTED.items():
+            catalog = loadCatalogF(lang)
+            self.assertEqual(
+                catalog.get('ui.toolboxes_2.author_information.about_this_tool_preferences'),
+                title, '%s 的偏好設定標題不符' % lang)
+            for key in self.REMOVED_KEYS:
+                self.assertNotIn(key, catalog,
+                                 '%s catalog 仍殘留孤兒字串 %s' % (lang, key))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

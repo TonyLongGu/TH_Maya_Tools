@@ -1,26 +1,22 @@
 {
  "ThUiAuthorInformation": {
   "counts": {
-   "QGroupBox": 3,
+   "QGroupBox": 1,
    "QLabel": 2,
    "QLineEdit": 1,
    "QRadioButton": 3,
-   "QScrollBar": 4,
-   "QSplitterHandle": 2,
-   "QWidget": 8,
+   "QWidget": 2,
    "ThUiAppPushButton": 1,
-   "ThUiPlainTextEdit": 2,
    "ThUiPushButton": 3,
    "ThUiRadioButtonBox": 1,
    "ThUiSeparationLine": 1,
    "ThUiSpinBox": 1,
-   "ThUiSplitter": 1,
    "ThUiToolBoxTopBtn": 1
   },
   "texts": [
    "+",
    "...",
-   "< 關於本工具 / 偏好設定 >",
+   "< 偏好設定 >",
    "?",
    "官方網站",
    "簡體中文",

@@ -241,64 +241,6 @@ class ThUiAuthorInformation(ThUiToolBox):
             2 * ThUiConfig.pxSize)
         layout0.setSpacing(6 * ThUiConfig.pxSize)
         widget0.setLayout(layout0)
-        # 分割窗口
-        self.splitter = ThUiSplitter()
-        self.splitter.setOrientation(QtCore.Qt.Vertical)
-        layout0.addWidget(self.splitter)
-        # 作者簡介
-        grpBox = thTrGroupBoxF('ui.toolboxes_2.author_information.about_the_author')
-        self.splitter.addWidget(grpBox)
-        #
-        layout1 = QtWidgets.QVBoxLayout()
-        layout1.setContentsMargins(
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize)
-        layout1.setSpacing(2 * ThUiConfig.pxSize)
-        grpBox.setLayout(layout1)
-        #
-        self.textWidget1 = ThUiPlainTextEdit()
-        self.textWidget1.setMinimumHeight(ThUiConfig.pxF(115))
-        self.textWidget1.setReadOnly(True)
-        setKeyText(
-            self.textWidget1,
-            'ui.toolboxes_2.author_information.author_tonylonggu_pseudonym_tool_description_th',
-            'plainText')
-        layout1.addWidget(self.textWidget1)
-        # 工具說明
-        grpBox = thTrGroupBoxF('ui.toolboxes_2.author_information.powers_and_responsibilities')
-        self.splitter.addWidget(grpBox)
-        #
-        layout1 = QtWidgets.QVBoxLayout()
-        layout1.setContentsMargins(
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize)
-        layout1.setSpacing(2 * ThUiConfig.pxSize)
-        grpBox.setLayout(layout1)
-        #
-        self.textWidget2 = ThUiPlainTextEdit()
-        self.textWidget2.setMinimumHeight(ThUiConfig.pxF(75))
-        self.textWidget2.setReadOnly(True)
-        setKeyText(
-            self.textWidget2,
-            'ui.toolboxes_2.author_information.this_tool_is_released_under_the_mit_license_see',
-            'plainText')
-        layout1.addWidget(self.textWidget2)
-        # 設定分割窗口比例
-        self.setStretchFactorF()
-        #
-        layout1 = QtWidgets.QHBoxLayout()
-        layout1.setContentsMargins(
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize,
-            4 * ThUiConfig.pxSize)
-        layout1.setSpacing(2 * ThUiConfig.pxSize)
-        self.layout.addLayout(layout1)
-        #
         grpBox = thTrGroupBoxF('ui.toolboxes_2.author_information.preferences')
         layout0.addWidget(grpBox)
         #
@@ -391,17 +333,6 @@ class ThUiAuthorInformation(ThUiToolBox):
         with open(self.preferencesPath, 'w', encoding='utf-8') as f:
             json.dump(data, f, ensure_ascii=False)
         print(tr('ui.toolboxes_2.author_information.the_setting_is_completed_please_restart_this_too'))
-
-    def setStretchFactorF(self):
-        """設定分割窗口比例"""
-        textList = [self.textWidget1, self.textWidget2]
-        textLenList = []
-        for text in textList:
-            textLenList.append(len(text.toPlainText()))
-        # textLenWeightList = thAverageDataF(textLenList, 10.0)
-        textLenWeightList = [50, 50]
-        for i, text in enumerate(textList):
-            self.splitter.setStretchFactor(i, textLenWeightList[i])
 
 
 class ThUiToolBoxRename(ThUiToolBox):

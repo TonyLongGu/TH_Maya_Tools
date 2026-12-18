@@ -457,3 +457,8 @@ python ThRigTools/tests/test_i18n.py        # 純 Python service／binding／cat
   分享給別人，或開發期需要自己的 `DEV <WINDOW_TITLE>` shelf 按鈕時才用，與 `thDevRunF` 共用
   同一 helper，可 `thDevUninstallF` 移除；升格前若有建 wrapper 才刪除。UI 版型與回饋規則不變，
   流程入口見 `NEW_TOOL_GUIDE.md`。
+* 2026-12-18 偏好設定面板（`ThUiAuthorInformation`）：toolbox 標題改為「< 偏好設定 >」
+  （英文 `< preferences >`、簡體 `< 偏好设定 >`），移除「作者簡介」與「權責說明」兩個
+  `QGroupBox`／文字區塊與 `ThUiSplitter`，只保留 preferences（視窗大小、語言）與官方網站按鈕；
+  清除三語 catalog 孤兒字串並更新 `tests/fixtures/ui_snapshot.json`。測試：
+  `tests/test_ui_layout.py`、`tests/test_ui_snapshot_gui.py`。
