@@ -156,7 +156,7 @@ class ThUiToolBoxTimeFrameConvert(ThUiToolBox):
 
         rowLayout = thUiRowF(layout1, spacing=2, margins=0)
         self.ffFrameLabel = ThUiFieldLabel(
-            tr_key='time_frame_convert.ui.time_frame_convert.frames')
+            width=0, tr_key='time_frame_convert.ui.time_frame_convert.frames')
         rowLayout.addWidget(self.ffFrameLabel)
         self.ffFrame = ThUiSpinBox(value_=0)
         self.ffFrame.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
@@ -166,10 +166,10 @@ class ThUiToolBoxTimeFrameConvert(ThUiToolBox):
         setKeyText(self.ffFrame,
                    'time_frame_convert.ui.time_frame_convert.frames_tip',
                    'toolTip')
-        rowLayout.addWidget(self.ffFrame, 3)
+        rowLayout.addWidget(self.ffFrame, 1)
 
         self.ffFpsLabel = ThUiFieldLabel(
-            tr_key='time_frame_convert.ui.time_frame_convert.fps')
+            width=0, tr_key='time_frame_convert.ui.time_frame_convert.fps')
         rowLayout.addWidget(self.ffFpsLabel)
         self.ffFps = ThUiDoubleSpinBox(
             tfc.DEFAULT_FPS, FPS_UI_MIN, FPS_UI_MAX, FPS_UI_DECIMALS)
@@ -180,7 +180,7 @@ class ThUiToolBoxTimeFrameConvert(ThUiToolBox):
         setKeyText(self.ffFps,
                    'time_frame_convert.ui.time_frame_convert.fps_tip',
                    'toolTip')
-        rowLayout.addWidget(self.ffFps, 2)
+        rowLayout.addWidget(self.ffFps, 1)
 
         self.frameToTimeSeparator = ThUiSeparationLine('H')
         layout1.addWidget(self.frameToTimeSeparator)
