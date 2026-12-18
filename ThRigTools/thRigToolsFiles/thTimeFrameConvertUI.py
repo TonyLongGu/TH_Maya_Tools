@@ -22,8 +22,10 @@ B) 主工具列（升格後由 main.py 的 dynamicModeF 函式內 import 並 app
 --------
 * 全部用 ``thRigToolsFiles.rig.ui.widgets`` 的框架元件，不複製框架、不自訂樣式。
 * 兩個區段：「影格 → 時間」與「時間 → 影格」各用 ``thUiSectionF``；參數用
-  ``ThUiFormLayout``／``thTrLabelF``，時間四欄的手排列用 ``ThUiFieldLabel``；
+  ``ThUiFormLayout``／``thTrLabelF``，「影格／FPS」同列用 ``ThUiFieldLabel``；
   表單與按鈕列之間有 ``ThUiSeparationLine('H')``，按鈕列用 ``thUiButtonRowF``。
+* 數值框不固定寬度，讓列內欄位撐滿面板寬度（窄面板不會擠在左側）；
+  只有時間四欄各設最小寬度，平均分配整列。
 * 尺寸一律 ``ThUiConfig.pxF()``／``* ThUiConfig.pxSize``，不寫死 px。
 * 操作回饋：一次性工具不設狀態列／結果框，訊息一律用 ``print`` 輸出到 Maya
   Script Editor（stdout），加 ``[thTimeFrameConvert]`` 前綴；框架的
@@ -86,6 +88,7 @@ try:
         setKeyText,
         thTrLabelF,
         thUiButtonRowF,
+        thUiRowF,
         thUiSectionF,
         tr,
     )
@@ -145,40 +148,39 @@ class ThUiToolBoxTimeFrameConvert(ThUiToolBox):
         self._helpSectionF()
 
     def _frameToTimeSectionF(self):
-        """「影格 → 時間」區塊：參數表＋分隔線＋按鈕列。"""
+        """「影格 → 時間」區塊：影格／FPS 同列＋分隔線＋按鈕列。"""
         grpBox, layout1 = thUiSectionF(
             self.layout,
             title_key='time_frame_convert.ui.time_frame_convert.frame_to_time')
         self.frameToTimeSection = grpBox
 
-        form = ThUiFormLayout()
-        form.setContentsMargins(0, 0, 0, 0)
-        form.setSpacing(2 * ThUiConfig.pxSize)
-        layout1.addLayout(form)
-        self.frameToTimeForm = form
-
-        form.setWidget(
-            0, QtWidgets.QFormLayout.LabelRole,
-            thTrLabelF('time_frame_convert.ui.time_frame_convert.frames'))
+        rowLayout = thUiRowF(layout1, spacing=2, margins=0)
+        self.ffFrameLabel = ThUiFieldLabel(
+            tr_key='time_frame_convert.ui.time_frame_convert.frames')
+        rowLayout.addWidget(self.ffFrameLabel)
         self.ffFrame = ThUiSpinBox(value_=0)
         self.ffFrame.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
-        self.ffFrame.setFixedWidth(ThUiConfig.pxF(SPIN_WIDTH))
+        self.ffFrame.setMinimumWidth(ThUiConfig.pxF(SPIN_WIDTH))
+        self.ffFrame.setSizePolicy(
+            QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
         setKeyText(self.ffFrame,
                    'time_frame_convert.ui.time_frame_convert.frames_tip',
                    'toolTip')
-        form.setWidget(0, QtWidgets.QFormLayout.FieldRole, self.ffFrame)
+        rowLayout.addWidget(self.ffFrame, 3)
 
-        form.setWidget(
-            1, QtWidgets.QFormLayout.LabelRole,
-            thTrLabelF('time_frame_convert.ui.time_frame_convert.fps'))
+        self.ffFpsLabel = ThUiFieldLabel(
+            tr_key='time_frame_convert.ui.time_frame_convert.fps')
+        rowLayout.addWidget(self.ffFpsLabel)
         self.ffFps = ThUiDoubleSpinBox(
             tfc.DEFAULT_FPS, FPS_UI_MIN, FPS_UI_MAX, FPS_UI_DECIMALS)
         self.ffFps.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
-        self.ffFps.setFixedWidth(ThUiConfig.pxF(SPIN_WIDTH))
+        self.ffFps.setMinimumWidth(ThUiConfig.pxF(SPIN_WIDTH))
+        self.ffFps.setSizePolicy(
+            QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
         setKeyText(self.ffFps,
                    'time_frame_convert.ui.time_frame_convert.fps_tip',
                    'toolTip')
-        form.setWidget(1, QtWidgets.QFormLayout.FieldRole, self.ffFps)
+        rowLayout.addWidget(self.ffFps, 2)
 
         self.frameToTimeSeparator = ThUiSeparationLine('H')
         layout1.addWidget(self.frameToTimeSeparator)
@@ -199,36 +201,11 @@ class ThUiToolBoxTimeFrameConvert(ThUiToolBox):
                    'toolTip')
 
     def _timeToFrameSectionF(self):
-        """「時間 → 影格」區塊：手排時間列＋表單＋分隔線＋按鈕列。"""
+        """「時間 → 影格」區塊：表單（時間四欄一列）＋分隔線＋按鈕列。"""
         grpBox, layout1 = thUiSectionF(
             self.layout,
             title_key='time_frame_convert.ui.time_frame_convert.time_to_frame')
         self.timeToFrameSection = grpBox
-
-        # 手排列：四個時間數值框共用一個 ThUiFieldLabel，欄寬在 showEvent 量測統一
-        timeRow = QtWidgets.QWidget()
-        timeRowLayout = QtWidgets.QHBoxLayout()
-        timeRowLayout.setContentsMargins(0, 0, 0, 0)
-        timeRowLayout.setSpacing(2 * ThUiConfig.pxSize)
-        timeRow.setLayout(timeRowLayout)
-        layout1.addWidget(timeRow)
-        self.timePartsLabel = ThUiFieldLabel(
-            tr_key='time_frame_convert.ui.time_frame_convert.time_parts')
-        setKeyText(self.timePartsLabel,
-                   'time_frame_convert.ui.time_frame_convert.time_parts_tip',
-                   'toolTip')
-        timeRowLayout.addWidget(self.timePartsLabel)
-        self.tfHour = ThUiSpinBox(value_=0)
-        self.tfMinute = ThUiSpinBox(value_=0)
-        self.tfSecond = ThUiSpinBox(value_=0)
-        self.tfFrame = ThUiSpinBox(value_=0)
-        for spin in (self.tfHour, self.tfMinute, self.tfSecond, self.tfFrame):
-            spin.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
-            spin.setFixedWidth(ThUiConfig.pxF(TIME_SPIN_WIDTH))
-            setKeyText(spin,
-                       'time_frame_convert.ui.time_frame_convert.time_parts_tip',
-                       'toolTip')
-            timeRowLayout.addWidget(spin)
 
         form = ThUiFormLayout()
         form.setContentsMargins(0, 0, 0, 0)
@@ -236,28 +213,60 @@ class ThUiToolBoxTimeFrameConvert(ThUiToolBox):
         layout1.addLayout(form)
         self.timeToFrameForm = form
 
+        self.timePartsLabel = thTrLabelF(
+            'time_frame_convert.ui.time_frame_convert.time_parts')
+        setKeyText(self.timePartsLabel,
+                   'time_frame_convert.ui.time_frame_convert.time_parts_tip',
+                   'toolTip')
         form.setWidget(
-            0, QtWidgets.QFormLayout.LabelRole,
+            0, QtWidgets.QFormLayout.LabelRole, self.timePartsLabel)
+
+        timeRow = QtWidgets.QWidget()
+        timeRowLayout = QtWidgets.QHBoxLayout()
+        timeRowLayout.setContentsMargins(0, 0, 0, 0)
+        timeRowLayout.setSpacing(2 * ThUiConfig.pxSize)
+        timeRow.setLayout(timeRowLayout)
+        self.tfHour = ThUiSpinBox(value_=0)
+        self.tfMinute = ThUiSpinBox(value_=0)
+        self.tfSecond = ThUiSpinBox(value_=0)
+        self.tfFrame = ThUiSpinBox(value_=0)
+        for spin in (self.tfHour, self.tfMinute, self.tfSecond, self.tfFrame):
+            spin.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
+            spin.setMinimumWidth(ThUiConfig.pxF(TIME_SPIN_WIDTH))
+            spin.setSizePolicy(
+                QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
+            setKeyText(spin,
+                       'time_frame_convert.ui.time_frame_convert.time_parts_tip',
+                       'toolTip')
+            timeRowLayout.addWidget(spin, 1)
+        form.setWidget(0, QtWidgets.QFormLayout.FieldRole, timeRow)
+
+        form.setWidget(
+            1, QtWidgets.QFormLayout.LabelRole,
             thTrLabelF('time_frame_convert.ui.time_frame_convert.fps'))
         self.tfFps = ThUiDoubleSpinBox(
             tfc.DEFAULT_FPS, FPS_UI_MIN, FPS_UI_MAX, FPS_UI_DECIMALS)
         self.tfFps.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
-        self.tfFps.setFixedWidth(ThUiConfig.pxF(SPIN_WIDTH))
+        self.tfFps.setMinimumWidth(ThUiConfig.pxF(SPIN_WIDTH))
+        self.tfFps.setSizePolicy(
+            QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
         setKeyText(self.tfFps,
                    'time_frame_convert.ui.time_frame_convert.fps_tip',
                    'toolTip')
-        form.setWidget(0, QtWidgets.QFormLayout.FieldRole, self.tfFps)
+        form.setWidget(1, QtWidgets.QFormLayout.FieldRole, self.tfFps)
 
         form.setWidget(
-            1, QtWidgets.QFormLayout.LabelRole,
+            2, QtWidgets.QFormLayout.LabelRole,
             thTrLabelF('time_frame_convert.ui.time_frame_convert.add_frame'))
         self.addFrame = ThUiSpinBox(value_=0)
         self.addFrame.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
-        self.addFrame.setFixedWidth(ThUiConfig.pxF(SPIN_WIDTH))
+        self.addFrame.setMinimumWidth(ThUiConfig.pxF(SPIN_WIDTH))
+        self.addFrame.setSizePolicy(
+            QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
         setKeyText(self.addFrame,
                    'time_frame_convert.ui.time_frame_convert.add_frame_tip',
                    'toolTip')
-        form.setWidget(1, QtWidgets.QFormLayout.FieldRole, self.addFrame)
+        form.setWidget(2, QtWidgets.QFormLayout.FieldRole, self.addFrame)
 
         self.timeToFrameSeparator = ThUiSeparationLine('H')
         layout1.addWidget(self.timeToFrameSeparator)
@@ -279,21 +288,6 @@ class ThUiToolBoxTimeFrameConvert(ThUiToolBox):
             QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
         self.layout.addWidget(self.helpLabel, 0)
 
-    def _alignFieldLabelsF(self):
-        """把所有手排 ThUiFieldLabel 設成同一欄寬（用標籤自己的字型量）。"""
-        labels = self.findChildren(ThUiFieldLabel)
-        if not labels:
-            return
-        width = 0
-        for label in labels:
-            metrics = label.fontMetrics()
-            advance = getattr(metrics, 'horizontalAdvance', None) or metrics.width
-            width = max(width, advance(label.text()))
-        width = max(width, ThUiConfig.fieldLabelWidth * ThUiConfig.pxSize)
-        width += 3 * ThUiConfig.pxSize  # QSS 的 padding-right
-        for label in labels:
-            label.setFixedWidth(width)
-
     def _fitWrappedLabelF(self, label):
         width = label.width()
         if width <= 0:
@@ -303,7 +297,6 @@ class ThUiToolBoxTimeFrameConvert(ThUiToolBox):
             label.setMinimumHeight(need)
 
     def _onLanguageChangedF(self):
-        self._alignFieldLabelsF()
         self._fitWrappedLabelF(self.helpLabel)
 
     def showEvent(self, event):
@@ -311,8 +304,7 @@ class ThUiToolBoxTimeFrameConvert(ThUiToolBox):
             super().showEvent(event)
         except Exception:
             pass
-        # QSS 字型要第一次 show polish 才定案；欄寬與說明換行高度在這裡重算。
-        self._alignFieldLabelsF()
+        # QSS 字型要第一次 show polish 才定案；說明換行高度在這裡重算。
         self._fitWrappedLabelF(self.helpLabel)
 
     def resizeEvent(self, event):
@@ -447,7 +439,6 @@ def thShowTimeFrameConvertWindowF(parent=None):
     if app is not None:
         app.processEvents()
     try:
-        window.toolBox._alignFieldLabelsF()
         window.toolBox._fitWrappedLabelF(window.toolBox.helpLabel)
         window.setSizeF()
     except RuntimeError:
