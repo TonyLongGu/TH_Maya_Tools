@@ -214,7 +214,7 @@ class TestOptionTitlesTranslated(unittest.TestCase):
 
 
 class TestPreferencesPanelCleanup(unittest.TestCase):
-    """偏好設定面板只留標題、preferences 與官方網站，作者／權責區塊已移除。"""
+    """偏好設定面板只留標題與 preferences（視窗大小、語言），作者／權責區塊與官方網站按鈕已移除。"""
 
     TITLE_EXPECTED = {
         'zh_TW': '< 偏好設定 >',
@@ -226,6 +226,7 @@ class TestPreferencesPanelCleanup(unittest.TestCase):
         'ui.toolboxes_2.author_information.powers_and_responsibilities',
         'ui.toolboxes_2.author_information.author_tonylonggu_pseudonym_tool_description_th',
         'ui.toolboxes_2.author_information.this_tool_is_released_under_the_mit_license_see',
+        'ui.toolboxes_2.author_information.official_website',
     )
 
     def test_source_removed_author_and_responsibility_blocks(self):
@@ -236,9 +237,9 @@ class TestPreferencesPanelCleanup(unittest.TestCase):
             clsSrc)
         self.assertIn(
             'ui.toolboxes_2.author_information.preferences', clsSrc)
-        self.assertIn(
-            'ui.toolboxes_2.author_information.official_website', clsSrc)
         for gone in (
+                'ui.toolboxes_2.author_information.official_website',
+                'ThUiAppPushButton', 'webbrowser',
                 'about_the_author', 'powers_and_responsibilities',
                 'author_tonylonggu', 'this_tool_is_released_under_the_mit_license',
                 'textWidget1', 'textWidget2', 'setStretchFactorF',

@@ -462,3 +462,9 @@ python ThRigTools/tests/test_i18n.py        # 純 Python service／binding／cat
   `QGroupBox`／文字區塊與 `ThUiSplitter`，只保留 preferences（視窗大小、語言）與官方網站按鈕；
   清除三語 catalog 孤兒字串並更新 `tests/fixtures/ui_snapshot.json`。測試：
   `tests/test_ui_layout.py`、`tests/test_ui_snapshot_gui.py`。
+* 2026-12-18 偏好設定面板續精簡（`ThUiAuthorInformation`）：移除「官方網站」按鈕與
+  `ui.toolboxes_2.author_information.official_website` 三語 key，只保留 preferences
+  （視窗大小、語言）；同步更新 `tests/fixtures/ui_snapshot.json` 與
+  `tests/test_ui_layout.py`。另補齊 zh_TW／zh_CN catalog 仍與英文原文相同的可見字串
+  （貼圖路徑切換器、清除 CgAbBlastPanelOptChangeCallback、打印使用者腳本節點、to new／
+  to old 等），純 placeholder／格式（如 `{p0}`、`L -> R`、`FPS:`）保留。

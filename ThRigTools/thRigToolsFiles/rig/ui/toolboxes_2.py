@@ -281,10 +281,6 @@ class ThUiAuthorInformation(ThUiToolBox):
         self.langMode.bg.buttonClicked.connect(lambda: self.setLangModeF())
         layout1.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.langMode)
         #
-        button = ThUiAppPushButton(tr_key='ui.toolboxes_2.author_information.official_website')
-        button.clicked.connect(lambda: webbrowser.open('https://sx785878.wixsite.com/thrigtools'))
-        layout0.addWidget(button)
-        #
         self._initDnF()
 
     def _syncLangRadioF(self):
