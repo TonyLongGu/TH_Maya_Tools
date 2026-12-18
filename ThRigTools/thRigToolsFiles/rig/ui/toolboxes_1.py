@@ -265,6 +265,34 @@ class ThUiToolBoxCommonBox(ThUiToolBox):
     def selectionHandlesF(self):
         ThTransformDisplay(cmds.ls(sl=True), 'handles')
 
+    @staticmethod
+    def _copyTextToClipboardF(text):
+        """把文字複製到系統剪貼簿；無 GUI／Qt 剪貼簿不可用時回傳 False 不拋錯。"""
+        try:
+            app = QtWidgets.QApplication.instance()
+            if app is None:
+                return False
+            clipboard = (app.clipboard() if hasattr(app, 'clipboard')
+                         else QtWidgets.QApplication.clipboard())
+            if clipboard is None:
+                return False
+            clipboard.setText(text)
+            return True
+        except Exception:
+            return False
+
+    @staticmethod
+    def thCopySelectObjectNamesF():
+        """打印並複製目前選取物件名稱清單（Python list 字面值）。"""
+        nameList = cmds.ls(selection=True) or []
+        if not nameList:
+            print(tr('ui.toolboxes_1.common_box.no_selection_to_copy_object_names'))
+            return None
+        text = str(nameList)
+        print(text)
+        ThUiToolBoxCommonBox._copyTextToClipboardF(text)
+        return text
+
     def setFuncListF(self):
         # [label, [button, function]]
         self.funcList = [
@@ -293,6 +321,8 @@ class ThUiToolBoxCommonBox(ThUiToolBox):
                 ['ui.toolboxes_1.common_box.remove_namespace_direct_apply', 'thDelNamespaceF()',
                     'https://youtu.be/JBP87ARiXHE'],
                 ['ui.toolboxes_1.common_box.delete_unknown_node_direct_apply', 'thDelUnknownF()', ''],
+                ['ui.toolboxes_1.common_box.copy_currently_selected_object_names_select_obj_apply',
+                    'ThUiToolBoxCommonBox.thCopySelectObjectNamesF()', ''],
                 ['ui.toolboxes_1.common_box.print_the_currently_select_object_select_obj_app',
                     'thFromPythonPrintSelectF()', 'https://youtu.be/UhYaiwpO674'],
                 ['ui.toolboxes_1.common_box.print_set_object_matrix_data_select_obj_apply',
