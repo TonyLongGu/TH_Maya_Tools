@@ -833,16 +833,21 @@ class CurveCVSmoothUiTest(unittest.TestCase):
 
     # ------------------------------------------------------------ 圖形尺寸
 
-    def test_window_content_fits_without_scroll_area(self):
+    def test_window_content_fits_with_scroll_area(self):
+        from thRigToolsFiles.rig.ui.widgets import (
+            QtCore, ThUiScrollAreaWithAnimation)
         label = self.box.helpLabel
         self.assertGreater(label.width(), 0)
         need = label.heightForWidth(label.width())
         self.assertLessEqual(need, label.height() + 1,
                              '說明文字被切掉：需要 %d，實際 %d'
                              % (need, label.height()))
-        self.assertEqual(
-            self.window.findChildren(self.QtWidgets.QScrollArea), [],
-            '短表單不需要捲軸區')
+        scrollAreas = self.window.findChildren(ThUiScrollAreaWithAnimation)
+        self.assertEqual(len(scrollAreas), 1,
+                         '獨立視窗要跟主工具「+」一樣包在滾動區')
+        self.assertEqual(scrollAreas[0].verticalScrollBarPolicy(),
+                         QtCore.Qt.ScrollBarAlwaysOn,
+                         '垂直滾動條必須 AlwaysOn')
         bottom = label.mapTo(self.window, label.rect().bottomLeft()).y()
         self.assertLessEqual(bottom, self.window.height())
         group = self.box.smoothOptionsSection

@@ -189,6 +189,13 @@ def _runDirectUiFileF(uiSource, coreSource, coreStem, uiStem, toolboxClass,
         otherPath = os.path.join(otherTmp, 'other_script.py')
         _writeF(corePath, coreSource)
         _writeF(uiPath, uiSource)
+        secondCore = os.path.join(pkgDir, 'thSecondTool.py')
+        secondUi = os.path.join(pkgDir, 'thSecondToolUI.py')
+        _writeF(secondCore, coreSource)
+        secondSource = _readF(TEMPLATE_UI)
+        secondSource = secondSource.replace('thNewTool', 'thSecondTool')
+        secondSource = secondSource.replace('NewTool', 'SecondTool')
+        _writeF(secondUi, secondSource)
         _writeF(otherPath, '# unrelated script outside any ThRigTools repo\n')
         driverPath = os.path.join(tmp, 'driver.py')
         resultPath = os.path.join(tmp, 'result.json')
@@ -282,6 +289,23 @@ def _runDirectUiFileF(uiSource, coreSource, coreStem, uiStem, toolboxClass,
             '    result["error"] = None\n'
             'except BaseException:\n'
             '    result["error"] = traceback.format_exc()\n'
+            'if mode == "two_tools_script_editor":\n'
+            '    with open(log_path, encoding="utf-8") as handle:\n'
+            '        result["dev_call_1"] = json.load(handle)\n'
+            '    os.remove(log_path)\n'
+            '    second_ui_path = os.path.join(os.path.dirname(ui_path), "thSecondToolUI.py")\n'
+            '    current_filename = second_ui_path\n'
+            '    last_focused = "cmdScrollFieldExecuter2"\n'
+            '    executer_files = {"cmdScrollFieldExecuter1": ui_path,\n'
+            '                      "cmdScrollFieldExecuter2": second_ui_path}\n'
+            '    try:\n'
+            '        with open(second_ui_path, encoding="utf-8") as handle:\n'
+            '            second_source = handle.read()\n'
+            '        exec(compile(second_source, "<maya console>", "exec"), namespace)\n'
+            '        result["error_second"] = None\n'
+            '    except BaseException:\n'
+            '        result["error_second"] = traceback.format_exc()\n'
+            '    result["has_second_toolbox"] = "ThUiToolBoxSecondTool" in namespace\n'
             'result["after_thrig_path"] = [p for p in sys.path if "ThRigTools" in p]\n'
             'result["core_file"] = getattr(sys.modules.get(core_mod), "__file__", None)\n'
             'result["widgets_file"] = getattr(sys.modules.get("thRigToolsFiles.rig.ui.widgets"), "__file__", None)\n'
@@ -674,7 +698,7 @@ class TestNewToolTemplate(unittest.TestCase):
              '必須排在所有'),
             ('bootstrap 未委派共用定位 helper',
              lambda s: s.replace(
-                 'return _mod.thDevPrepareDirectRunF(_g, _anchors, _helper)',
+                 "return runpy.run_path(_h)['thDevPrepareDirectRunF'](_g, _files, _h)",
                  'return True'),
              '委派共用 thDevPrepareDirectRunF'),
             ('bootstrap 未載入 dev/thDevInstall.py',
@@ -688,33 +712,33 @@ class TestNewToolTemplate(unittest.TestCase):
              '過於肥大'),
             ('bootstrap 未用 globals 安全判斷 __package__',
              lambda s: s.replace(
-                 "_package = globals().get('__package__')",
-                 '_package = __package__'),
+                 "globals().get('__package__')",
+                 '__package__'),
              'globals()'),
             ('bootstrap 未用 globals 安全判斷 __name__',
              lambda s: s.replace(
-                 "_name = globals().get('__name__')",
-                 '_name = __name__'),
+                 "globals().get('__name__')",
+                 '__name__'),
              'globals()'),
             ('bootstrap 未用 globals 安全取得 __file__',
              lambda s: s.replace(
-                 "filePath = globals().get('__file__')",
-                 "filePath = __file__"),
+                 "globals().get('__file__')",
+                 '__file__'),
              '__file__'),
             ('bootstrap 只看單一 focused executer（缺 lsUI）',
              lambda s: s.replace(
-                 "for _ctrl in (_cmds.lsUI(type='cmdScrollFieldExecuter') or []):",
-                 'for _ctrl in []:'),
+                 "(_cmds.lsUI(type='cmdScrollFieldExecuter') or [])",
+                 '[]'),
              'lsUI'),
             ('bootstrap 缺少 getCurrentExecuterFilename',
              lambda s: s.replace(
-                 "        _anchors.append(_mel.eval('getCurrentExecuterFilename()'))\n",
-                 '        pass\n'),
+                 "'getCurrentExecuterFilename()'",
+                 "''"),
              'getCurrentExecuterFilename'),
             ('bootstrap 未檢查 __spec__',
              lambda s: s.replace(
-                 "_spec = globals().get('__spec__')",
-                 '_spec = None'),
+                 "getattr(_g.get('__spec__'), 'name', None)",
+                 'None'),
              '__spec__'),
             ('_thDevDirectRun 寫死 True',
              lambda s: s.replace(
@@ -783,12 +807,19 @@ class TestNewToolTemplate(unittest.TestCase):
                     "globals().get('__file__')",
                     "globals().get('__name__')",
                     "globals().get('__package__')",
-                    '__spec__',
-                    'getcwd', 'sys.path'):
+                    '__spec__'):
                 self.assertIn(token, source, '%s bootstrap 缺少 %s' % (path, token))
             self.assertTrue(
                 'sys.modules' in source or '_thDevSys.modules' in source,
                 '%s bootstrap 缺少 sys.modules 判斷' % path)
+            # 共用的 dev helper 承擔 Script Editor 查詢、定位與 sys.path 去重插入。
+            helperSource = _readF(DEV_HELPER_PATH)
+            for token in ('cmdScrollFieldExecuter', 'lsUI',
+                          '$gLastFocusedCommandExecuter',
+                          'getCurrentExecuterFilename',
+                          'sys.path.insert', 'thDevPrepareDirectRunF'):
+                self.assertIn(token, helperSource,
+                              'dev helper 缺少 %s' % token)
             # bootstrap 函式與 _thDevDirectRun 行號必須早於所有 thRigToolsFiles／相對匯入
             tree = ast.parse(source, path)
             bootstrapLine = None
@@ -849,13 +880,50 @@ class TestNewToolTemplate(unittest.TestCase):
                 self.assertEqual(errors, [], path)
                 self.assertIn('def _thDevPrepareDirectRunF():', source)
                 self.assertIn('_thDevDirectRun = _thDevPrepareDirectRunF()', source)
-                self.assertIn('thDevPrepareDirectRunF(', source)
+                self.assertIn('thDevPrepareDirectRunF', source)
                 self.assertIn('thDevInstall.py', source)
                 self.assertIn("if _thDevDirectRun:", source)
                 self.assertIn("thDevRunUiF(%r, %r)" % (toolId, showName), source)
+                bootstrapFn = next(
+                    node for node in tree.body
+                    if isinstance(node, ast.FunctionDef)
+                    and node.name == '_thDevPrepareDirectRunF')
+                self.assertLessEqual(
+                    bootstrapFn.end_lineno - bootstrapFn.lineno + 1, 20,
+                    '%s bootstrap 應精簡（10–15 行左右）' % path)
+                self.assertLessEqual(
+                    sum(1 for node in ast.walk(bootstrapFn)
+                        if isinstance(node, ast.stmt)), 20,
+                    '%s bootstrap statement 數應精簡' % path)
                 self.assertNotIn('top.hide()', source,
                                  '%s 不可隱藏 top title bar' % path)
                 self.assertIn('top.show()', source)
+
+    def test_four_windows_and_template_use_scroll_area_spacer(self):
+        """四支改造視窗與模板的 ThUiOther 都要走 ifSpacerItem=True（滾動區）。"""
+        import re
+        targets = (
+            (os.path.join(TH_TOOLS_DIR, 'thRigToolsFiles',
+                          'thCurveCVSmoothUI.py'),
+             'ThUiToolBoxCurveCVSmooth'),
+            (os.path.join(TH_TOOLS_DIR, 'thRigToolsFiles',
+                          'thHairCard2CurveUI.py'),
+             'ThUiToolBoxHairCard2Curve'),
+            (os.path.join(TH_TOOLS_DIR, 'thRigToolsFiles',
+                          'thTimeFrameConvertUI.py'),
+             'ThUiToolBoxTimeFrameConvert'),
+            (os.path.join(TH_TOOLS_DIR, 'thRigToolsFiles',
+                          'thXGenGuideFixUI.py'),
+             'ThUiToolBoxXGenGuideFix'),
+            (TEMPLATE_UI, 'ThUiToolBoxNewTool'),
+        )
+        for path, toolbox in targets:
+            with self.subTest(path=os.path.basename(path)):
+                source = _readF(path)
+                pattern = r'ThUiOther\(\s*%s,\s*True,\s*380' % re.escape(toolbox)
+                self.assertRegex(
+                    source, pattern,
+                    '%s 獨立視窗需用 ThUiOther(..., True, 380) 才有滾動區' % path)
 
     def test_template_ui_normal_import_does_not_run_dev_footer(self):
         """正常 import（__name__ 非 __main__）不執行尾端 dev run，也不呼叫共用 helper。"""
@@ -980,8 +1048,7 @@ class TestNewToolTemplate(unittest.TestCase):
         )
         for mode in ('no_package_key', 'file_none', 'persistent_globals',
                      'persistent_package_like', 'stale_file',
-                     'multi_executer_wrong_focus', 'stale_file_wrong_focus',
-                     'cwd_repo_parent'):
+                     'multi_executer_wrong_focus', 'stale_file_wrong_focus'):
             with self.subTest(mode=mode):
                 result = _runDirectUiFileF(
                     _readF(REAL_XGEN_UI_PATH), xgenCore, 'thXGenGuideFix',
@@ -998,8 +1065,8 @@ class TestNewToolTemplate(unittest.TestCase):
                     result['dev_call']['show_func'],
                     'thShowXGenGuideFixWindowF')
 
-    def test_direct_exec_persistent_globals_stale_file_and_fallbacks(self):
-        """persistent globals／stale __file__／多 executer／cwd／sys.path／已載入模組仍定位。"""
+    def test_direct_exec_persistent_globals_stale_file_and_script_editor_tabs(self):
+        """persistent globals／stale __file__／多 Script Editor 分頁仍靠分頁檔名定位。"""
         templateUi = _readF(TEMPLATE_UI)
         modes = (
             'persistent_globals',
@@ -1008,9 +1075,6 @@ class TestNewToolTemplate(unittest.TestCase):
             'last_focused_empty',
             'multi_executer_wrong_focus',
             'stale_file_wrong_focus',
-            'cwd_repo_parent',
-            'sys_path_root',
-            'loaded_module_no_executers',
         )
         for mode in modes:
             with self.subTest(mode=mode):
@@ -1031,6 +1095,27 @@ class TestNewToolTemplate(unittest.TestCase):
                 self.assertEqual(result['dev_call']['tool_id'], 'thNewTool')
                 self.assertEqual(
                     result['dev_call']['show_func'], 'thShowNewToolWindowF')
+
+    def test_direct_exec_second_tool_after_first_tool_from_script_editor(self):
+        """先開過第一支工具，再從 Script Editor 另一分頁執行第二支仍可定位並 reload。"""
+        result = _runDirectUiFileF(
+            _readF(TEMPLATE_UI), _TEMPLATE_CORE_STUB, 'thNewTool',
+            'thNewToolUI', 'ThUiToolBoxNewTool',
+            mode='two_tools_script_editor')
+        self.assertIsNone(result['error'], result['_output'])
+        self.assertIsNone(result.get('error_second'), result['_output'])
+        self.assertTrue(result.get('has_second_toolbox'), result)
+        self.assertEqual(result['dev_call_1']['tool_id'], 'thNewTool')
+        self.assertEqual(result['dev_call_1']['show_func'], 'thShowNewToolWindowF')
+        self.assertEqual(result['dev_call']['tool_id'], 'thSecondTool')
+        self.assertEqual(
+            result['dev_call']['show_func'], 'thShowSecondToolWindowF')
+        rootNorm = os.path.normcase(os.path.normpath(result['_root']))
+        rootEntries = [
+            p for p in result['after_thrig_path']
+            if os.path.normcase(os.path.normpath(p)) == rootNorm
+        ]
+        self.assertEqual(len(rootEntries), 1, result['after_thrig_path'])
 
     def test_direct_exec_unlocatable_reports_clear_actionable_error(self):
         """完全沒有可定位線索時，ImportError 要給明確可執行的下一步。"""

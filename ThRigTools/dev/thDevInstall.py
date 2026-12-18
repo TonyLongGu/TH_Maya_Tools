@@ -5,12 +5,13 @@ r"""開發中工具（原型）的共用 dev runner／shelf 安裝 helper（ThRi
 ----------------------------------
 新工具開發預設不新增安裝檔：核心 ``th<Name>.py`` 與 UI ``th<Name>UI.py`` 放進
 ``ThRigTools/thRigToolsFiles/``，在 Maya Script Editor「File > Open Script」開啟 UI 檔
-（新分頁會保留檔名關聯）後執行整份檔案。UI 檔最前面只留短 bootstrap
-``_thDevPrepareDirectRunF()``（``_thDevDirectRun``）：收集 anchors 後呼叫本模組的
-``thDevPrepareDirectRunF`` 共用定位 repo 並把 ``ThRigTools`` 正規化去重加進
-``sys.path``（必須早於頂部核心／widgets import；正常 package import 不碰 sys.path；
-不再掃描鄰近資料夾），尾端 ``if _thDevDirectRun:`` 段呼叫 ``thDevRunUiF``（內部走
-``thDevRunF``）：從磁碟
+（新分頁會保留檔名關聯）後執行整份檔案。UI 檔最前面只留約 15 行 bootstrap
+``_thDevPrepareDirectRunF()``（``_thDevDirectRun``）：從 Script Editor 分頁檔名／
+``__file__`` 找到 repo 後載入本模組的 ``thDevPrepareDirectRunF``；完整 Script Editor
+查詢、repo 定位與把 ``ThRigTools`` 正規化去重加進 ``sys.path`` 都由本模組負責（必須
+早於頂部核心／widgets import；正常 package import 不碰 sys.path；不再掃描鄰近資料夾，
+也不靠已載入模組／cwd／sys.path fallback），尾端 ``if _thDevDirectRun:`` 段呼叫
+``thDevRunUiF``（內部走 ``thDevRunF``）：從磁碟
 fresh exec／import 本工具核心／UI 模組，只清這支工具相關模組快取並重載 i18n catalog，
 關掉舊的同標題獨立視窗，必要時初始化 UI，再呼叫 UI 模組的
 ``thShow<Name>WindowF()`` 開 ``ThUiOther`` 原型窗；不建立任何 shelf 按鈕。
@@ -162,11 +163,62 @@ def _resolveToolsRootFromF(anchors, helperFile=None):
     return ''
 
 
+def _scriptEditorAnchorsF():
+    """由 Maya Script Editor 查詢目前／focused／所有已開啟分頁檔名（失敗回空清單）。"""
+    anchors = []
+    try:
+        import maya.cmds as cmds
+        import maya.mel as mel
+    except ImportError:
+        return anchors
+    try:
+        about = getattr(cmds, 'about', None)
+        if callable(about) and about(batch=True):
+            return anchors
+    except Exception:
+        pass
+    try:
+        anchors.append(mel.eval('getCurrentExecuterFilename()'))
+    except Exception:
+        pass
+    try:
+        ctrl = mel.eval(
+            '$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter')
+        if ctrl:
+            anchors.append(cmds.cmdScrollFieldExecuter(
+                ctrl, q=True, filename=True))
+    except Exception:
+        pass
+    try:
+        for ctrl in (cmds.lsUI(type='cmdScrollFieldExecuter') or []):
+            anchors.append(cmds.cmdScrollFieldExecuter(
+                ctrl, q=True, filename=True))
+    except Exception:
+        pass
+    return anchors
+
+
+def _collectDirectRunAnchorsF(callerGlobals, anchors=None):
+    """收集精簡 direct-run 定位線索：UI 傳入 anchors、caller __file__、Script Editor 分頁。
+
+    不再掃描鄰近資料夾，也不使用已載入模組／sys.path／cwd 等 ambient fallback；
+    標準 File > Open Script 流程靠分頁檔名，import／exec 靠 __file__。
+    """
+    g = callerGlobals if isinstance(callerGlobals, dict) else {}
+    collected = []
+    if anchors is not None:
+        collected.extend(anchors)
+    collected.append(g.get('__file__'))
+    collected.extend(_scriptEditorAnchorsF())
+    return collected
+
+
 def thDevPrepareDirectRunF(callerGlobals=None, anchors=None, helperFile=None):
     """UI 檔 direct-run bootstrap 的共用定位 helper。
 
     正常 package import（__package__ 有效、父套件在 sys.modules、__spec__ 相符）
-    回 False 且完全不碰 sys.path；直接執行時以 helperFile 所屬 repo 或 anchors
+    回 False 且完全不碰 sys.path；直接執行時收集 caller __file__／UI 傳入
+    anchors／Maya Script Editor 分頁檔名，以 helperFile 所屬 repo 或 anchors
     找出 ThRigTools repo root，正規化去重插入 sys.path 最前面並回 True。找不到
     線索時仍回 True，讓 UI 頂部核心 import 的 ImportError 提供可執行的修正指示。
     """
@@ -178,17 +230,7 @@ def thDevPrepareDirectRunF(callerGlobals=None, anchors=None, helperFile=None):
             and getattr(sys.modules.get(package), '__path__', None) is not None
             and getattr(g.get('__spec__'), 'name', None) == name):
         return False
-    if anchors is None:
-        anchors = list(sys.path)
-        try:
-            anchors.append(os.getcwd())
-        except Exception:
-            pass
-        for modName in ('thRigToolsFiles', 'dev'):
-            mod = sys.modules.get(modName)
-            if mod is not None:
-                anchors.append(getattr(mod, '__file__', None))
-                anchors.extend(getattr(mod, '__path__', None) or [])
+    anchors = _collectDirectRunAnchorsF(g, anchors)
     root = _resolveToolsRootFromF(anchors, helperFile)
     if root:
         _ensureToolsPathF(root)

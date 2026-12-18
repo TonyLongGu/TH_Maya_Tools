@@ -13,17 +13,17 @@ r"""新工具 UI 骨架（thNewToolUI）：ThUiOther 獨立小視窗 ＋ 可併�
 ``ThRigTools/thRigToolsFiles/thNewToolUI.py``，在 Maya Script Editor 以
 ``File > Open Script`` 開啟本檔後，於新開且帶檔名關聯的 Python 分頁按
 ``Ctrl+Enter``／Execute 執行整份檔案（不要把內容貼到未關聯檔名的舊分頁）。
-檔頭短 bootstrap（``_thDevPrepareDirectRunF``）會在頂部核心／widgets import **之前**
-收集 anchors（``__file__``、目前／最後 focused 與所有已開啟 Script Editor 分頁檔名、
-已載入模組、``sys.path``／cwd），找到合法 ``ThRigTools`` repo 後載入
-``ThRigTools/dev/thDevInstall.py`` 的共用 ``thDevPrepareDirectRunF`` 委派定位與
-``sys.path`` 插入（完整定位／去重／fallback 集中在共用 helper，不再掃描鄰近資料夾）。
-它用 ``globals().get('__name__')``／``__package__``、``sys.modules`` 與 ``__spec__``
-安全分辨直接執行（``_thDevDirectRun``）與正常 package import，不依賴單一
-``__name__``／``__package__`` 或單一 focused executer；正常被 main.py import 時只回
-False、不碰 sys.path，也不執行尾端 dev run。尾端 ``if _thDevDirectRun:`` 段呼叫
-共用 ``ThRigTools/dev/thDevInstall.py`` 的 ``thDevRunUiF``（內部走 ``thDevRunF``），
-重載本工具核心／UI、必要時初始化 UI、關舊同標題視窗再開 ``ThUiOther`` 原型窗。
+檔頭精簡 bootstrap（``_thDevPrepareDirectRunF``，約 15 行）會在頂部核心／widgets
+import **之前**，從 ``__file__`` 或 Maya Script Editor 分頁檔名找到 repo 後載入
+``ThRigTools/dev/thDevInstall.py`` 的共用 ``thDevPrepareDirectRunF``；完整 Script
+Editor 查詢、repo 定位、``sys.path`` 正規化去重插入與重載都集中在共用 helper
+（不使用已載入模組／cwd／sys.path fallback，也不再掃描鄰近資料夾）。它用
+``globals().get('__name__')``／``__package__``／``__file__``、``sys.modules`` 與
+``__spec__`` 安全分辨直接執行（``_thDevDirectRun``）與正常 package import；正常被
+main.py import 時只回 False、不碰 sys.path，也不執行尾端 dev run。尾端
+``if _thDevDirectRun:`` 段呼叫共用 ``ThRigTools/dev/thDevInstall.py`` 的
+``thDevRunUiF``（內部走 ``thDevRunF``），重載本工具核心／UI、必要時初始化 UI、
+關舊同標題視窗再開 ``ThUiOther`` 原型窗。
 
 用法
 ----
@@ -66,77 +66,22 @@ B) 確認後升格主工具列（若例外建過 dev wrapper 先刪掉並用 thD
 * 所有文字走語意 key ``newtool.ui.*``，三語 JSON catalog 同步加 key；不硬寫中文。
 """
 
-# 直接執行（Maya Script Editor File > Open Script／runpy）時沒有 package，必須在任何
-# thRigToolsFiles 匯入之前先定位 repo 並把 ThRigTools 加進 sys.path；正常被 main.py
-# import 時 _thDevPrepareDirectRunF() 回 False、完全不碰 sys.path。完整定位／去重規則
-# 集中在 dev/thDevInstall.py 的 thDevPrepareDirectRunF；這裡只收集 anchors（__file__、
-# 目前／最後 focused／所有已開啟 Script Editor 分頁檔名、已載入套件、sys.path、cwd），
-# 找到合法 ThRigTools repo 後載入共用 helper 委派處理，不再掃描鄰近資料夾。
+# 直接執行 bootstrap：從 Script Editor 分頁或 __file__ 找 repo，載入 dev/thDevInstall.py 共用 helper。
 def _thDevPrepareDirectRunF():
-    """判斷是否直接執行 UI 檔；直接執行時委派共用 dev helper 定位 repo root。"""
     import os, sys
-    _g = globals()
-    _name = globals().get('__name__')
-    _package = globals().get('__package__')
-    if (isinstance(_package, str) and _package
-            and isinstance(_name, str)
-            and _name.startswith(_package + '.')):
-        _spec = globals().get('__spec__')
-        _parent = sys.modules.get(_package)
-        if (_parent is not None
-                and getattr(_parent, '__path__', None) is not None
-                and _spec is not None
-                and getattr(_spec, 'name', None) == _name):
-            return False
-    filePath = globals().get('__file__')
-    _anchors = [filePath]
+    _g = globals(); _files = [globals().get('__file__')]
+    _pkg, _name = globals().get('__package__'), globals().get('__name__')
+    if (isinstance(_pkg, str) and _pkg and isinstance(_name, str) and _name.startswith(_pkg + '.') and getattr(sys.modules.get(_pkg), '__path__', None) is not None and getattr(_g.get('__spec__'), 'name', None) == _name):
+        return False
     try:
-        import maya.cmds as _cmds
-        import maya.mel as _mel
-        _about = getattr(_cmds, 'about', None)
-        if not (callable(_about) and _about(batch=True)):
-            _anchors.append(_mel.eval('getCurrentExecuterFilename()'))
-            _ctrl = _mel.eval(
-                '$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter')
-            if _ctrl:
-                _anchors.append(_cmds.cmdScrollFieldExecuter(
-                    _ctrl, q=True, filename=True))
-            for _ctrl in (_cmds.lsUI(type='cmdScrollFieldExecuter') or []):
-                _anchors.append(_cmds.cmdScrollFieldExecuter(
-                    _ctrl, q=True, filename=True))
-    except Exception:
-        pass
-    for _modName in ('thRigToolsFiles', 'dev'):
-        _mod = sys.modules.get(_modName)
-        if _mod is not None:
-            _anchors.append(getattr(_mod, '__file__', None))
-            _anchors.extend(getattr(_mod, '__path__', None) or [])
-    _anchors.extend(sys.path)
-    try:
-        _anchors.append(os.getcwd())
-    except Exception:
-        pass
-    for _anchor in _anchors:
-        if not isinstance(_anchor, str) or not _anchor:
-            continue
-        _base = _anchor if os.path.isdir(_anchor) else os.path.dirname(_anchor)
-        for _depth in range(4):
-            if not _base:
-                break
-            for _root in (_base, os.path.join(_base, 'ThRigTools')):
-                _helper = os.path.join(_root, 'dev', 'thDevInstall.py')
-                if (os.path.isdir(os.path.join(_root, 'thRigToolsFiles'))
-                        and os.path.isfile(_helper)):
-                    import importlib.util
-                    _spec = importlib.util.spec_from_file_location(
-                        '_thDevDirectRunBootstrap', _helper)
-                    _mod = importlib.util.module_from_spec(_spec)
-                    _spec.loader.exec_module(_mod)
-                    return _mod.thDevPrepareDirectRunF(_g, _anchors, _helper)
-            _parent = os.path.dirname(_base)
-            if _parent == _base:
-                break
-            _base = _parent
+        import maya.cmds as _cmds, maya.mel as _mel
+        _files += [_mel.eval('getCurrentExecuterFilename()'), _mel.eval('$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter')]
+        _files += [_cmds.cmdScrollFieldExecuter(c, q=True, filename=True) for c in (_cmds.lsUI(type='cmdScrollFieldExecuter') or [])]
+    except Exception: pass
+    for _f in _files:
+        _h = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(_f))), 'dev', 'thDevInstall.py') if isinstance(_f, str) and _f else ''
+        if os.path.isfile(_h):
+            import runpy; return runpy.run_path(_h)['thDevPrepareDirectRunF'](_g, _files, _h)
     return True
 
 
@@ -429,8 +374,8 @@ def thShowNewToolWindowF(parent=None):
             except RuntimeError:
                 continue
 
-    # ifSpacerItem=False：短表單不需要捲軸，內容高度由各區段 sizeHint 決定。
-    window = ThUiOther(ThUiToolBoxNewTool, False, 380, None, parent=parent)
+    # ifSpacerItem=True：與主工具「+」一致，內容包在 ThUiScrollAreaWithAnimation（垂直滾動條 AlwaysOn）。
+    window = ThUiOther(ThUiToolBoxNewTool, True, 380, None, parent=parent)
     window.setWindowTitle('%s v%s' % (WINDOW_TITLE, version))
     window.setProperty('ntVersion', version)
     top = window.toolBox.topBotton

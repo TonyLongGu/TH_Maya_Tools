@@ -14,9 +14,9 @@
 1. **開發期（原型，direct-run）**：只新增核心與 UI 兩個檔。在 Maya Script Editor 用
    `File > Open Script` 開啟 `ThRigTools/thRigToolsFiles/th<Name>UI.py`（Maya 會建立
    新分頁並把分頁與檔案路徑關聯；不要改成把內容貼到舊的無檔名 Python 分頁），在該
-   Python 分頁按 `Ctrl+Enter`／按 Execute 執行整份檔案；UI 檔開頭的短 bootstrap
-   `_thDevPrepareDirectRunF()` 收集 anchors 後委派共用
-   `ThRigTools/dev/thDevInstall.py` 的 `thDevPrepareDirectRunF` 定位 repo 並設定
+   Python 分頁按 `Ctrl+Enter`／按 Execute 執行整份檔案；UI 檔開頭約 15 行的精簡
+   bootstrap `_thDevPrepareDirectRunF()` 從 Script Editor 分頁或 `__file__` 找到 repo，
+   載入 `ThRigTools/dev/thDevInstall.py` 的共用 `thDevPrepareDirectRunF` 定位並設定
    `_thDevDirectRun`，尾端 dev run 段在 `if _thDevDirectRun:` 呼叫共用
    `ThRigTools/dev/thDevInstall.py` 的 `thDevRunUiF`（內部呼叫 `thDevRunF`），從磁碟
    重載本工具核心／UI 模組、必要時初始化 UI、重載 i18n catalog、關舊同標題獨立視窗，
@@ -46,18 +46,18 @@
 | 檔案 | 角色 | 必要內容 |
 |---|---|---|
 | `ThRigTools/thRigToolsFiles/th<Name>.py` | 核心腳本 | 只 import `maya.cmds`／`maya.api.OpenMaya`、標準庫、`i18n.tr` 與非 UI 共用套件 `thRigToolsFiles.shared`（共用 helper 只能從這裡取，不可複製進工具）；不 import Qt／PySide，也不 import `rig`。模組開頭 docstring 寫「用途／用法／不做的事」，有 `__version__`、`__all__`、公開 `th...F` API；會改場景的入口用 `cmds.undoInfo(openChunk=True, chunkName=...)`／`finally: closeChunk=True`；回傳可測試的結果 dict。 |
-| `ThRigTools/thRigToolsFiles/th<Name>UI.py` | UI 檔（direct-run 標準配備） | 只從 `thRigToolsFiles.rig.ui.widgets` 取框架元件，呼叫同一套 `thUiSectionF`／`ThUiFormLayout`／`ThUiFieldLabel`／`ThUiSeparationLine`／`thUiButtonRowF`；提供 `ThUiToolBox<Name>(ThUiToolBox)`、`thShow<Name>WindowF(parent=None)`、`thClose<Name>WindowF()`，`__all__` 列出這三個名字，並有 `WINDOW_TITLE`／`TITLE_BASE` 常數供獨立視窗標題與正式 installer（及例外 dev installer）關舊窗。尾端有模組層 `if _thDevDirectRun:` 的 dev run 段呼叫共用 `thDevRunUiF('<tool_id>', 'thShow<Name>WindowF')`（正常 import 不觸發、不需要安裝檔）；**檔頭最前面（任何核心／widgets import 之前）**有精簡 bootstrap `_thDevPrepareDirectRunF()` → `_thDevDirectRun`：以 `globals().get('__name__')`／`globals().get('__package__')`／`globals().get('__file__')`、`sys.modules` 與 `__spec__` 安全分辨正常 package import（回 False、不碰 `sys.path`）與直接執行；直接執行時只收集 anchors（合法 `__file__`、目前／最後 focused 與列舉所有已開啟 Script Editor 分頁的 `cmdScrollFieldExecuter`／`lsUI` 檔名（含 `getCurrentExecuterFilename()`）、已載入的 `thRigToolsFiles`／`dev` 模組、`sys.path`／`getcwd`），找到合法 repo 後載入共用 `ThRigTools/dev/thDevInstall.py` 的 `thDevPrepareDirectRunF` 由它正規化去重後把 repo 的 `ThRigTools` 插入 `sys.path`；**不掃描鄰近資料夾**（避免同時開多個 checkout 時挑錯 repo），UI 檔不複製完整定位邏輯；之後核心 import 一律走 `from thRigToolsFiles import ...`（不再用頂層模組 fallback）。 |
+| `ThRigTools/thRigToolsFiles/th<Name>UI.py` | UI 檔（direct-run 標準配備） | 只從 `thRigToolsFiles.rig.ui.widgets` 取框架元件，呼叫同一套 `thUiSectionF`／`ThUiFormLayout`／`ThUiFieldLabel`／`ThUiSeparationLine`／`thUiButtonRowF`；提供 `ThUiToolBox<Name>(ThUiToolBox)`、`thShow<Name>WindowF(parent=None)`、`thClose<Name>WindowF()`，`__all__` 列出這三個名字，並有 `WINDOW_TITLE`／`TITLE_BASE` 常數供獨立視窗標題與正式 installer（及例外 dev installer）關舊窗。尾端有模組層 `if _thDevDirectRun:` 的 dev run 段呼叫共用 `thDevRunUiF('<tool_id>', 'thShow<Name>WindowF')`（正常 import 不觸發、不需要安裝檔）；**檔頭最前面（任何核心／widgets import 之前）**有約 15 行精簡 bootstrap `_thDevPrepareDirectRunF()` → `_thDevDirectRun`：以 `globals().get('__name__')`／`globals().get('__package__')`／`globals().get('__file__')`、`sys.modules` 與 `__spec__` 安全分辨正常 package import（回 False、不碰 `sys.path`）與直接執行；直接執行時只取 `__file__` 與 Maya Script Editor 目前分頁檔名（`cmdScrollFieldExecuter`／`lsUI`、`getCurrentExecuterFilename()` 與 focused `$gLastFocusedCommandExecuter`），從 `<ThRigTools>/thRigToolsFiles` 往上找到 repo 後載入共用 `ThRigTools/dev/thDevInstall.py` 的 `thDevPrepareDirectRunF`，由它完成 Script Editor 查詢、正規化去重並把 repo 的 `ThRigTools` 插入 `sys.path`；**不掃描鄰近資料夾、不使用已載入模組／`getcwd`／`sys.path` fallback**（避免同時開多個 checkout 時挑錯 repo），UI 檔不複製完整定位邏輯；之後核心 import 一律走 `from thRigToolsFiles import ...`（不再用頂層模組 fallback）。 |
 | `ThRigTools/dev/install_<Name>.py` | **例外（可選）**：獨立 dev 安裝檔／dev shelf 薄 wrapper | 預設 direct-run **不需要**本檔。只有要把個別 UI 做成獨立安裝檔分享給別人，或需要 dev shelf 按鈕時，才從 `docs/templates/new_tool/install_dev.py` 複製，只做路徑設定與 `thDevInstallF('<tool_id>')`；不複製 shelf／重載邏輯、不 import Maya／Qt、不改共用 `install.py`／`main.py`。升格前刪除並用 `thDevUninstallF` 移除 dev 按鈕。 |
-| `ThRigTools/dev/thDevInstall.py` | **共用** dev runner／shelf helper（direct-run 與例外 wrapper 共用） | 預設 direct-run：UI 檔短 bootstrap 呼叫 `thDevPrepareDirectRunF(callerGlobals, anchors, helperFile)`，由共用 helper 驗證 repo root、正規化去重後插入 `sys.path`；`thDevRunUiF`／`thDevRunUiFileF` 內部呼叫 `thDevRunF`，從磁碟重載本工具核心／UI、重載 i18n catalog、首次直接執行時呼叫 `ThInitUi.initDataF()`（主工具已開著則沿用、不開第二個主視窗）、關舊同標題 `ThUiOther` 視窗再開原型窗，不建任何 shelf 按鈕。例外 wrapper 的 `thDevInstallF` 走同一個 `thDevRunF` 流程，額外建立／替換自己工具 marker 的 dev shelf 按鈕（annotation 預設 `DEV <WINDOW_TITLE>`、共用 `icon.png`），按鈕命令每次 fresh exec 本檔再呼叫 `thDevRunF`；另提供 `thDevUninstallF`／`thDevUninstallAllF`；不清 `rig` 快取、不動正式 shelf。 |
+| `ThRigTools/dev/thDevInstall.py` | **共用** dev runner／shelf helper（direct-run 與例外 wrapper 共用） | 預設 direct-run：UI 檔約 15 行 bootstrap 載入共用 `thDevPrepareDirectRunF(callerGlobals, anchors, helperFile)`，由共用 helper 做完整 Script Editor 分頁查詢（`cmdScrollFieldExecuter`／`lsUI`／`getCurrentExecuterFilename`／`$gLastFocusedCommandExecuter`）、驗證 repo root、正規化去重後插入 `sys.path`（不用已載入模組／`getcwd`／`sys.path` fallback）；`thDevRunUiF`／`thDevRunUiFileF` 內部呼叫 `thDevRunF`，從磁碟重載本工具核心／UI、重載 i18n catalog、首次直接執行時呼叫 `ThInitUi.initDataF()`（主工具已開著則沿用、不開第二個主視窗）、關舊同標題 `ThUiOther` 視窗再開原型窗，不建任何 shelf 按鈕。例外 wrapper 的 `thDevInstallF` 走同一個 `thDevRunF` 流程，額外建立／替換自己工具 marker 的 dev shelf 按鈕（annotation 預設 `DEV <WINDOW_TITLE>`、共用 `icon.png`），按鈕命令每次 fresh exec 本檔再呼叫 `thDevRunF`；另提供 `thDevUninstallF`／`thDevUninstallAllF`；不清 `rig` 快取、不動正式 shelf。 |
 | `ThRigTools/install.py` | **共用**正式安裝／重載入口（升格時才動） | 升格時在 `_TH_INTERNAL_TOOLS` 加 `<tool>` 的核心與 UI 模組名稱；在 `_closeOldWindowsF()` 的標題前綴清單加獨立視窗標題（`WINDOW_TITLE`／`TITLE_BASE`）。不改 shelf 建立邏輯；開發期不要動它。 |
 | `ThRigTools/thRigToolsFiles/rig/ui/main.py` | 主視窗分頁（升格時才動） | 升格時才動：在對應的 `commonModeF`／`skinModeF`／`ctrlModeF`／`dynamicModeF` 內加函式內 `from thRigToolsFiles.th<Name>UI import ThUiToolBox<Name>` 與 `widgetList.append(ThUiToolBox<Name>(layout, False))`。 |
 | `ThRigTools/thRigToolsFiles/files/languages/{zh_TW,zh_CN,en}.json` | 三語語意 key catalog | 三檔同名 key 同步加；`<tool>.core.*` 與 `<tool>.ui.*`；規則見 §4。 |
 | `ThRigTools/tests/test_<name>.py` 等 | 測試 | 核心行為、UI 版面契約、i18n 掃描；升格後再更新 `test_installers.py`、`test_ui_panel_widths.py`、`ui_snapshot.json` 等（§3）。 |
 | `docs/tools/<name>.md`、`docs/tools/IMPORTABLE_TOOLBOX.md`、`README.md` | 文件 | 每個工具一頁說明；可 import／有 UI 的表各加一列；README 工具表加一列。 |
 
-六支已整合的新工具可直接當成參考實作（UI 檔都共用同一份精簡 direct-run bootstrap：
-檔頭收集 anchors 後委派 `ThRigTools/dev/thDevInstall.py` 的 `thDevPrepareDirectRunF`，
-尾端 `if _thDevDirectRun:` 呼叫 `thDevRunUiF`）：
+六支已整合的新工具可直接當成參考實作（UI 檔都共用同一份約 15 行精簡 direct-run
+bootstrap：檔頭從 Script Editor 分頁／`__file__` 載入 `ThRigTools/dev/thDevInstall.py`
+的 `thDevPrepareDirectRunF`，尾端 `if _thDevDirectRun:` 呼叫 `thDevRunUiF`）：
 `thCurveCVSmooth.py`／`thCurveCVSmoothUI.py`、`thHairCard2Curve.py`／`thHairCard2CurveUI.py`、
 `thTentacleSpring.py`／`thTentacleSpringUI.py`、`thTentacleWave.py`／`thTentacleWaveUI.py`、
 `thXGenGuideFix.py`／`thXGenGuideFixUI.py`、`thTimeFrameConvert.py`／`thTimeFrameConvertUI.py`。
@@ -72,13 +72,14 @@
 - 主工具列每個 toolbox 標題列右上角的 `+` 按鈕由 `ThUiToolBoxTopBtn.connShowOtherWinF()`
   接到 `showOtherWinF()`，它建立 `self.otherWin = ThUiOther(func, ...)` 並 `show()`；
   原本的 `ThUiToolBox` 類別直接放進另一個 `QMainWindow` 外殼，外觀與主題相同。
-- 四支新工具的 `thShow<Name>WindowF()` 也是把**同一個** `ThUiToolBox<Name>` 包進
-  `ThUiOther`（通常 `ifSpacerItem=False`、寬 380），設定版本標題、重用已開視窗、
-  關掉舊版／已關閉的隱藏實例，只隱藏 `copyWidgetButton`／`help`／`demo` 三個按鈕；
-  **保留 top title bar**（工具標題列），讓獨立視窗（含 direct-run）與主工具「+」的
-  完整 `ThUiOther` 版面一致。`thDevRunUiF`／`thDevInstallF` 也會在開窗後驗證並還原
-  完整外殼（缺 `ThUiOther`／`toolBox` 會報錯，top 被隱藏或內容被收合會自動展開並
-  重算尺寸）。
+- 六支新工具的 `thShow<Name>WindowF()` 也是把**同一個** `ThUiToolBox<Name>` 包進
+  `ThUiOther`（`ifSpacerItem=True`、寬 380，和主工具「+」按鈕一致：內容包在
+  `ThUiScrollAreaWithAnimation`、垂直滾動條 `AlwaysOn`、底部 Expanding spacer），
+  設定版本標題、重用已開視窗、關掉舊版／已關閉的隱藏實例，只隱藏
+  `copyWidgetButton`／`help`／`demo` 三個按鈕；**保留 top title bar**（工具標題列），
+  讓獨立視窗（含 direct-run）與主工具「+」的完整 `ThUiOther` 版面一致。
+  `thDevRunUiF`／`thDevInstallF` 也會在開窗後驗證並還原完整外殼（缺
+  `ThUiOther`／`toolBox` 會報錯，top 被隱藏或內容被收合會自動展開並重算尺寸）。
 - 注意：`+` 按鈕只存在於已嵌入 `ThUiMain` 的 toolbox。**升格前**沒有 `+` 可按，
   所以開發期先用 `thShow<Name>WindowF()` 這個獨立 `ThUiOther` 原型視窗；它與升格
   後的 `+` 視窗共用同一個 UI 類別，行為一致。升格後 constructor 裡的
@@ -98,33 +99,36 @@
    `ThRigTools/thRigToolsFiles/th<Name>UI.py`。Maya 的 `loadFileInNewTab` 會**建立新分頁**
    並把分頁的 `cmdScrollFieldExecuter` 檔案路徑設成這個檔案，所以請在**這個新分頁**
    按 `Ctrl+Enter`／按 Execute 執行**整份檔案**；不要只選尾端 dev 段單獨執行，也不要
-   把整份內容貼到既有的無檔名 Python 分頁（貼上／拖曳會失去檔名關聯，舊 bootstrap 會
-   直接炸 `No module named 'thRigToolsFiles'`；新 bootstrap 雖會由其他分頁／cwd／
-   `sys.path`／已載入模組補救，標準操作仍以開檔關聯最穩）。
+   把整份內容貼到既有的無檔名 Python 分頁（貼上／拖曳會失去檔名關聯，bootstrap 找不到
+   repo 會直接炸 `No module named 'thRigToolsFiles'`，ImportError 會提示改用
+   `File > Open Script`；標準操作一律以開檔關聯為準）。
 3. 實測 Maya 2027 Script Editor 執行已開啟檔案時：`__name__ == '__main__'`，但
    `__file__` **不存在**，`__package__` 是 `None`（或鍵不存在），frame 的
    `co_filename` 是 `<maya console>`；長時間使用／多分頁／persistent `__main__` globals
    時 `__name__`、`__package__`、`__file__` 也可能殘留舊值（例如舊腳本路徑或舊
    `__package__`），且 `$gLastFocusedCommandExecuter` 可能因分頁切換／殘留狀態指向
    另一個分頁。因此 UI 檔**import 順序與 bootstrap 設計是硬規則**：
-   - **檔頭最前面、任何核心／widgets import 之前**先有 bootstrap：定義
+   - **檔頭最前面、任何核心／widgets import 之前**先有約 15 行 bootstrap：定義
      `_thDevPrepareDirectRunF()` 並以 `_thDevDirectRun = _thDevPrepareDirectRunF()`
-     決定是否直接執行。它用 `globals().get('__name__')`／`globals().get('__package__')`
-     安全取值（避免 `__package__` 不存在時 NameError），只有在 `__package__` 是有效
+     決定是否直接執行。它用 `globals().get('__name__')`／`globals().get('__package__')`／
+     `globals().get('__file__')` 安全取值（避免 __package__／__file__ 不存在或為 None 時
+     NameError），只有在 `__package__` 是有效
      套件且 `sys.modules` 裡有同名 parent package、`__name__` 為其子模組（且 `__spec__`
      相符）時才視為正常 package import 回 `False`；此時完全不碰 `sys.path`，正常被
      `main.py` 匯入與 `thDevRunUiF` fresh reload 都不受影響。
-   - 直接執行時定位 repo root 不可只看單一來源：短 bootstrap 只收集 anchors（先驗證
-     `__file__` 真的落在合法 `ThRigTools` repo 內才採用，忽略 stale globals；目前分頁
+   - 直接執行時定位方式以標準 `File > Open Script` 流程為主：約 15 行 bootstrap 只取
+     `__file__`（import／exec 情境）與 Maya Script Editor 分頁檔名（目前分頁
      `getCurrentExecuterFilename()`；最後 focused 分頁
      `$gLastFocusedCommandExecuter`＋`cmdScrollFieldExecuter -q -filename`；**列舉所有
-     已開啟的 `cmdScrollFieldExecuter` 分頁**；已載入 `thRigToolsFiles`／`dev` 模組的
-     `__path__`／`__file__`；`sys.path`、`getcwd`），找到含 `thRigToolsFiles/` 與 `dev/`
-     的合法 repo 後載入共用 `ThRigTools/dev/thDevInstall.py` 的
-     `thDevPrepareDirectRunF`，由它正規化去重後插入 `sys.path`；**不再掃描鄰近資料夾**
-     （同時開多個 checkout 時可能挑錯 repo）。UI bootstrap 只能保留精簡 anchor 收集與
-     委派，完整定位／重載／開窗邏輯都在 `ThRigTools/dev/thDevInstall.py`，不可把長段
-     定位邏輯貼回 UI。
+     已開啟的 `cmdScrollFieldExecuter` 分頁**，由 `cmdScrollFieldExecuter`／`lsUI`
+     查詢），從 `<ThRigTools>/thRigToolsFiles` 往上找 repo 後載入共用
+     `ThRigTools/dev/thDevInstall.py` 的 `thDevPrepareDirectRunF`。完整 Script Editor
+     查詢、含 `thRigToolsFiles/` 與 `dev/` 的合法 repo 驗證、正規化去重後插入
+     `sys.path` 都由共用 helper 負責；**不掃描鄰近資料夾**（同時開多個 checkout 時
+     可能挑錯 repo），也不再靠已載入模組／`getcwd`／`sys.path` fallback；若 Script
+     Editor 分頁查詢失敗（例如直接 exec 檔案的測試情境），必須仍能靠 `__file__` 找到
+     repo。UI bootstrap 只保留必要的 repo 定位、載入共用 helper 與 direct-run 入口，
+     重載／開窗邏輯都在 `ThRigTools/dev/thDevInstall.py`，不可把長段定位邏輯貼回 UI。
    - 接著才做核心與框架 import：核心 import 分支以 `_thDevDirectRun` 判斷，正常
      package 匯入走 `from . import th<Name>`；直接執行走
      `from thRigToolsFiles import th<Name>`（此時 bootstrap 已把 repo root 放進
@@ -143,13 +147,13 @@
    - `python docs/tools/new_tool_check.py` 會靜態檢查：檔頭
      `_thDevPrepareDirectRunF()`／`_thDevDirectRun` 存在且行號排在所有
      `thRigToolsFiles`／相對匯入之前，函式內含安全 `globals().get('__name__')`／
-     `__package__`、`sys.modules` 與 `__spec__` 正常 import 判斷、`__file__`、
+     `__package__`／`__file__`、`sys.modules` 與 `__spec__` 正常 import 判斷、
      `cmdScrollFieldExecuter`／`lsUI`／`$gLastFocusedCommandExecuter`／
-     `getCurrentExecuterFilename`、`thRigToolsFiles`／`dev` 特徵、`sys.path`／`getcwd`
-     anchors、委派共用 `thDevPrepareDirectRunF`（`dev/thDevInstall.py`）與精簡度
-     （AST statement 上限，禁止把完整定位邏輯貼回 UI）；尾端 `thDevRunUiF` 必須在
-     `if _thDevDirectRun:` 守衛內恰好一次，避免未來模板或工具把 bootstrap 擺錯位置、
-     退回單一判斷或又變成 200 行複製。
+     `getCurrentExecuterFilename`、`dev` 特徵、載入並委派共用
+     `thDevPrepareDirectRunF`（`dev/thDevInstall.py`）與精簡度（AST statement 與行數
+     上限，禁止把完整定位邏輯貼回 UI）；共用 helper 也須含完整 Script Editor 查詢與
+     `sys.path` 正規化去重插入。尾端 `thDevRunUiF` 必須在 `if _thDevDirectRun:` 守衛內
+     恰好一次，避免未來模板或工具把 bootstrap 擺錯位置、退回單一判斷或又變成 200 行複製。
 4. `thDevRunUiF` 只 evict `thRigToolsFiles.<tool_id>` 與
    `...<tool_id>UI`（含父套件屬性），不重載 `rig` 套件、不重啟 `ThUiMain`；會在原
    `ThI18n` 單例上 `reloadCatalogsF()`（不 evict i18n 模組，避免既有 UI 綁定失聯），
@@ -557,16 +561,18 @@ fresh exec 同一份 helper 再呼叫 `thDevRunF`。兩者共用同一套重載�
   邏輯整段貼回 UI**：Maya Script Editor 直接執行 UI 檔時，頂部 `from . import th<Name>`／
   `from thRigToolsFiles import ...` 會先執行；若此時還沒把 repo 的 `ThRigTools` 加進
   `sys.path`，就會直接炸 `ModuleNotFoundError: No module named 'th<Name>'`，尾端
-  `thDevRunUiF` 根本到不了。檔頭精簡 `_thDevPrepareDirectRunF()` bootstrap 必須在
+  `thDevRunUiF` 根本到不了。檔頭約 15 行精簡 `_thDevPrepareDirectRunF()` bootstrap 必須在
   **第一個 `thRigToolsFiles`／相對 import 之前**；不可只看 `__name__ == '__main__'` 或
   `not __package__`（persistent globals 可能殘留非 `__main__` 的 `__name__`／有值的
   `__package__` 或 stale `__file__`），也不可只信
-  `$gLastFocusedCommandExecuter`（多分頁時可能指到別的分頁）；要列舉所有
-  `cmdScrollFieldExecuter` 分頁並收集已載入模組／`sys.path`／cwd anchors，再委派
-  `ThRigTools/dev/thDevInstall.py` 的 `thDevPrepareDirectRunF` 定位與去重（不再掃描
-  鄰近資料夾）。測試要在「無預先 sys.path、`__name__` 非 `__main__`／`__package__`
-  有舊值、`__file__` 缺失或 stale、多個 executer 且 focused 不是目前檔名」下實際 exec
-  UI 檔；另外 `File > Open Script` 會開新分頁並保留檔名，把內容貼到舊的無檔名分頁
+  `$gLastFocusedCommandExecuter`（多分頁時可能指到別的分頁）；bootstrap 要用
+  `__file__` 與 `cmdScrollFieldExecuter`／`lsUI` 列舉所有 Script Editor 分頁檔名，
+  找到 repo 後載入共用 `ThRigTools/dev/thDevInstall.py` 的 `thDevPrepareDirectRunF`，
+  由它完成 Script Editor 查詢、定位與去重（不再掃描鄰近資料夾，也不再用已載入模組／
+  `getcwd`／`sys.path` fallback）。測試要在「無預先 sys.path、`__name__` 非 `__main__`／
+  `__package__` 有舊值、`__file__` 缺失或 stale、多個 executer 且 focused 不是目前檔名、
+  以及 Script Editor 查詢失敗但 `__file__` 有效」下實際 exec UI 檔；另外
+  `File > Open Script` 會開新分頁並保留檔名，把內容貼到舊的無檔名分頁
   會讓執行分頁沒有檔名，是常見誤操作（若真的無法自動定位，ImportError 會提示用
   File > Open Script 或先跑一行 `import sys; sys.path.insert(0, r"<repo>\\ThRigTools")`）。
 - **在 `__init__` 量標籤寬**：QSS 字型要第一次 show polish 才生效，欄寬會在第一次

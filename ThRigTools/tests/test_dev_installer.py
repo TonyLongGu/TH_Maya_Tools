@@ -693,6 +693,37 @@ class TestDevRunnerHelper(_DevHelperTestBase):
             os.path.normcase(os.path.normpath(sys.path[0])),
             os.path.normcase(os.path.normpath(self.repo.root)))
 
+    def test_prepare_direct_run_uses_file_or_tab_anchor_not_ambient_fallbacks(self):
+        # 不再靠 cwd／sys.path／已載入模組：沒有 __file__ 或 Script Editor 線索時不插 path
+        self.helper._scriptEditorAnchorsF = lambda: []
+        savedPath = list(sys.path)
+        self.addCleanup(sys.path.__setitem__, slice(None), savedPath)
+        normRepo = os.path.normcase(os.path.normpath(REPO_DIR))
+        self.addCleanup(sys.path.__setitem__, slice(None), savedPath)
+        before = [p for p in sys.path
+                  if p and os.path.normcase(os.path.normpath(p)) == normRepo]
+        self.assertIs(
+            self.helper.thDevPrepareDirectRunF(
+                {'__name__': '__main__', '__file__': None}, [], None),
+            True)
+        after = [p for p in sys.path
+                 if p and os.path.normcase(os.path.normpath(p)) == normRepo]
+        self.assertEqual(len(after), len(before),
+                         '沒有 __file__／Script Editor 線索時不可用 cwd／sys.path fallback')
+
+        # 模擬 Script Editor 查詢失敗：caller __file__ 是 UI 檔時仍要找到 repo、
+        # 正規化去重插入 sys.path（即使 helper 不拿到 helperFile）。
+        uiPath = os.path.join(TH_TOOLS_DIR, 'thRigToolsFiles', 'thXGenGuideFixUI.py')
+        self.assertIs(
+            self.helper.thDevPrepareDirectRunF(
+                {'__name__': '__main__', '__file__': uiPath}, [], None),
+            True)
+        normRoot = os.path.normcase(os.path.normpath(TH_TOOLS_DIR))
+        hits = [p for p in sys.path
+                if p and os.path.normcase(os.path.normpath(p)) == normRoot]
+        self.assertEqual(len(hits), 1, sys.path[:4])
+        self.assertEqual(os.path.normcase(os.path.normpath(sys.path[0])), normRoot)
+
     def test_run_ui_file_derives_tool_and_rejects_bad_paths(self):
         result = self.helper.thDevRunUiFileF(
             self.repo.ui_path, tools_root=self.repo.root)

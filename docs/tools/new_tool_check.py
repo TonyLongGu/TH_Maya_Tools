@@ -53,16 +53,19 @@
      UI 模組、_closeOldWindowsF 有 WINDOW_TITLE／TITLE_BASE；ThRigTools 根目錄
      不得有 install_<name>.py；升格後 ThRigTools/dev/install_<Name>.py 也必須刪除。
      --stage promoted 強制要求全部完成。
-  8. direct-run（必要機制，沒有 wrapper 也要驗）：UI 檔要有頂部短 bootstrap
-     ``_thDevPrepareDirectRunF()``（在任何 ``thRigToolsFiles``／相對匯入之前執行，
-     正常 package import 只回 False、不碰 sys.path）；它需以 ``globals().get('__name__')``／
-     ``globals().get('__package__')``＋``sys.modules``＋``__spec__`` 安全分辨直接執行與
-     package import，收集 anchors（``__file__``、目前／最後 focused 與列舉所有 Script
-     Editor 分頁：``cmdScrollFieldExecuter``／``lsUI``／``$gLastFocusedCommandExecuter``／
-     ``getCurrentExecuterFilename``、已載入套件、``sys.path``／``getcwd``），找到合法
-     ``thRigToolsFiles``／``dev`` repo 後委派共用 ``dev/thDevInstall.py`` 的
-     ``thDevPrepareDirectRunF`` 定位與插入 ``sys.path``（bootstrap 需保持精簡，不可把
-     完整定位邏輯貼回 UI；檢查器限制 AST statement 數）。UI 檔尾端要有模組層
+  8. direct-run（必要機制，沒有 wrapper 也要驗）：UI 檔要有頂部精簡 bootstrap
+     ``_thDevPrepareDirectRunF()``（約 15 行，在任何 ``thRigToolsFiles``／相對匯入之前
+     執行，正常 package import 只回 False、不碰 sys.path）；它需以
+     ``globals().get('__name__')``／``globals().get('__package__')``／
+     ``globals().get('__file__')``＋``sys.modules``＋``__spec__`` 安全分辨直接執行與
+     package import，並以標準 File > Open Script 流程收集線索（``__file__``、目前／
+     最後 focused 與列舉所有 Script Editor 分頁：``cmdScrollFieldExecuter``／``lsUI``／
+     ``$gLastFocusedCommandExecuter``／``getCurrentExecuterFilename``），從
+     ``<ThRigTools>/thRigToolsFiles`` 往上找到 repo 後載入共用
+     ``dev/thDevInstall.py`` 的 ``thDevPrepareDirectRunF``；完整 Script Editor 查詢、
+     repo 定位與 ``sys.path`` 正規化去重插入都由共用 helper 負責（bootstrap 需保持
+     精簡，不可把完整定位邏輯貼回 UI，也不使用已載入模組／cwd／sys.path fallback；
+     檢查器限制 AST statement 數與行數）。UI 檔尾端要有模組層
      ``if _thDevDirectRun:`` 守衛，內含 ``from dev.thDevInstall import thDevRunUiF``
      與字面 tool id／show 函式的共用呼叫；``thDevRunUiF`` 不得在守衛外被呼叫
      （正常 import 不執行）。
@@ -153,7 +156,8 @@ _DEV_ALLOWED_CALLS = frozenset({
 })
 _DEV_ALLOWED_IMPORTS = frozenset({'os', 'sys', 'dev.thDevInstall'})
 _DEV_MAX_STATEMENTS = 30
-_DIRECT_RUN_MAX_BOOTSTRAP_STMTS = 60
+_DIRECT_RUN_MAX_BOOTSTRAP_STMTS = 20
+_DIRECT_RUN_MAX_BOOTSTRAP_LINES = 20
 
 
 def _readF(path):
@@ -490,11 +494,11 @@ def checkDirectRunF(source, tree, path, errors, toolId, showName):
       package import 只回 False、不碰 sys.path。bootstrap 需用
       ``globals().get('__name__')``／``globals().get('__package__')``／
       ``globals().get('__file__')`` 安全取值、以 ``sys.modules`` 與 ``__spec__``
-      驗證正常 package import，收集 anchors（__file__、目前／最後 focused 與列舉所有
-      Script Editor 分頁：cmdScrollFieldExecuter／lsUI／$gLastFocusedCommandExecuter／
-      getCurrentExecuterFilename、已載入套件、sys.path／getcwd），找到合法
-      thRigToolsFiles／dev repo 後呼叫共用 ``thDevPrepareDirectRunF``（位於
-      dev/thDevInstall.py）做定位與 sys.path 插入；bootstrap 必須保持精簡。
+      驗證正常 package import，以標準 File > Open Script 流程收集 __file__ 與
+      Script Editor 分頁（cmdScrollFieldExecuter／lsUI／$gLastFocusedCommandExecuter／
+      getCurrentExecuterFilename），找到 repo 後載入共用 ``thDevPrepareDirectRunF``
+      （位於 dev/thDevInstall.py）由它做定位與 sys.path 插入；bootstrap 必須保持
+      精簡（不用已載入模組／cwd／sys.path fallback）。
     * 核心／框架 import 分支以 ``_thDevDirectRun`` 判斷，不再只看原始
       ``__package__``（避免 persistent globals 有值時誤走相對匯入）。
     * 模組層 ``if _thDevDirectRun:`` 守衛內恰好呼叫一次 ``thDevRunUiF``，以字面
@@ -545,22 +549,22 @@ def checkDirectRunF(source, tree, path, errors, toolId, showName):
             ('lsUI', 'lsUI 列舉所有開啟的 Script Editor 分頁'),
             ('$gLastFocusedCommandExecuter', '$gLastFocusedCommandExecuter'),
             ('getCurrentExecuterFilename', 'getCurrentExecuterFilename'),
-            ('thRigToolsFiles', 'thRigToolsFiles 目錄特徵'),
             ("'dev'", 'dev 目錄特徵'),
-            ('getcwd', 'getcwd fallback'),
         ):
             if token not in fnSrc:
                 _errF(result, path,
                       'UI direct-run bootstrap 缺少 %s' % label,
                       bootstrapFn.lineno)
-        if not re.search(r'\.path\b', fnSrc):
-            _errF(result, path,
-                  'UI direct-run bootstrap 需收集 sys.path anchors', bootstrapFn.lineno)
-        helperCalls = [
-            sub for sub in ast.walk(bootstrapFn)
-            if isinstance(sub, ast.Call)
-            and _funcNameF(sub.func) == 'thDevPrepareDirectRunF'
-        ]
+        helperCalls = []
+        for sub in ast.walk(bootstrapFn):
+            if not isinstance(sub, ast.Call):
+                continue
+            if _funcNameF(sub.func) == 'thDevPrepareDirectRunF':
+                helperCalls.append(sub)
+            elif (isinstance(sub.func, ast.Subscript)
+                  and isinstance(sub.func.slice, ast.Constant)
+                  and sub.func.slice.value == 'thDevPrepareDirectRunF'):
+                helperCalls.append(sub)
         if not helperCalls:
             _errF(result, path,
                   'UI direct-run bootstrap 需委派共用 thDevPrepareDirectRunF()'
@@ -574,11 +578,15 @@ def checkDirectRunF(source, tree, path, errors, toolId, showName):
         stmtCount = sum(
             1 for node in ast.walk(bootstrapFn)
             if isinstance(node, ast.stmt))
-        if stmtCount > _DIRECT_RUN_MAX_BOOTSTRAP_STMTS:
+        lineCount = bootstrapFn.end_lineno - bootstrapFn.lineno + 1
+        if (stmtCount > _DIRECT_RUN_MAX_BOOTSTRAP_STMTS
+                or lineCount > _DIRECT_RUN_MAX_BOOTSTRAP_LINES):
             _errF(result, path,
-                  'UI direct-run bootstrap 過於肥大（%d 個 statement，上限 %d）：'
-                  '請把定位邏輯留在 dev/thDevInstall.py 的 thDevPrepareDirectRunF'
-                  % (stmtCount, _DIRECT_RUN_MAX_BOOTSTRAP_STMTS),
+                  'UI direct-run bootstrap 過於肥大（%d 個 statement，%d 行，'
+                  '上限 %d／%d）：請把定位邏輯留在 dev/thDevInstall.py 的 '
+                  'thDevPrepareDirectRunF'
+                  % (stmtCount, lineCount, _DIRECT_RUN_MAX_BOOTSTRAP_STMTS,
+                     _DIRECT_RUN_MAX_BOOTSTRAP_LINES),
                   bootstrapFn.lineno)
         helperPath = os.path.join(TH_TOOLS_DIR, 'dev', 'thDevInstall.py')
         if os.path.isfile(helperPath):
@@ -589,6 +597,12 @@ def checkDirectRunF(source, tree, path, errors, toolId, showName):
             elif 'sys.path.insert' not in helperSource:
                 _errF(result, helperPath,
                       '共用 dev helper 需把 repo 的 ThRigTools 插入 sys.path')
+            for token in ('cmdScrollFieldExecuter', 'lsUI',
+                          '$gLastFocusedCommandExecuter',
+                          'getCurrentExecuterFilename'):
+                if token not in helperSource:
+                    _errF(result, helperPath,
+                          '共用 dev helper 缺少 Script Editor 查詢：%s' % token)
 
     # 核心 import 分支需以 _thDevDirectRun 判斷，不能只看 __package__ 真值。
     guardBranchFound = False

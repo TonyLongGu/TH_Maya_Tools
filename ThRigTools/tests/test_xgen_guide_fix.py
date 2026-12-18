@@ -937,6 +937,13 @@ class XGenGuideFixUiTest(unittest.TestCase):
             window.width(), int(self.ThUiConfig.pxF(380)),
             '獨立視窗寬度應是設定的 380 px 版面寬')
         self.assertIsInstance(window, self.ThUiOther)
+        from thRigToolsFiles.rig.ui.widgets import ThUiScrollAreaWithAnimation
+        scrollAreas = window.findChildren(ThUiScrollAreaWithAnimation)
+        self.assertEqual(len(scrollAreas), 1,
+                         '獨立視窗要跟主工具「+」一樣包在 ThUiScrollAreaWithAnimation')
+        self.assertEqual(scrollAreas[0].verticalScrollBarPolicy(),
+                         self.QtCore.Qt.ScrollBarAlwaysOn,
+                         '垂直滾動條必須 AlwaysOn')
 
     def test_embedded_toolbox_keeps_collapsed_default(self):
         parent = self.QtWidgets.QWidget()

@@ -797,8 +797,8 @@ class HairCard2CurveLayoutTest(unittest.TestCase):
         self.assertEqual(head.height(), tail.height())
         self.assertEqual(head.height(), self.box.resetButton.height(),
                          '端點按鈕與其他按鈕不同高')
-        self.assertEqual(head.width(), tail.width(),
-                         '兩顆端點按鈕應等寬')
+        self.assertLessEqual(abs(head.width() - tail.width()), 1,
+                             '兩顆端點按鈕應等寬（允許 1px 版面取整）')
         gap = tail.x() - (head.x() + head.width())
         self.assertEqual(gap, 2 * self.ThUiConfig.pxSize,
                          '按鈕間距應走框架 2px 間距')
@@ -1087,13 +1087,18 @@ class HairCard2CurveLayoutTest(unittest.TestCase):
             % (sectionBottom, self.window.height(), tag))
 
     def test_window_can_shrink_twenty_percent(self):
-        """視窗可以縮到 -20%，而且不需要水平捲軸（沒有捲軸區）。"""
+        """視窗可以縮到 -20%，且跟主工具「+」一樣有 AlwaysOn 垂直滾動區。"""
+        from thRigToolsFiles.rig.ui.widgets import (
+            QtCore, ThUiScrollAreaWithAnimation)
         narrow = int(round(self.window.width() * 0.8))
         self.assertLessEqual(self.window.minimumWidth(), narrow,
                              '最小寬度 %d 比 -20%% 還寬' % self.window.minimumWidth())
-        scrollAreas = self.window.findChildren(self.QtWidgets.QScrollArea)
-        self.assertEqual(len(scrollAreas), 0,
-                         '短表單不需要捲軸區（會出現水平捲軸）')
+        scrollAreas = self.window.findChildren(ThUiScrollAreaWithAnimation)
+        self.assertEqual(len(scrollAreas), 1,
+                         '獨立視窗要包在 ThUiScrollAreaWithAnimation')
+        self.assertEqual(scrollAreas[0].verticalScrollBarPolicy(),
+                         QtCore.Qt.ScrollBarAlwaysOn,
+                         '垂直滾動條必須 AlwaysOn')
 
     # ------------------------------------------------------------ 框架一致性
 
