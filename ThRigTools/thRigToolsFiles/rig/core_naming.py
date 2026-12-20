@@ -1023,13 +1023,10 @@ class ThCopyWeightApi:
             cmds.error(tr('rig.core_naming.message.please_select_a_model_first'))
             return None
         if path is None:
-            # 自動產生帶時間戳的預設檔名，格式: skinWeight_20260617-130047
-            timeStamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
-            defaultName = 'skinWeight_{}.json'.format(timeStamp)
+            # fileDialog2 沒有 fileName 參數（2027 實查），只能指定起始目錄
             startDir = self._defaultSceneDirectoryF()
             fileList = cmds.fileDialog2(
                 startingDirectory=startDir,
-                fileName=defaultName,
                 fileFilter='Maya skin weight (*.json);;All Files (*.*)',
                 dialogStyle=2)
             if not fileList:

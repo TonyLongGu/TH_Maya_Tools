@@ -130,7 +130,7 @@ class TestExportBehaviour(_SceneCase):
         self.assertEqual(recordRaw['skinSettings']['maxInfluences'], 5)
         self.assertAlmostEqual(recordRaw['skinSettings']['dropoffRate'], 2.5)
 
-    def test_export_dialog_gets_directory_and_filename(self):
+    def test_export_dialog_uses_valid_flags(self):
         joints = h.jointChainF(2)
         src = self.makeSkinnedF('src', joints)
         path = self.pathF('dialog.json')
@@ -147,8 +147,11 @@ class TestExportBehaviour(_SceneCase):
         self.assertEqual(result['exported'], [src])
         self.assertEqual(len(calls), 1)
         self.assertFalse(calls[0]['startingDirectory'].endswith('.json'))
-        self.assertTrue(calls[0]['fileName'].startswith('skinWeight_'))
-        self.assertTrue(calls[0]['fileName'].endswith('.json'))
+        # fileDialog2 實際支援的 flag（Maya 2027 help 實查），避免傳入不存在的參數
+        self.assertLessEqual(
+            set(calls[0]),
+            {'startingDirectory', 'fileFilter', 'dialogStyle'})
+        self.assertNotIn('fileName', calls[0])
 
 
 class TestImportBehaviour(_SceneCase):
