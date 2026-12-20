@@ -161,9 +161,10 @@ def thDoUndoF(func):
     """裝飾器: 設置函數執行的開始與結束"""
     def wrapperF(*args, **kwargs):
         cmds.undoInfo(openChunk=True)
-        ret = func(*args, **kwargs)
-        cmds.undoInfo(closeChunk=True)
-        return ret
+        try:
+            return func(*args, **kwargs)
+        finally:
+            cmds.undoInfo(closeChunk=True)
     return wrapperF
 
 

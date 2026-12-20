@@ -204,6 +204,7 @@
   "rig.core_naming.message.uv_matches_completely": "UV 完全一致: ",
   "rig.core_naming.message.uv_mismatch": " 個 UV 不一致: ",
   "rig.core_naming.message.warning_cannot_find_matching": "警告：找不到與 ",
+  "rig.core_naming.th_copy_weight_api.some_objects_cannot_export_weights": "部分物件無法匯出權重!",
   "rig.core_naming.th_copy_weight_api.some_objects_cannot_import_weights": "部分物件匯入權重失敗!",
   "rig.core_naming.th_copy_weight_api.the_corresponding_coordinates_could_not_be_found": "找不到對應的座標!",
   "rig.core_naming.th_copy_weight_api.the_skin_of_the_mesh_must_contain_joints_that_th": "mesh 的 skin 必須包含 \"refMesh\" skin 有的 joint!",

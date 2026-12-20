@@ -204,6 +204,7 @@
   "rig.core_naming.message.uv_matches_completely": "UV matches completely: ",
   "rig.core_naming.message.uv_mismatch": " UV mismatch: ",
   "rig.core_naming.message.warning_cannot_find_matching": "Warning: cannot find matching ",
+  "rig.core_naming.th_copy_weight_api.some_objects_cannot_export_weights": "some objects cannot export weights!",
   "rig.core_naming.th_copy_weight_api.some_objects_cannot_import_weights": "some objects cannot import weights!",
   "rig.core_naming.th_copy_weight_api.the_corresponding_coordinates_could_not_be_found": "the corresponding coordinates could not be found!",
   "rig.core_naming.th_copy_weight_api.the_skin_of_the_mesh_must_contain_joints_that_th": "the skin of the mesh must contain joints that the \"refMesh\" skin has!",

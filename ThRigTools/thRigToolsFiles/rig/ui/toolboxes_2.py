@@ -39,11 +39,11 @@ class ThUiToolBoxExportSkinWeight(ThUiToolBox):
         layout1.addLayout(layout2)
         #
         button = ThUiAppPushButton(tr_key='ui.toolboxes_2.export_skin_weight.export')
-        button.clicked.connect(thDoUndoF(thGetSysMessageF(self.expottFileF)))
+        button.clicked.connect(self.expottFileF)
         layout2.addWidget(button)
         #
         button = ThUiAppPushButton(tr_key='ui.toolboxes_2.export_skin_weight.import')
-        button.clicked.connect(thDoUndoF(thGetSysMessageF(self.importFileF)))
+        button.clicked.connect(self.importFileF)
         layout2.addWidget(button)
         #
         button = ThUiAppPushButton(tr_key='ui.toolboxes_2.export_skin_weight.open_path')
@@ -180,7 +180,7 @@ class ThUiToolBoxExportSkinWeight(ThUiToolBox):
         #
         button = ThUiAppPushButton(
             tr_key='ui.toolboxes_2.export_skin_weight.select_model_which_joint_attached_select_root_jo')
-        button.clicked.connect(thDoUndoF(thGetSysMessageF(self.selectConnectMeshF)))
+        button.clicked.connect(self.selectConnectMeshF)
         layout1.addWidget(button)
 
     def setUiModifyImportDataF(self):

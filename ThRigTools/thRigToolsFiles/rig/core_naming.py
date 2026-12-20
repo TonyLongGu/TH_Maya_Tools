@@ -3,6 +3,14 @@
 import ast as _ast
 
 from .core import *  # noqa: F401,F403
+from ..thSkinWeightFile import (
+    expandWeightsToInfluencesF as _expandWeightsToInfluencesF,
+    loadWeightFileF as _loadWeightFileF,
+    rewriteWeightNamesF as _rewriteWeightNamesF,
+    saveWeightFileF as _saveWeightFileF,
+    validateSkinWeightDataF as _validateSkinWeightDataF,
+    weightsNeedNormalizationF as _weightsNeedNormalizationF,
+)
 
 
 class ThUVComparer:
@@ -765,11 +773,22 @@ class ThCopyWeightApi:
         self.data[1] = ThConversionMatrix.flattenListF(newWeightList)
 
     def copyWeightF(self, inMesh, outMesh):
-        """複製權重"""
-        skinNode = thFindSkinNodeF([outMesh])
-        if skinNode:
-            cmds.delete(skinNode)
+        """複製權重（依 joint 名稱映射；目標既有 skinCluster 可相容時重用）"""
         self.getWeightDataF(inMesh, False)
+        if not self.data:
+            return
+        sourceJoints = list(self.data[0])
+        skinNodeList = thFindSkinNodeF([outMesh])
+        if skinNodeList:
+            try:
+                _, targetJoints = self._getSkinInfluencesF(skinNodeList[0])
+            except Exception:
+                targetJoints = []
+            if all(joint in targetJoints for joint in sourceJoints):
+                self.setWeightDataF(False, outMesh)
+                return
+            # 舊行為相容：目標 skinCluster 不含來源 joint 時重建
+            cmds.delete(skinNodeList)
         self.setWeightDataF(False, outMesh)
 
     def findMinF(self, mesh):
@@ -820,133 +839,332 @@ class ThCopyWeightApi:
                 self.dataDict[j][idList[i]] = otherJointWeightList[ii]
 
     def setWeightDataF(self, toLlist=True, mesh=None):
-        """使用 self.data 設置權重"""
+        """使用 self.data 設置權重（joint 依名稱映射到目標 influence 順序）"""
         self.mesh = mesh if mesh else self.mesh
+        if not self.mesh or not self.data:
+            return
         # 轉為列表
         if toLlist:
             self._toListF()
-        # bind
+        sourceJoints = list(self.data[0])
+        weights = list(self.data[1])
         skinNodeList = thFindSkinNodeF([self.mesh])
-        if not skinNodeList:
-            skinNodeList = cmds.skinCluster(self.data[0], self.mesh, mi=5, omi=5, dr=4.0, tsb=True)
-        # 獲得變形
-        meshList = om2.MSelectionList()
-        meshList.add(self.mesh)
-        meshPath = meshList.getDagPath(0)
-        # 獲得皮膚簇
+        existingNode = skinNodeList[0] if skinNodeList else None
+        skinNode, _, _ = self._applyWeightDataToSkinF(
+            self.mesh, sourceJoints, weights, skinNode=existingNode,
+            createIfMissing=True, createSettings={})
+        self.skinNode = skinNode
+
+    def _meshVertexCountF(self, mesh):
+        try:
+            count = cmds.polyEvaluate(mesh, vertex=True)
+        except (RuntimeError, ValueError):
+            count = None
+        if isinstance(count, bool):
+            count = None
+        if count is not None:
+            try:
+                count = int(count)
+            except (TypeError, ValueError):
+                count = None
+            if count is not None and count >= 0:
+                return count
+        try:
+            shapes = cmds.listRelatives(mesh, shapes=True, fullPath=True) or []
+            if shapes:
+                shapeList = om2.MSelectionList()
+                shapeList.add(shapes[0])
+                return int(om2.MFnMesh(shapeList.getDagPath(0)).numVertices)
+            meshList = om2.MSelectionList()
+            meshList.add(mesh)
+            return int(om2.MFnMesh(meshList.getDagPath(0)).numVertices)
+        except Exception:
+            return None
+
+    def _getSkinInfluencesF(self, skinNode):
         skinList = om2.MSelectionList()
-        skinList.add(skinNodeList[0])
-        skinNode = skinList.getDependNode(0)
-        skinFn = omAnim2.MFnSkinCluster(skinNode)
-        # 得到頂點
-        vertexComp = om2.MFnSingleIndexedComponent().create(om2.MFn.kMeshVertComponent)
-        # 創建影響 IntArray 以使用 setWeights() 指定
-        infDags = skinFn.influenceObjects()
-        infIndexes = om2.MIntArray(range(len(infDags)))
-        # 還原 MDoubleArray
-        weightData = om2.MDoubleArray(self.data[1])
-        # 設置權重
-        skinFn.setWeights(meshPath, vertexComp, infIndexes, weightData)
-        # 歸一化
-        cmds.skinCluster(skinNodeList[0], e=True, fnw=True)
+        skinList.add(skinNode)
+        skinFn = omAnim2.MFnSkinCluster(skinList.getDependNode(0))
+        return skinFn, [dag.partialPathName() for dag in skinFn.influenceObjects()]
+
+    def _getSkinSettingsFromNodeF(self, skinNode):
+        settings = {}
+        if not skinNode or not cmds.objExists(skinNode):
+            return settings
+        reads = (
+            ('maxInfluences', int),
+            ('dropoffRate', float),
+            ('maintainMaxInfluences', bool),
+            ('normalizeWeights', int),
+            ('skinningMethod', int),
+        )
+        for attrName, cast in reads:
+            try:
+                settings[attrName] = cast(cmds.getAttr('%s.%s' % (skinNode, attrName)))
+            except Exception:
+                pass
+        return settings
+
+    def _applySkinSettingsF(self, skinNode, settings):
+        if not skinNode or not settings:
+            return
+        writes = (
+            ('maxInfluences', int),
+            ('dropoffRate', float),
+            ('maintainMaxInfluences', lambda value: 1 if value else 0),
+            ('normalizeWeights', int),
+            ('skinningMethod', int),
+        )
+        for attrName, cast in writes:
+            if attrName not in settings:
+                continue
+            try:
+                cmds.setAttr('%s.%s' % (skinNode, attrName), cast(settings[attrName]))
+            except Exception:
+                pass
+
+    def _applyWeightDataToSkinF(
+            self, mesh, sourceJoints, weights, skinNode=None,
+            createIfMissing=False, createSettings=None):
+        sourceJoints = list(sourceJoints)
+        weights = list(weights)
+        createdNode = None
+        if not skinNode:
+            if not createIfMissing:
+                raise RuntimeError('skinCluster not found for %s' % mesh)
+            settings = createSettings or {}
+            maxInfluences = int(settings.get('maxInfluences', 5))
+            dropoffRate = float(settings.get('dropoffRate', 4.0))
+            skinNodeList = cmds.skinCluster(
+                sourceJoints, mesh, mi=maxInfluences, omi=5, dr=dropoffRate, tsb=True)
+            if not skinNodeList:
+                raise RuntimeError('failed to create skinCluster for %s' % mesh)
+            skinNode = skinNodeList[0]
+            createdNode = skinNode
+            self._applySkinSettingsF(skinNode, settings)
+        try:
+            skinFn, targetJoints = self._getSkinInfluencesF(skinNode)
+            expandedWeights = _expandWeightsToInfluencesF(
+                sourceJoints, weights, targetJoints)
+            # 獲得變形
+            meshList = om2.MSelectionList()
+            meshList.add(mesh)
+            meshPath = meshList.getDagPath(0)
+            # 得到頂點
+            vertexComp = om2.MFnSingleIndexedComponent().create(om2.MFn.kMeshVertComponent)
+            # 創建影響 IntArray 以使用 setWeights() 指定
+            infIndexes = om2.MIntArray(range(len(targetJoints)))
+            # 還原 MDoubleArray
+            weightData = om2.MDoubleArray(expandedWeights)
+            # 設置權重
+            skinFn.setWeights(meshPath, vertexComp, infIndexes, weightData)
+            # 只在資料總和偏離 1 時才做額外的全量正規化
+            if _weightsNeedNormalizationF(len(sourceJoints), weights):
+                cmds.skinCluster(skinNode, e=True, fnw=True)
+        except BaseException:
+            if createdNode and cmds.objExists(createdNode):
+                try:
+                    cmds.delete(createdNode)
+                except Exception:
+                    pass
+            raise
+        return skinNode, targetJoints, expandedWeights
 
     def getWeightDataF(self, mesh, toDict=True):
-        """讀取權重"""
+        """讀取權重；找不到 skinCluster 或失敗時清空殘留狀態並回傳 None"""
         self.mesh = mesh
+        self.skinNode = None
+        self.data = None
+        self.dataDict = None
+        if not mesh or not cmds.objExists(mesh):
+            return None
         skinNodeList = thFindSkinNodeF([mesh])
         if not skinNodeList:
-            return  # 獲得變形
+            return None
         self.skinNode = skinNodeList[0]
-        meshList = om2.MSelectionList()
-        meshList.add(mesh)
-        meshPath = meshList.getDagPath(0)
-        # 獲得皮膚簇
-        skinList = om2.MSelectionList()
-        skinList.add(self.skinNode)
-        skinNode = skinList.getDependNode(0)
-        skinFn = omAnim2.MFnSkinCluster(skinNode)
-        # 得到影響的骨頭
-        infDags = skinFn.influenceObjects()
-        jointList = [n.partialPathName() for n in infDags]
-        # 得到頂點
-        vertexComp = om2.MFnSingleIndexedComponent().create(om2.MFn.kMeshVertComponent)
-        # 獲取所有重量值
-        weightData = skinFn.getWeights(meshPath, vertexComp)[0]
-        # 轉為列表
-        weightDataList = list(weightData)
+        try:
+            meshList = om2.MSelectionList()
+            meshList.add(mesh)
+            meshPath = meshList.getDagPath(0)
+            # 獲得皮膚簇
+            skinList = om2.MSelectionList()
+            skinList.add(self.skinNode)
+            skinNode = skinList.getDependNode(0)
+            skinFn = omAnim2.MFnSkinCluster(skinNode)
+            # 得到影響的骨頭
+            infDags = skinFn.influenceObjects()
+            jointList = [n.partialPathName() for n in infDags]
+            # 得到頂點
+            vertexComp = om2.MFnSingleIndexedComponent().create(om2.MFn.kMeshVertComponent)
+            # 獲取所有重量值
+            weightData = skinFn.getWeights(meshPath, vertexComp)[0]
+            # 轉為列表
+            weightDataList = list(weightData)
+        except BaseException:
+            self.skinNode = None
+            self.data = None
+            self.dataDict = None
+            raise
         self.data = [jointList, weightDataList]
         # 轉為字典
         if toDict:
             self._toDictF()
+        return self.data
 
-    def exportWeightFileF(self, meshList):
-        """輸出權重檔"""
+    def _defaultSceneDirectoryF(self):
+        sceneFile = cmds.file(q=True, sn=True) or ''
+        startDir = os.path.dirname(sceneFile) if sceneFile else 'D:/'
+        return (startDir or 'D:/').replace('\\', '/')
+
+    def exportWeightFileF(self, meshList, path=None):
+        """輸出權重檔（新版格式；略過無 skinCluster／失敗的 mesh 並回報）"""
         # 找路徑
         if not meshList:
             cmds.error(tr('rig.core_naming.message.please_select_a_model_first'))
-            return
-        # 自動產生帶時間戳的預設檔名，格式: skinWeight_20260617-130047
-        timeStamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
-        defaultName = 'skinWeight_{}.json'.format(timeStamp)
-        sceneFile = cmds.file(q=True, sn=True)
-        startDir = os.path.dirname(sceneFile) if sceneFile else 'D:/'
-        defaultPath = os.path.join(startDir, defaultName).replace('\\', '/')
-        fileList = cmds.fileDialog2(
-            startingDirectory=defaultPath,
-            fileFilter='Maya skin weight (*.json);;All Files (*.*)', dialogStyle=2)
-        if not fileList:
-            return
-        # 刪除多於 shape
-        ThClearChShapeNode(meshList)
+            return None
+        if path is None:
+            # 自動產生帶時間戳的預設檔名，格式: skinWeight_20260617-130047
+            timeStamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
+            defaultName = 'skinWeight_{}.json'.format(timeStamp)
+            startDir = self._defaultSceneDirectoryF()
+            fileList = cmds.fileDialog2(
+                startingDirectory=startDir,
+                fileName=defaultName,
+                fileFilter='Maya skin weight (*.json);;All Files (*.*)',
+                dialogStyle=2)
+            if not fileList:
+                return None
+            path = fileList[0]
         # get weight
-        dataDict = {}
-        for i, m in enumerate(meshList):
-            self.getWeightDataF(m, False)
-            if self.data:
-                dataDict[m] = self.data
-        #
-        with open(fileList[0], 'w') as f:
-            json.dump(dataDict, f)
+        records = {}
+        skipped = {}
+        for mesh in meshList:
+            self.data = None
+            self.dataDict = None
+            self.skinNode = None
+            try:
+                data = self.getWeightDataF(mesh, False)
+                if not data:
+                    skipped[mesh] = 'no skinCluster'
+                    continue
+                settings = self._getSkinSettingsFromNodeF(self.skinNode)
+                record = _validateSkinWeightDataF(
+                    mesh, data[0], data[1], skinSettings=settings)
+                records[mesh] = record
+            except Exception as exc:
+                self.data = None
+                self.dataDict = None
+                self.skinNode = None
+                skipped[mesh] = '%s: %s' % (type(exc).__name__, exc)
+        result = {'path': path, 'exported': list(records), 'skipped': skipped}
+        if skipped:
+            details = '; '.join(
+                '%s: %s' % (mesh, reason) for mesh, reason in skipped.items())
+            cmds.warning('%s %s' % (
+                tr('rig.core_naming.th_copy_weight_api.some_objects_cannot_export_weights'),
+                details))
+        if not records:
+            return result
+        _saveWeightFileF(path, records)
+        return result
+
+    def _validateImportRecordF(self, mesh, record):
+        if not cmds.objExists(mesh):
+            raise ValueError('mesh does not exist')
+        missingJoints = [joint for joint in record.joints if not cmds.objExists(joint)]
+        if missingJoints:
+            raise ValueError('missing joints: %s' % ', '.join(missingJoints))
+        targetVertexCount = self._meshVertexCountF(mesh)
+        if targetVertexCount is None:
+            raise ValueError('not a polygon mesh')
+        if targetVertexCount != record.vertexCount:
+            raise ValueError(
+                'vertex count mismatch: file=%d target=%d'
+                % (record.vertexCount, targetVertexCount))
+        skinNodeList = thFindSkinNodeF([mesh])
+        if skinNodeList:
+            _, targetJoints = self._getSkinInfluencesF(skinNodeList[0])
+            missingTargetJoints = [
+                joint for joint in record.joints if joint not in targetJoints]
+            if missingTargetJoints:
+                raise ValueError(
+                    'target skinCluster is missing joints: %s'
+                    % ', '.join(missingTargetJoints))
+            return skinNodeList[0]
+        return None
+
+    def _applyImportRecordF(self, mesh, record, skinNode):
+        self.mesh = mesh
+        if not skinNode:
+            skinNodeList = thFindSkinNodeF([mesh])
+            skinNode = skinNodeList[0] if skinNodeList else None
+        skinNode, _, _ = self._applyWeightDataToSkinF(
+            mesh, record.joints, record.weights, skinNode=skinNode,
+            createIfMissing=True, createSettings=record.skinSettings)
+        self.skinNode = skinNode
+        self.data = [list(record.joints), list(record.weights)]
+        self.dataDict = None
+        return skinNode
 
     def importWeightFileF(
         self,
         isModifyImportData=False,
         mdlStartAdd=None, mdlEndAdd=None, mdlInpReplace=None, mdlOutReplace=None,
-        jointStartAdd=None, jointEndAdd=None, jointInpReplace=None, jointOutReplace=None):
-        """輸入權重檔"""
-        path = cmds.file(q=True, sn=True) or 'D:/'
-        fileList = cmds.fileDialog2(
-            startingDirectory=path, fileFilter=('Maya skin weight (*.json)'), fm=1)
-        if not fileList:
-            return
-        # 讀入檔案
-        data = {}
-        with open(fileList[0], 'r') as f:
-            data = json.load(f)
-        # import
-        errorList = []
-        for mesh, data in data.items():
+        jointStartAdd=None, jointEndAdd=None, jointInpReplace=None, jointOutReplace=None,
+        path=None):
+        """輸入權重檔（先完整驗證；優先重用既有 skinCluster，不先刪除）"""
+        if path is None:
+            startDir = self._defaultSceneDirectoryF()
+            fileList = cmds.fileDialog2(
+                startingDirectory=startDir,
+                fileFilter='Maya skin weight (*.json);;All Files (*.*)',
+                fm=1)
+            if not fileList:
+                return None
+            path = fileList[0]
+        result = {'path': path, 'imported': [], 'failed': {}}
+        try:
+            records = _loadWeightFileF(path)
             if isModifyImportData:
-                mesh = f'{mdlStartAdd}{mesh}'
-                mesh = f'{mesh}{mdlEndAdd}'
-                mesh = mesh.replace(mdlInpReplace, mdlOutReplace)
-                data[0] = [f'{jointStartAdd}{x}' for x in data[0]]
-                data[0] = [f'{x}{jointEndAdd}' for x in data[0]]
-                data[0] = [x.replace(jointInpReplace, jointOutReplace) for x in data[0]]
-            self.mesh = mesh
-            self.data = data
-            if not cmds.objExists(mesh):
-                continue
-            skinNodeList = thFindSkinNodeF([mesh])
-            if skinNodeList:
-                cmds.delete(skinNodeList)
+                records = _rewriteWeightNamesF(
+                    records,
+                    mdlStartAdd=mdlStartAdd, mdlEndAdd=mdlEndAdd,
+                    mdlInpReplace=mdlInpReplace, mdlOutReplace=mdlOutReplace,
+                    jointStartAdd=jointStartAdd, jointEndAdd=jointEndAdd,
+                    jointInpReplace=jointInpReplace, jointOutReplace=jointOutReplace)
+        except Exception as exc:
+            result['failed']['<file>'] = '%s: %s' % (type(exc).__name__, exc)
+            cmds.warning('%s %s' % (
+                tr('rig.core_naming.th_copy_weight_api.some_objects_cannot_import_weights'),
+                '<file>: %s' % result['failed']['<file>']))
+            return result
+        validation = []
+        for mesh, record in records.items():
             try:
-                self.setWeightDataF(False)
-            except:
-                errorList.append(mesh)
-        if errorList:
-            cmds.select(errorList, r=True)
-            cmds.warning(tr('rig.core_naming.th_copy_weight_api.some_objects_cannot_import_weights'))
+                skinNode = self._validateImportRecordF(mesh, record)
+                validation.append((mesh, record, skinNode))
+            except Exception as exc:
+                result['failed'][mesh] = '%s: %s' % (type(exc).__name__, exc)
+        for mesh, record, skinNode in validation:
+            try:
+                self._applyImportRecordF(mesh, record, skinNode)
+                result['imported'].append(mesh)
+            except Exception as exc:
+                self.data = None
+                self.dataDict = None
+                self.skinNode = None
+                result['failed'][mesh] = '%s: %s' % (type(exc).__name__, exc)
+        if result['failed']:
+            existingFailed = [
+                mesh for mesh in result['failed'] if cmds.objExists(mesh)]
+            if existingFailed:
+                cmds.select(existingFailed, r=True)
+            details = '; '.join(
+                '%s: %s' % (mesh, reason) for mesh, reason in result['failed'].items())
+            cmds.warning('%s %s' % (
+                tr('rig.core_naming.th_copy_weight_api.some_objects_cannot_import_weights'),
+                details))
+        return result
 
     def _toDictF(self):
         """轉換為字典"""
