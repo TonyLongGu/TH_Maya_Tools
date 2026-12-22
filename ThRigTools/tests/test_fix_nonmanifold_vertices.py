@@ -118,6 +118,13 @@ def _meshShapeF(transform):
     return cmds.listRelatives(transform, shapes=True, fullPath=True)[0]
 
 
+def captureF(func, *args, **kwargs):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        ret = func(*args, **kwargs)
+    return ret, buf.getvalue()
+
+
 def _hasNonManifoldVerticesF(shape):
     return bool(cmds.polyInfo(shape, nonManifoldVertices=True))
 
@@ -274,6 +281,98 @@ class FixNonManifoldPackageImportTest(unittest.TestCase):
             cmds.undo()
             self.assertEqual(cmds.polyEvaluate(shape, vertex=True), 6)
             self.assertTrue(_hasNonManifoldVerticesF(shape))
+
+
+class FixNonManifoldPolygonEntryTest(unittest.TestCase):
+    """主工具 Polygon 區按鈕與公開入口 wiring。"""
+
+    KEY = 'ui.toolboxes_1.common_box.fix_non_manifold_vertices_select_mesh_apply'
+
+    def setUp(self):
+        cmds.file(new=True, force=True)
+        cmds.select(clear=True)
+
+    def tearDown(self):
+        cmds.file(new=True, force=True)
+
+    def test_catalog_has_three_language_button_text(self):
+        expected_substrings = {
+            'zh_TW': '修復非流形頂點',
+            'zh_CN': '修复非流形顶点',
+            'en': 'fix non-manifold vertices',
+        }
+        for lang, needle in expected_substrings.items():
+            path = os.path.join(os.path.dirname(ZH_TW_PATH), lang + '.json')
+            data = _readCatalogF(path)
+            self.assertIn(self.KEY, data, lang)
+            self.assertIn(needle, data[self.KEY], lang)
+            self.assertIn('(選擇模型執行)' if lang == 'zh_TW' else
+                          ('(选择模型执行)' if lang == 'zh_CN' else
+                           '(select mesh apply)'), data[self.KEY], lang)
+
+    def test_polygon_func_list_wiring_and_public_entry(self):
+        import inspect
+        if TH_TOOLS_DIR not in sys.path:
+            sys.path.insert(0, TH_TOOLS_DIR)
+        import thRigToolsFiles.rig as rig
+        import thRigToolsFiles.thFixNonManifoldVertices as fixnm
+
+        src = inspect.getsource(rig.ThUiToolBoxCommonBox.setFuncListF)
+        self.assertIn(self.KEY, src)
+        self.assertIn(
+            'ThUiToolBoxCommonBox.thFixNonManifoldVerticesF()', src)
+        polygon_start = src.index("'ui.toolboxes_1.common_box.polygon'")
+        entry_pos = src.index(self.KEY)
+        self.assertGreater(entry_pos, polygon_start,
+                           '按鈕需位於 Polygon 分類內')
+        # 下一個分類（shape_node）之前
+        next_group = src.index("'ui.toolboxes_1.common_box.shape_node'")
+        self.assertLess(entry_pos, next_group)
+
+        sentinel = [{'status': 'sentinel'}]
+        with mock.patch.object(
+                fixnm, 'thFixSelectedNonManifoldVerticesF',
+                return_value=sentinel) as entryMock:
+            result = rig.ThUiToolBoxCommonBox.thFixNonManifoldVerticesF()
+        self.assertIs(result, sentinel)
+        entryMock.assert_called_once_with()
+
+    def test_no_selection_warns_without_changing_scene(self):
+        if TH_TOOLS_DIR not in sys.path:
+            sys.path.insert(0, TH_TOOLS_DIR)
+        import thRigToolsFiles.rig as rig
+        import thRigToolsFiles.thFixNonManifoldVertices as fixnm
+        before = sorted(cmds.ls(type='mesh', long=True) or [])
+        warnings = []
+        with mock.patch.object(
+                cmds, 'warning', side_effect=lambda msg: warnings.append(msg)):
+            result, out = captureF(
+                rig.ThUiToolBoxCommonBox.thFixNonManifoldVerticesF)
+        self.assertEqual(result, [])
+        self.assertEqual(warnings, [fixnm.tr('fixnm.message.msg_1')])
+        self.assertEqual(out, '')
+        after = sorted(cmds.ls(type='mesh', long=True) or [])
+        self.assertEqual(before, after)
+
+    def test_selected_split_fan_is_fixed_and_single_undo_restores(self):
+        if TH_TOOLS_DIR not in sys.path:
+            sys.path.insert(0, TH_TOOLS_DIR)
+        import thRigToolsFiles.rig as rig
+        mesh = _buildSplitFanMeshF('fixnm_polygon_btn')
+        shape = _meshShapeF(mesh)
+        cmds.select(mesh, replace=True)
+        self.assertTrue(_hasNonManifoldVerticesF(shape))
+        result, out = captureF(
+            rig.ThUiToolBoxCommonBox.thFixNonManifoldVerticesF)
+        self.assertEqual(len(result), 1)
+        self.assertTrue(result[0]['changed'])
+        self.assertIn('[FixNonManifold]', out)
+        self.assertEqual(cmds.polyEvaluate(shape, vertex=True), 5)
+        self.assertEqual(cmds.polyEvaluate(shape, face=True), 4)
+        self.assertFalse(_hasNonManifoldVerticesF(shape))
+        cmds.undo()
+        self.assertEqual(cmds.polyEvaluate(shape, vertex=True), 6)
+        self.assertTrue(_hasNonManifoldVerticesF(shape))
 
 
 if __name__ == "__main__":

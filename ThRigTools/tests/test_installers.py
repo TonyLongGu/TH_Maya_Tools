@@ -13,6 +13,7 @@ import unittest
 INSTALLER = "install.py"
 
 INTEGRATED_MODULES = (
+    "thFixNonManifoldVertices",
     "thHairCard2Curve",
     "thHairCard2CurveUI",
     "thCurveCVSmooth",

@@ -11,6 +11,7 @@ import maya.mel as mel
 # 主工具 + 五支內建工具的核心／UI 模組（清除 sys.modules 與父套件屬性用）
 _TH_INTERNAL_TOOLS = (
     'thRigToolsFiles.i18n',
+    'thRigToolsFiles.thFixNonManifoldVertices',
     'thRigToolsFiles.thHairCard2Curve',
     'thRigToolsFiles.thHairCard2CurveUI',
     'thRigToolsFiles.thCurveCVSmooth',

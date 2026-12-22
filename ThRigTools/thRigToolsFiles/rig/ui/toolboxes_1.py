@@ -293,6 +293,13 @@ class ThUiToolBoxCommonBox(ThUiToolBox):
         ThUiToolBoxCommonBox._copyTextToClipboardF(text)
         return text
 
+    @staticmethod
+    def thFixNonManifoldVerticesF():
+        """呼叫既有非流形頂點修復公開入口（保留選取需求、訊息回報與 undo 行為）。"""
+        from thRigToolsFiles.thFixNonManifoldVertices import (
+            thFixSelectedNonManifoldVerticesF)
+        return thFixSelectedNonManifoldVerticesF()
+
     def setFuncListF(self):
         # [label, [button, function]]
         self.funcList = [
@@ -384,7 +391,9 @@ class ThUiToolBoxCommonBox(ThUiToolBox):
                 ['ui.toolboxes_1.common_box.clean_small_blend_shape_changes_threshold_0_015',
                     'ThBlendShapeCleaner.appSelCleanSmallMorphChangesF(threshold=0.015)', ''],
                 ['ui.toolboxes_1.common_box.flatten_model_to_uv_select_mesh_apply',
-                    'thFlattenModelToUvF()', ''], ], ],
+                    'thFlattenModelToUvF()', ''],
+                ['ui.toolboxes_1.common_box.fix_non_manifold_vertices_select_mesh_apply',
+                    'ThUiToolBoxCommonBox.thFixNonManifoldVerticesF()', ''], ], ],
             ['ui.toolboxes_1.common_box.shape_node', [
                 ['ui.toolboxes_1.common_box.on_off_visibility_attr_select_apply',
                     'thSetShapeAttrF(cmds.ls(sl=True), "visibility")', ''],
