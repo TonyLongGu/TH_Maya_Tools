@@ -3,13 +3,14 @@
 
 鎖的三件事：
 1. mayapy + maya.standalone 之後能 import thRigToolsFiles.rig。
-2. 對外名稱數（422 非 dunder）與頂層符號數（357）固定。
+2. 對外名稱集合與導覽索引都能核對。
 3. 12 個常用公開函數的簽名逐字固定（含預設值）。
 
 拆 Class 段（階段 2）時這些數字不該變；舊工具試點升格移出 rig
 （TimeFrameConvert 移至 thRigToolsFiles/thTimeFrameConvertUI.py）時同步更新。
 """
 import ast
+import hashlib
 import inspect
 import os
 import re
@@ -24,7 +25,8 @@ REPO_DIR = os.path.dirname(TH_TOOLS_DIR)
 NAV_DOC = os.path.join(REPO_DIR, 'docs', 'RIG_PY_NAVIGATION.md')
 
 EXPECTED_PUBLIC_NAMES = 422          # dir(rig) 非 dunder；含集中式 i18n API（ThI18n/tr/bindText...）
-EXPECTED_TOP_LEVEL_SYMBOLS = 357     # 239 class + 118 頂層函數（TimeFrameConvert 面板已移出 rig）
+EXPECTED_TOP_LEVEL_SYMBOLS = 370     # 240 class + 130 頂層函數
+EXPECTED_STAR_SHA256 = 'eb8e51129759b63d40884b058d860a35c74d1cbae128aed525233496b0479e0c'
 
 EXPECTED_SIGNATURES = {
     'thListToMelF': '(list_)',
@@ -80,16 +82,25 @@ class TestImportContract(unittest.TestCase):
             self.assertTrue(hasattr(rig, name), '缺少對外名稱 %s' % name)
         self.assertFalse(hasattr(rig, 'ThLanguage'), '舊 ThLanguage facade 應已移除')
 
+    def test_star_import_has_same_names_as_before_ui_separation(self):
+        scope = {}
+        exec('from thRigToolsFiles.rig import *', scope)
+        self.assertEqual(set(scope) - {'__builtins__'}, set(rig.__all__))
+        names = '\n'.join(sorted(rig.__all__))
+        self.assertEqual(hashlib.sha256(names.encode('utf-8')).hexdigest(), EXPECTED_STAR_SHA256)
+        from thRigToolsFiles.rig.core import ThUiConfig
+        self.assertIs(ThUiConfig, rig.ThUiConfig)
+
     def test_ast_top_level_symbol_count(self):
         classes, funcs, per_file = count_top_level_symbols()
         self.assertEqual(classes + funcs, EXPECTED_TOP_LEVEL_SYMBOLS,
                          'rig/ 頂層符號總數變了：%d class + %d func = %d，預期 %d'
                          % (classes, funcs, classes + funcs, EXPECTED_TOP_LEVEL_SYMBOLS))
-        self.assertEqual((classes, funcs), (239, 118),
+        self.assertEqual((classes, funcs), (240, 130),
                          'class／func 組成變了，逐檔：%s' % per_file)
 
     def test_navigation_doc_agrees(self):
-        """導覽文件用「### 檔名」分段，段內是 | `symbol` | 行號 |；總列數應等於 AST 的 355。"""
+        """導覽以檔名分段，符號總列數與 AST 一致。"""
         self.assertTrue(os.path.isfile(NAV_DOC), '找不到導覽文件：%s' % NAV_DOC)
         sec = re.compile(r'^###\s*`([A-Za-z_0-9./]+\.py)`')
         row = re.compile(r'^\|\s*`([^`]+)`\s*\|\s*(\d+)\s*\|\s*$')

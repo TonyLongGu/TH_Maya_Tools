@@ -26,18 +26,22 @@ BEGIN = '# === INDEX BEGIN ==='
 END = '# === INDEX END ==='
 
 PURPOSE = {
-    '_boot.py': '_boot   匯入區、Maya 版本、TH_TOOLS_FILE_PATH、裝飾器（原 rig.py 1-164 行）',
+    '_boot.py': '_boot   Maya 核心匯入、資源路徑、翻譯和 undo',
+    '_clipboard.py': 'host     依需要使用 Maya 工作階段的文字剪貼簿',
+    '_host_ui.py': 'ui       Qt、UI 啟動與訊息轉接',
+    '_progress_api.py': 'core    操作範圍的進度介面',
+    '_ui_exports.py': '入口  舊 UI 名稱的宣告模組',
     'core_data.py': 'data    .notes／.nts 共用讀寫層（ast.literal_eval＋repr）',
-    'core.py': 'core    base：108 個頂層函數＋ThUiConfig＋孤兒類（i18n 在 thRigToolsFiles/i18n）',
+    'core.py': 'core    場景函數、共用類別與 VL scale',
     'core_ctrl.py': 'ctrl    控制器（階段 2 第 1 批，3 類）',
     'core_naming.py': 'naming  命名／權重（階段 2 第 2 批，18 類）',
     'core_skin.py': 'skin    蒙皮／權重（階段 2 第 3 批，15 類）',
     'core_deform.py': 'deform  變形／blendShape（階段 2 第 4 批，18 類）',
     'core_anim.py': 'anim    動畫／ARKit（階段 2 第 5 批，18 類）',
     'core_rig.py': 'rig     骨架／控制器（階段 2 第 6 批，20 類）',
-    'ui/__init__.py': 'ui      子套件入口：依基底類別順序載入 widgets → toolboxes → main → progress',
+    'ui/__init__.py': 'ui      在取用名稱時匯入其宣告模組',
     'ui/widgets.py': 'ui       GUI 通用性元件（原「GUI (通用性)」段）',
-    'ui/progress.py': 'ui       ThUiProgressBar（單獨成檔：方法內引用 ThUiMain）',
+    'ui/progress.py': 'ui       ThUiProgressBar 與進度呈現轉接',
     'ui/main.py': 'ui       ThUiMain 主視窗外殼（原「GUI (選擇性)」段開頭）',
     'ui/toolboxes_1.py': 'ui       工具箱分頁 1',
     'ui/toolboxes_2.py': 'ui       工具箱分頁 2',
@@ -46,7 +50,7 @@ PURPOSE = {
     'ui/toolboxes_5.py': 'ui       工具箱分頁 5',
     'ui/toolboxes_6.py': 'ui       工具箱分頁 6',
     '__main__.py': '__main__ 套件直接執行入口（原 test 段）',
-    '__init__.py': '入口  re-export 全部公開名字＋相容層（UI 名字注入 core）',
+    '__init__.py': '入口  核心相容層及延遲 UI 匯出',
 }
 
 KEY_SYMBOLS = ['thGetResourcePathF', 'thGetSysMessageF', 'thDoUndoF', 'ThI18n',
@@ -173,9 +177,8 @@ def write_docs(info, st, entry):
     add('')
     add('`ThRigTools/thRigToolsFiles/rig.py` 在 2026-11-09（階段1）已拆成 **`rig/` 套件**，')
     add('2026-11-09（階段2）再把 `core.py` 的 92 個 feature 類別拆成 `core_ctrl`／`core_naming`／`core_skin`／')
-    add('`core_deform`／`core_anim`／`core_rig` 六個模組，`core.py` 只留 base（108 個 top-level 函數＋')
-    add('`ThI18n`／`ThUiConfig`）與 24 個孤兒類。')
-    add('對外入口仍是 `thRigToolsFiles.rig`，`from thRigToolsFiles.rig import *` 的公開名稱與拆檔前完全相同。')
+    add('`core_deform`／`core_anim`／`core_rig` 六個模組。第四階段將 UI 設定、訊息和進度呈現分到 UI 一側。')
+    add('公開入口仍為 `thRigToolsFiles.rig`。指定取用核心名稱時只需核心模組，星號匯入會一併解析既有 UI 匯出。')
     add('')
     add('| 項目 | 拆檔前（單一 rig.py） | 現在 |')
     add('|---|---|---|')
@@ -185,7 +188,7 @@ def write_docs(info, st, entry):
     add('| 類別 | 240 | %d |' % st['classes'])
     add('| 頂層函數 | 112 | %d |' % st['defs'])
     add('')
-    add('**入口是 `rig/core.py`**（base，%d 行），六個 feature 模組與 `rig/ui/` 在其上。' % core_lines)
+    add('共用場景函數在 `rig/core.py`（%d 行），六個 feature 模組沿用既有核心相容層。' % core_lines)
     add('')
     add('## 檔案總表')
     add('')

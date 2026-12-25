@@ -39,6 +39,7 @@ python docs/tools/new_tool_check.py thExample --stage promoted
 - **機械檢查**。跑適用的靜態檢查、受影響契約、Maya 全套行為回歸與 L3 smoke。2024／2026 以所選 `mayapy` 跑 `ThRigTools/tests/run_tests.py`；2027.1 遇到 OpenMayaUI DLL 問題時，改在獨立 Maya GUI 執行 [run_in_maya.py](../ThRigTools/tests/run_in_maya.py)。逐一記錄要支援的環境及未驗項目。
 - **GUI 與安裝**。依 UI 樣式驗版面，GUI 快照及 live switch 用 [test_ui_snapshot_gui.py](../ThRigTools/tests/test_ui_snapshot_gui.py)，寬度測試依 [test_ui_panel_widths.py](../ThRigTools/tests/test_ui_panel_widths.py) 的 GUI／offscreen 指示。獨立開啟、重跑、`+`、shelf、正式重載必須在相應的 Maya 模式驗證。使用 [L3 smoke](tools/l3_smoke.py) 與 [Windows 入口](tools/l3_smoke.bat) 的 12 張圖及 manifest 保存主窗回歸證據，新增面板另驗其完整操作。
 - **主工具模式**。開窗先建通用頁，其餘模式由使用者首次點開，之後沿用面板與輸入狀態。快照與寬度驗收須走過四頁。量測載入調整時，在獨立程序下比對同一版本 Maya 的安裝、shelf 首開及重載，分列首個 UI 閒置點和各模式首次／再次切入，場景準備與程序關閉另計。
+- **舊 rig 核心與進度**。核心腳本用具名匯入。舊 UI 操作在呼叫範圍傳入進度呈現，直接呼叫核心可在 mayapy 執行。改動邊界時驗核心匯入、原公開名稱、內嵌和獨立進度、取消／例外清理及 undo。星號匯入適用於需要整組舊 UI 名稱的腳本。
 - **獨立驗收**。由驗收者依原始需求和實際結果檢查發行，有跨模組、重構或既有行為變更時由使用者做最終確認。任何須執行但因環境跳過的項目保留為未驗，原型通過僅代表原型階段。
 - 交付報告記錄實際指令與結果。若獲授權提交，訊息採 `type(範圍): 說明`，功能性變更可帶版本號。
 

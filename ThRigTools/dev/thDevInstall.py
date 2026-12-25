@@ -621,9 +621,13 @@ def _ensureUiReadyF():
     initCls = getattr(source, 'ThInitUi', None)
     if initCls is None and widgets is not None:
         initCls = getattr(widgets, 'ThInitUi', None)
-    mainCls = getattr(source, 'ThUiMain', None)
+    # 探測已存在的主窗時，只看已載入的模組。取用 rig.ThUiMain 會匯入主窗。
+    mainModule = sys.modules.get('thRigToolsFiles.rig.ui.main')
+    mainCls = getattr(mainModule, 'ThUiMain', None)
+    if mainCls is None:
+        mainCls = vars(source).get('ThUiMain')
     if mainCls is None and widgets is not None:
-        mainCls = getattr(widgets, 'ThUiMain', None)
+        mainCls = vars(widgets).get('ThUiMain')
     mainOpen = bool(getattr(mainCls, 'instanceCls', None) is not None) \
         if mainCls is not None else False
     prefs = getattr(initCls, 'preferences', None) if initCls is not None else None

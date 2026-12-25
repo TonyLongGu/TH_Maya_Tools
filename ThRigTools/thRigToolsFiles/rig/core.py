@@ -1,59 +1,11 @@
 # -*- coding:utf-8 -*-
-"""rig 核心：Language／QSS／Function／Class／VL scale／main。
+"""場景函數、共用類別及 VL scale，對外入口見 rig/__init__.py。"""
+from importlib import import_module as _importModule
 
-原 rig.py 第 165-14807 行與 31217-31260 行原封搬入，未改任何一行。
-GUI 請見 rig/ui/，對外入口請見 rig/__init__.py。
-"""
 from ._boot import *  # noqa: F401,F403
+from ._clipboard import _copyToClipboardF
+from ._ui_exports import GUI_MODULES as _guiModules
 from .core_data import readNotesF, writeNotesF  # noqa: F401
-from .. import th_theme as _th_theme  # 主題 QSS 在 thRigToolsFiles/th_theme.py（不 import maya）
-
-# ————————————————————————————————————————————————————————————————————————————————
-# Language：集中式 i18n 在 thRigToolsFiles/i18n（由 _boot 星號匯入 ThI18n/tr/bindText）
-
-# ————————————————————————————————————————————————————————————————————————————————
-# QSS
-
-class ThUiConfig:
-    """
-    GUI 設定類別。
-    包含 GUI 大小、QSS 設定的功能。
-    """
-
-    pxSize = 1
-
-    # 屬性列標籤（ThUiFieldLabel）的預設欄寬；實際像素＝此值 * pxSize。
-    # 表單式版面（ThUiFormLayout）由 Qt 依最寬標籤自動決定，這裡只管手排的列。
-    fieldLabelWidth = 56
-
-    @classmethod
-    def setPxSizeF(cls, pxSize=1):
-        """設定像素大小"""
-        cls.pxSize = pxSize
-
-    #: 新元件的尺寸一律走這裡：值＝UI Size 1 的設計 px，回傳目前倍率的整數 px。
-    #: ``pxSize = 1`` 時與原值相同，版面逐像素不變。
-    @classmethod
-    def pxF(cls, value):
-        return int(round(float(value) * cls.pxSize))
-
-    @classmethod
-    def getQss(cls):
-        # 外觀只有一份：thRigToolsFiles/files/style/th_theme.qss（縮放倍率 1）。
-        # 原本這 15 KB 的 f-string 原封搬過去，這裡只依全域 pxSize 換算。
-        return _th_theme.build(ThUiConfig.pxSize)
-
-    @classmethod
-    def getPalette(cls):
-        """深色主題的 QPalette（給 QSS 蓋不到的原生控件）。"""
-        return _th_theme.palette()
-
-    @classmethod
-    def applyThemeF(cls, widget):
-        """把 QSS ＋ QPalette 套到自建視窗；不要傳 None（Maya 共用 QApplication）。"""
-        _th_theme.apply(widget, cls.pxSize)
-        return widget
-
 
 # ————————————————————————————————————————————————————————————————————————————————
 # Function
@@ -956,8 +908,7 @@ if notExistsList:
     print(text)
     print('-' * 40 + '  Python  ' + '-' * 40)
     #
-    cb = QtWidgets.QApplication.clipboard()
-    cb.setText(text)
+    _copyToClipboardF(text)
 
 
 def thIntegrationListF(list1, list2, quantity):
@@ -3512,8 +3463,7 @@ cmds.select(list(doDataDict.keys()), r=True)
         print(text)
         print('-' * 40 + '  Python  ' + '-' * 40)
         #
-        cb = QtWidgets.QApplication.clipboard()
-        cb.setText(text)
+        _copyToClipboardF(text)
 
 
 class ThPrintSetAttrData:
@@ -3558,8 +3508,7 @@ cmds.select([n.split('.')[0] for n in doDataDict.keys()], r=True)
         print(text)
         print('-' * 40 + '  Python  ' + '-' * 40)
         #
-        cb = QtWidgets.QApplication.clipboard()
-        cb.setText(text)
+        _copyToClipboardF(text)
 
 
 # ————————————————————————————————————————————————————————————————————————————————
@@ -4716,39 +4665,11 @@ class ThCurveCreateJoint:
 
 
 
-# ————————————————————————————————————————————————————————————————————————————————
-# main
-
-def thGetParentMainWindowF():
-    """獲取主要框架名稱"""
-    pointer = omui.MQtUtil.mainWindow()
-    return wrapInstance(int(pointer), QtWidgets.QMainWindow)
+def _getLegacyCoreExportF(name):
+    """相容舊腳本對 core 中 UI 別名的顯式取用。"""
+    if name in _guiModules:
+        return getattr(_importModule(_guiModules[name], __package__), name)
+    raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
 
 
-class ThInitUi:
-    preferences = {}  # 給預設值，避免未定義
-
-    @classmethod
-    def _loadPreferencesF(cls):
-        path = thGetResourcePathF('files', 'json', 'preferences.json')
-        if os.path.isfile(path):
-            with open(path, 'r', encoding='utf-8') as file:
-                cls.preferences = json.load(file)
-        else:
-            # 處理找不到檔案的情況，例如給預設值
-            cls.preferences = {'UI Size': 1, 'Lang': 'zh_TW'}
-
-    @classmethod
-    def initDataF(cls):
-        # 加載字形
-        QtGui.QFontDatabase.addApplicationFont(
-            thGetResourcePathF('files', 'font', 'NotoSansTC-VF.ttf'))
-        # 加載偏好設定
-        cls._loadPreferencesF()
-        # 設定 UI 大小
-        ThUiConfig.setPxSizeF(cls.preferences['UI Size'])
-        # 設定語言（啟動時不重寫偏好檔；偏好設定 UI 切換時才會 persist）
-        ThI18n.instance().setLanguage(cls.preferences['Lang'], persist=False)
-
-
-
+__getattr__ = _getLegacyCoreExportF

@@ -1,6 +1,6 @@
 # -*- coding:utf-8 -*-
 """套件直接執行的入口（原 rig.py 的 test 段）。"""
-from . import *  # noqa: F401,F403
+from . import ThInitUi, ThUiMain, cmds
 
 # ————————————————————————————————————————————————————————————————————————————————
 # test

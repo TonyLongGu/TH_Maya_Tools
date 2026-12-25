@@ -4,11 +4,10 @@
 原 rig.py 的 GUI 段原封搬入，未改任何一行。
 """
 from .._boot import *  # noqa: F401,F403
+from .._host_ui import *  # noqa: F401,F403
 from ..core import *  # noqa: F401,F403
 from .widgets import *  # noqa: F401,F403  # 基底類別 ThUiToolBox
-from .toolboxes_1 import *  # noqa: F401,F403  # 前一段的基底類別
-from .toolboxes_2 import *  # noqa: F401,F403  # 前一段的基底類別
-from .toolboxes_3 import *  # noqa: F401,F403  # 前一段的基底類別
+from .toolboxes_3 import ThUiCtrlColor
 
 class ThUiToolBoxIkElasticity(ThUiToolBox):
     def __init__(self, parent=None, check=False):

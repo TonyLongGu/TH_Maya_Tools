@@ -21,23 +21,13 @@ from .catalog import (
     normalizeLanguageF,
 )
 from .service import ThI18n, tr
-from .binding import (
-    bindText,
-    setKeyText,
-    bindCallback,
-    unbindWidget,
-    clearBindingsF,
-    addTrItem,
-    addLabelItem,
-    isTrKeyF,
-    setItemKeyText,
-    registerTrWidget,
-    thTrWidgetF,
-    thTrLabelF,
-    thTrGroupBoxF,
-    thTrCheckBoxF,
-    thTrRadioButtonF,
-    thTrListItemF,
+from importlib import import_module as _import_module
+
+_BINDING_NAMES = (
+    'bindText', 'setKeyText', 'bindCallback', 'unbindWidget', 'clearBindingsF',
+    'addTrItem', 'addLabelItem', 'isTrKeyF', 'setItemKeyText', 'registerTrWidget',
+    'thTrWidgetF', 'thTrLabelF', 'thTrGroupBoxF', 'thTrCheckBoxF',
+    'thTrRadioButtonF', 'thTrListItemF',
 )
 
 __all__ = [
@@ -50,20 +40,15 @@ __all__ = [
     'extractPlaceholdersF',
     'validateCatalogsF',
     'normalizeLanguageF',
-    'bindText',
-    'setKeyText',
-    'bindCallback',
-    'unbindWidget',
-    'clearBindingsF',
-    'addTrItem',
-    'addLabelItem',
-    'isTrKeyF',
-    'setItemKeyText',
-    'registerTrWidget',
-    'thTrWidgetF',
-    'thTrLabelF',
-    'thTrGroupBoxF',
-    'thTrCheckBoxF',
-    'thTrRadioButtonF',
-    'thTrListItemF',
+    *_BINDING_NAMES,
 ]
+
+
+def __getattr__(name):
+    if name in _BINDING_NAMES:
+        return getattr(_import_module('.binding', __name__), name)
+    raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
+
+
+def __dir__():
+    return sorted(set(globals()) | set(__all__))

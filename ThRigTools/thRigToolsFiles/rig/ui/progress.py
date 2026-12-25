@@ -1,24 +1,26 @@
 # -*- coding:utf-8 -*-
-"""ThUiProgressBar（原 rig.py「GUI (通用性)」段的一員）
+"""舊進度窗與核心進度介面的 Maya GUI 轉接。"""
+from contextlib import contextmanager, suppress
+from types import SimpleNamespace
 
-原 rig.py 的 GUI 段原封搬入，未改任何一行。
-單獨成檔：它在方法內引用 ThUiMain.instanceCls，避免 widgets 與 main 互相 import。
-"""
 from .._boot import *  # noqa: F401,F403
-from ..core import *  # noqa: F401,F403
-from .widgets import *  # noqa: F401,F403
+from .._host_ui import *  # noqa: F401,F403
+from .._host_ui import _activeMainClassF
+from .widgets import ThUiFormLayout
 
 class ThUiProgressBar(QtWidgets.QDialog):
     """進度條"""
 
     def __init__(self, size, parent=None):
-        self.mainProgressBar = getattr(ThUiMain.instanceCls, 'progressBar', None)
-        self._updateMainProgress(0)
         # 處理動態父級視窗
         if parent is None:
             parent = thGetParentMainWindowF()
         #
         super().__init__(parent)
+        mainWindow = getattr(_activeMainClassF(), 'instanceCls', None)
+        self.mainProgressBar = getattr(mainWindow, 'progressBar', None)
+        self._finished = False
+        self._updateMainProgress(0)
         #
         self.setWindowTitle('Progress')
         #
@@ -42,15 +44,34 @@ class ThUiProgressBar(QtWidgets.QDialog):
         QtWidgets.QApplication.processEvents()
 
     def show(self):
-        if not getattr(ThUiMain.instanceCls, 'progressBar', None):
+        if self.mainProgressBar is None:
             super().show()
 
     def _updateMainProgress(self, val):
-        if self.mainProgressBar:
+        if self.mainProgressBar is not None:
             try:
-                self.mainProgressBar.setValue(int(val))
-            except Exception:
+                bar = self.mainProgressBar
+                bar.setValue(int(val))
+                timer = getattr(bar, '_thResetTimer', None)
+                if timer is not None:
+                    timer.stop()
+            except RuntimeError:
                 self.mainProgressBar = None
+
+    def _finishF(self, completed):
+        if self._finished:
+            return
+        self._finished = True
+        self._updateMainProgress(100 if completed else 0)
+        bar = self.mainProgressBar
+        if completed and bar is not None:
+            timer = getattr(bar, '_thResetTimer', None)
+            if timer is None:
+                timer = QtCore.QTimer(bar)
+                timer.setSingleShot(True)
+                timer.timeout.connect(partial(bar.setValue, 0))
+                bar._thResetTimer = timer
+            timer.start(600)
 
     def addProgressF(self, size):
         fIndex = -1
@@ -100,15 +121,27 @@ class ThUiProgressBar(QtWidgets.QDialog):
         QtWidgets.QApplication.processEvents()
 
     def close(self):
-        if self.mainProgressBar:
-            self._updateMainProgress(100)
-            QtCore.QTimer.singleShot(600, lambda: self._updateMainProgress(0))
+        self._finishF(True)
         super().close()
 
     def closeEvent(self, event):
-        if self.mainProgressBar:
-            self._updateMainProgress(100)
-            QtCore.QTimer.singleShot(600, lambda: self._updateMainProgress(0))
+        self._finishF(True)
         time.sleep(.2)  # 這行會執行
         super().closeEvent(event)
+
+
+@contextmanager
+def _presentProgressF(size):
+    dialog = ThUiProgressBar(size)
+    try:
+        dialog.show()
+        yield SimpleNamespace(start=dialog.setStratF, step=dialog.setFrameF)
+    except BaseException:
+        with suppress(RuntimeError):
+            dialog._finishF(False)
+        raise
+    finally:
+        with suppress(RuntimeError):
+            dialog.close()
+            dialog.deleteLater()
 

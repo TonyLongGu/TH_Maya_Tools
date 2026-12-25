@@ -1,6 +1,7 @@
 # -*- coding:utf-8 -*-
 """rig skin：ThSimplifyPolyDoSkin／ThCoordinateCreateMeshLocal／ThModifyJointQuantity／ThCoordinateCreateMesh／ThCreateChPoly／ThEditSkinWeightSmooth／ThJointAxialToWorld／ThTransformDisplay／ThSelectTypeObject／ThSoftToSkin／ThReconstructionParentOld／ThReconstructionParent／ThSelectWeightVtx／ThLockJointWeight／ThCopySkinAndWeight（階段 2 批次搬移，原文逐位元搬入）。"""
 from .core import *  # noqa: F401,F403
+from ._progress_api import _progressOperationF
 
 
 class ThSimplifyPolyDoSkin:
@@ -536,19 +537,17 @@ class ThSoftToSkin:
         componentFn = om2.MFnSingleIndexedComponent(component)
         # 使用進度條
         size = componentFn.getCompleteData()
-        progressBar = ThUiProgressBar(1)
-        progressBar.show()
-        progressBar.setStratF(0, 'Vertex', size)
-        # 設置權重
-        for i in range(0, size):
-            progressBar.setFrameF(0)
-            weight = componentFn.weight(i)
-            v = componentFn.element(i)
-            w = weight.influence
-            #
-            vtx = '{}.vtx[{}]'.format(self.mesh, v)
-            cmds.skinPercent(skinNode, vtx, tv=[joint, w])
-        progressBar.close()
+        with _progressOperationF(1) as progress:
+            progress.start(0, 'Vertex', size)
+            # 設置權重
+            for i in range(0, size):
+                progress.step(0)
+                weight = componentFn.weight(i)
+                v = componentFn.element(i)
+                w = weight.influence
+                #
+                vtx = '{}.vtx[{}]'.format(self.mesh, v)
+                cmds.skinPercent(skinNode, vtx, tv=[joint, w])
 
     def _setOm2F(self, joint):
         richSel = om2.MGlobal.getRichSelection()

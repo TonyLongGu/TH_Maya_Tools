@@ -4,13 +4,11 @@
 原 rig.py 的 GUI 段原封搬入，未改任何一行。
 """
 from .._boot import *  # noqa: F401,F403
+from .._host_ui import *  # noqa: F401,F403
+from .._host_ui import _withUiProgressF
 from ..core import *  # noqa: F401,F403
 from .widgets import *  # noqa: F401,F403  # 基底類別 ThUiToolBox
-from .toolboxes_1 import *  # noqa: F401,F403  # 前一段的基底類別
-from .toolboxes_2 import *  # noqa: F401,F403  # 前一段的基底類別
-from .toolboxes_3 import *  # noqa: F401,F403  # 前一段的基底類別
-from .toolboxes_4 import *  # noqa: F401,F403  # 前一段的基底類別
-from .toolboxes_5 import *  # noqa: F401,F403  # 前一段的基底類別
+from .toolboxes_3 import ThUiBsFunc
 
 class ThUiToolBoxDefToSkin(ThUiToolBox):
     def __init__(self, parent=None, check=False):
@@ -1441,7 +1439,7 @@ class ThUiToolBoxArkitCustomFace(ThUiToolBox):
         layout1.addWidget(line)
         #
         button = ThUiAppPushButton(tr_key='ui.toolboxes_6.arkit_custom_face.load_animation_file_csv')
-        button.clicked.connect(lambda: ThArkitCustomFace().openArkitFileF())
+        button.clicked.connect(_withUiProgressF(lambda: ThArkitCustomFace().openArkitFileF()))
         layout1.addWidget(button)
 
     @thDoUndoF

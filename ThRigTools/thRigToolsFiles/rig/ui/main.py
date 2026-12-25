@@ -1,6 +1,7 @@
 # -*- coding:utf-8 -*-
 """主視窗外殼、模式面板及共用視窗。"""
 from .._boot import *  # noqa: F401,F403
+from .._host_ui import *  # noqa: F401,F403
 from ..core import *  # noqa: F401,F403
 from .widgets import *  # noqa: F401,F403  # 基底類別 ThUiModifyClassData
 
@@ -344,6 +345,29 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         super().floatingChanged(isFloating)
 
     def commonModeF(self, layout):
+        from .toolboxes_1 import (
+            ThUiToolBoxCommonBox,
+            ThUiToolBoxSelectSet,
+            ThUiToolBoxSelectType,
+        )
+        from .toolboxes_2 import (
+            ThUiAuthorInformation,
+            ThUiToolBoxListToList,
+            ThUiToolBoxListTool,
+            ThUiToolBoxMirrorTransform,
+            ThUiToolBoxNamespaceSelect,
+            ThUiToolBoxRename,
+            ThUiToolBoxSelectIndex,
+        )
+        from .toolboxes_5 import (
+            ThUiToolBoxRand,
+        )
+        from .toolboxes_6 import (
+            ThUiObjAverager,
+            ThUiToolBoxSelRangeNameObj,
+            ThUiToolBoxTexturePathSwitcher,
+        )
+
         widgetList = []
         # 訊息
         widgetList.append(ThUiAuthorInformation(layout, False))
@@ -383,6 +407,24 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         return widgetList
 
     def skinModeF(self, layout):
+        from .toolboxes_1 import (
+            ThUiToolBoxCommonSkinTools,
+            ThUiToolBoxCopyWeight,
+            ThUiToolBoxSkinJoint,
+            ThUiToolBoxSkinWeight,
+            ThUiToolBoxSmoothWeight,
+            ThUiToolBoxSoftToSkinWeight,
+        )
+        from .toolboxes_2 import (
+            ThUiToolBoxExportSkinWeight,
+            ThUiToolBoxTransferSkinWeight,
+            ThUiToolBoxWeightSpecification,
+        )
+        from .toolboxes_6 import (
+            ThUiToolBoxDefToSkin,
+            ThUiToolBoxEditSelectJointSkinWeight,
+        )
+
         widgetList = []
         # 骨骼工具集
         widgetList.append(ThUiToolBoxCommonSkinTools(layout, True))
@@ -409,6 +451,52 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         return widgetList
 
     def ctrlModeF(self, layout):
+        from .toolboxes_3 import (
+            ThUiToolBoxAnimToDrivenKey,
+            ThUiToolBoxBsToSkinWeight,
+            ThUiToolBoxCtrlBlendShape,
+            ThUiToolBoxCtrlToObject,
+            ThUiToolBoxDrivenKeySys,
+            ThUiToolBoxEditCtrl,
+            ThUiToolBoxHelpTxt,
+            ThUiToolBoxLimitInformation,
+            ThUiToolBoxObjToCtrl,
+            ThUiToolBoxRotateOrder,
+            ThUiToolUiCtrl,
+        )
+        from .toolboxes_4 import (
+            ThUiToolBoxAimCtrl,
+            ThUiToolBoxCurveJoint,
+            ThUiToolBoxDefSoft,
+            ThUiToolBoxFaceRig,
+            ThUiToolBoxFollowCvLoc,
+            ThUiToolBoxFollowOffset,
+            ThUiToolBoxIkElasticity,
+            ThUiToolBoxMouthRig,
+            ThUiToolBoxObjectCurve,
+            ThUiToolBoxReelRig,
+            ThUiToolBoxSequentialStartDual,
+            ThUiToolBoxSequentialStartSingle,
+            ThUiToolBoxWeightToCtrl,
+            ThUiToolBoxWheel,
+        )
+        from .toolboxes_5 import (
+            ThUiToolBoxAffectSystem,
+            ThUiToolBoxEditBlendShape,
+            ThUiToolBoxExtrudeJoint,
+            ThUiToolBoxPtInpObjChangeEx,
+            ThUiToolBoxSkinWeightSetBs,
+            ThUiToolBoxSkinWeightSplitMdl,
+            ThUiToolBoxWrapBs,
+        )
+        from .toolboxes_6 import (
+            ThUiToolBoxBsScaleWeight,
+            ThUiToolBoxEditAdv,
+            ThUiToolBoxLoopValueRangeLimit,
+            ThUiToolBoxModifyPivotBoundingBox,
+            ThUiToolBoxVlSys,
+        )
+
         widgetList = []
         # 編輯控制器
         widgetList.append(ThUiToolBoxEditCtrl(layout, True))
@@ -487,6 +575,24 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         return widgetList
 
     def dynamicModeF(self, layout):
+        from .toolboxes_4 import (
+            ThUiToolBoxDynamicsOutliner,
+        )
+        from .toolboxes_5 import (
+            ThUiToolBoxDynCommon,
+            ThUiToolBoxDynCtrl,
+            ThUiToolBoxFields,
+            ThUiToolBoxShootAttrAnim,
+            ThUiToolBoxSmoothAnimCv,
+        )
+        from .toolboxes_6 import (
+            ThUiLiveLinkFace,
+            ThUiToolBoxAlignAndKey,
+            ThUiToolBoxArkitCustomFace,
+            ThUiToolBoxSmoothIkAnim,
+            ThUiToolBoxSolverDisplay,
+        )
+
         widgetList = []
         # 動畫工具集
         widgetList.append(ThUiToolBoxDynCommon(layout, True))

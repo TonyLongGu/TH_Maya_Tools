@@ -7,47 +7,50 @@
 
 `ThRigTools/thRigToolsFiles/rig.py` 在 2026-11-09（階段1）已拆成 **`rig/` 套件**，
 2026-11-09（階段2）再把 `core.py` 的 92 個 feature 類別拆成 `core_ctrl`／`core_naming`／`core_skin`／
-`core_deform`／`core_anim`／`core_rig` 六個模組，`core.py` 只留 base（108 個 top-level 函數＋
-`ThI18n`／`ThUiConfig`）與 24 個孤兒類。
-對外入口仍是 `thRigToolsFiles.rig`，`from thRigToolsFiles.rig import *` 的公開名稱與拆檔前完全相同。
+`core_deform`／`core_anim`／`core_rig` 六個模組。第四階段將 UI 設定、訊息和進度呈現分到 UI 一側。
+公開入口仍為 `thRigToolsFiles.rig`。指定取用核心名稱時只需核心模組，星號匯入會一併解析既有 UI 匯出。
 
 | 項目 | 拆檔前（單一 rig.py） | 現在 |
 |---|---|---|
-| 檔案數 | 1 | 21 |
-| 總行數 | 31,275 | 31,951 |
-| 單檔最大 | 31,275 | 4,754（core.py） |
-| 類別 | 240 | 239 |
-| 頂層函數 | 112 | 118 |
+| 檔案數 | 1 | 25 |
+| 總行數 | 31,275 | 32,471 |
+| 單檔最大 | 31,275 | 4,675（core.py） |
+| 類別 | 240 | 240 |
+| 頂層函數 | 112 | 130 |
 
-**入口是 `rig/core.py`**（base，4754 行），六個 feature 模組與 `rig/ui/` 在其上。
+共用場景函數在 `rig/core.py`（4675 行），六個 feature 模組沿用既有核心相容層。
 
 ## 檔案總表
 
 | 檔案 | 行數 | 類別 | 函數 | 用途 |
 |---|---|---|---|---|
-| `__init__.py` | 201 | 0 | 0 | 入口  re-export 全部公開名字＋相容層（UI 名字注入 core） |
+| `__init__.py` | 169 | 0 | 2 | 入口  核心相容層及延遲 UI 匯出 |
 | `__main__.py` | 20 | 0 | 0 | __main__ 套件直接執行入口（原 test 段） |
-| `_boot.py` | 183 | 0 | 4 | _boot   匯入區、Maya 版本、TH_TOOLS_FILE_PATH、裝飾器（原 rig.py 1-164 行） |
-| `core.py` | 4754 | 33 | 108 | core    base：108 個頂層函數＋ThUiConfig＋孤兒類（i18n 在 thRigToolsFiles/i18n） |
-| `core_anim.py` | 2233 | 18 | 0 | anim    動畫／ARKit（階段 2 第 5 批，18 類） |
+| `_boot.py` | 92 | 0 | 3 | _boot   Maya 核心匯入、資源路徑、翻譯和 undo |
+| `_clipboard.py` | 1 | 0 | 1 | host     依需要使用 Maya 工作階段的文字剪貼簿 |
+| `_host_ui.py` | 195 | 2 | 5 | ui       Qt、UI 啟動與訊息轉接 |
+| `_progress_api.py` | 1 | 1 | 2 | core    操作範圍的進度介面 |
+| `_ui_exports.py` | 170 | 0 | 0 | 入口  舊 UI 名稱的宣告模組 |
+| `core.py` | 4675 | 31 | 108 | core    場景函數、共用類別與 VL scale |
+| `core_anim.py` | 2228 | 18 | 0 | anim    動畫／ARKit（階段 2 第 5 批，18 類） |
 | `core_ctrl.py` | 445 | 3 | 0 | ctrl    控制器（階段 2 第 1 批，3 類） |
 | `core_data.py` | 35 | 0 | 2 | data    .notes／.nts 共用讀寫層（ast.literal_eval＋repr） |
 | `core_deform.py` | 2201 | 18 | 0 | deform  變形／blendShape（階段 2 第 4 批，18 類） |
-| `core_naming.py` | 1653 | 18 | 0 | naming  命名／權重（階段 2 第 2 批，18 類） |
+| `core_naming.py` | 1865 | 18 | 0 | naming  命名／權重（階段 2 第 2 批，18 類） |
 | `core_rig.py` | 2517 | 20 | 0 | rig     骨架／控制器（階段 2 第 6 批，20 類） |
-| `core_skin.py` | 962 | 15 | 0 | skin    蒙皮／權重（階段 2 第 3 批，15 類） |
-| `ui/__init__.py` | 52 | 0 | 0 | ui      子套件入口：依基底類別順序載入 widgets → toolboxes → main → progress |
-| `ui/main.py` | 693 | 3 | 0 | ui       ThUiMain 主視窗外殼（原「GUI (選擇性)」段開頭） |
-| `ui/progress.py` | 114 | 1 | 0 | ui       ThUiProgressBar（單獨成檔：方法內引用 ThUiMain） |
-| `ui/toolboxes_1.py` | 2479 | 9 | 0 | ui       工具箱分頁 1 |
-| `ui/toolboxes_2.py` | 2284 | 11 | 0 | ui       工具箱分頁 2 |
-| `ui/toolboxes_3.py` | 2451 | 13 | 0 | ui       工具箱分頁 3 |
-| `ui/toolboxes_4.py` | 2550 | 15 | 0 | ui       工具箱分頁 4 |
-| `ui/toolboxes_5.py` | 2322 | 13 | 0 | ui       工具箱分頁 5 |
-| `ui/toolboxes_6.py` | 2383 | 15 | 0 | ui       工具箱分頁 6 |
-| `ui/widgets.py` | 1419 | 34 | 4 | ui       GUI 通用性元件（原「GUI (通用性)」段） |
+| `core_skin.py` | 961 | 15 | 0 | skin    蒙皮／權重（階段 2 第 3 批，15 類） |
+| `ui/__init__.py` | 25 | 0 | 2 | ui      在取用名稱時匯入其宣告模組 |
+| `ui/main.py` | 834 | 3 | 0 | ui       ThUiMain 主視窗外殼（原「GUI (選擇性)」段開頭） |
+| `ui/progress.py` | 147 | 1 | 1 | ui       ThUiProgressBar 與進度呈現轉接 |
+| `ui/toolboxes_1.py` | 2519 | 9 | 0 | ui       工具箱分頁 1 |
+| `ui/toolboxes_2.py` | 2211 | 11 | 0 | ui       工具箱分頁 2 |
+| `ui/toolboxes_3.py` | 2453 | 13 | 0 | ui       工具箱分頁 3 |
+| `ui/toolboxes_4.py` | 2549 | 15 | 0 | ui       工具箱分頁 4 |
+| `ui/toolboxes_5.py` | 2320 | 13 | 0 | ui       工具箱分頁 5 |
+| `ui/toolboxes_6.py` | 2381 | 15 | 0 | ui       工具箱分頁 6 |
+| `ui/widgets.py` | 1457 | 34 | 4 | ui       GUI 通用性元件（原「GUI (通用性)」段） |
 
-命名統計：頂層函數 **118** 個，其中嚴格符合 `th*F` 的 **107** 個（例外 11 個：`thSetRendAttr`、`copyCurveShapeF`、`thGetObjAnimRangeF__old`、6 個 `_thVlScale*` 私有函數）；類別 **239** 個（`ThUi*` 114、非 UI 125）。
+命名統計：頂層函數 **130** 個，其中嚴格符合 `th*F` 的 **107** 個（例外 23 個：`thSetRendAttr`、`copyCurveShapeF`、`thGetObjAnimRangeF__old`、6 個 `_thVlScale*` 私有函數）；類別 **240** 個（`ThUi*` 114、非 UI 126）。
 
 （舊版文件寫「Class 段 126 個非 UI 類別」是錯的：該段實際 **116** 個，126 是全檔非 UI 總數；該 116 類已於階段 2 拆成六個 `core_*` 模組，其中 92 類搬出、24 類孤兒留在 `core.py`。）
 
@@ -55,13 +58,13 @@
 
 | 符號 | 位置 | 說明 |
 |---|---|---|
-| `thGetResourcePathF` | _boot.py:100 | 資源路徑（圖示／字型／.ma／語言檔） |
-| `thGetSysMessageF` | _boot.py:107 | 系統訊息裝飾器，全檔連接數最高（243 邊） |
-| `thDoUndoF` | _boot.py:160 | undo chunk 裝飾器（240 邊） |
-| `ThUiConfig` | core.py:17 | QSS 樣式與 UI 設定資料 |
-| `ThUiMain` | ui/main.py:13 | 主視窗（MayaQWidgetDockableMixin） |
-| `ThUiLogoShow` | ui/main.py:489 | 啟動 logo 視窗，安裝器會一起開 |
-| `ThInitUi` | core.py:4728 | UI 初始化，initDataF() 由安裝器呼叫 |
+| `thGetResourcePathF` | _boot.py:61 | 資源路徑（圖示／字型／.ma／語言檔） |
+| `thGetSysMessageF` | _host_ui.py:141 | 系統訊息裝飾器，全檔連接數最高（243 邊） |
+| `thDoUndoF` | _boot.py:68 | undo chunk 裝飾器（240 邊） |
+| `ThUiConfig` | _host_ui.py:48 | QSS 樣式與 UI 設定資料 |
+| `ThUiMain` | ui/main.py:11 | 主視窗（MayaQWidgetDockableMixin） |
+| `ThUiLogoShow` | ui/main.py:630 | 啟動 logo 視窗，安裝器會一起開 |
+| `ThInitUi` | _host_ui.py:95 | UI 初始化，initDataF() 由安裝器呼叫 |
 | `ThUiProgressBar` | ui/progress.py:11 | 進度條，Class 段有 6 處呼叫 |
 
 ## 常用指令
@@ -75,191 +78,233 @@ mayapy docs\tools\th_rig_index.py                         # 重算索引（路�
 
 行號為 `def`／`class` 那行；方法（縮排的 def）不列，用名稱 grep 即可。
 
-### `_boot.py`（183 行）
+### `__init__.py`（169 行）
 
-_boot   匯入區、Maya 版本、TH_TOOLS_FILE_PATH、裝飾器（原 rig.py 1-164 行）
-
-| 符號 | 行號 |
-|---|---|
-| `thGetResourcePathF` | 100 |
-| `thGetSysMessageF` | 107 |
-| `thDoUndoF` | 160 |
-| `thNoUndoF` | 170 |
-
-
-### `core.py`（4754 行）
-
-core    base：108 個頂層函數＋ThUiConfig＋孤兒類（i18n 在 thRigToolsFiles/i18n）
+入口  核心相容層及延遲 UI 匯出
 
 | 符號 | 行號 |
 |---|---|
-| `ThUiConfig` | 17 |
-| `thUnlockDefaultNodesF` | 61 |
-| `thSwapPositionsF` | 71 |
-| `thCopyAndConnectAttributesF` | 79 |
-| `thGetSoftSelectWeightDataF` | 140 |
-| `thSortByHierarchyF` | 157 |
-| `thGetFullNamespaceF` | 194 |
-| `thSetRendAttr` | 202 |
-| `thPrintUserScriptNodesF` | 223 |
-| `thFlattenModelToUvF` | 228 |
-| `thClearCgAbBlastPanelOptChangeCallbackF` | 265 |
-| `copyCurveShapeF` | 275 |
-| `thSelectSkinVtxF` | 304 |
-| `thGetSelectedAnimLayerF` | 337 |
-| `thCreateProximityWrapF` | 351 |
-| `thInteractivePlaybackF` | 366 |
-| `thGetObjAnimRangeF__old` | 374 |
-| `thGetObjAnimRangeF` | 401 |
-| `thListToMelF` | 455 |
-| `thGetMainChannelBoxF` | 465 |
-| `thGetVtxDataF` | 476 |
-| `thAttributeExistsF` | 491 |
-| `thAssignNSolverF` | 495 |
-| `thSelCreateNonlinearF` | 502 |
-| `thReAnimAttrAppF` | 517 |
-| `thTimeToFrameF` | 530 |
-| `thBatchSetKeyToFrameF` | 537 |
-| `thAdsorptionAndConstrainF` | 550 |
-| `thDuplicateWithoutChildrenF` | 564 |
-| `thFollowObjAnimF` | 583 |
-| `thFaceToCamF` | 620 |
-| `thPivotToWorldF` | 656 |
-| `thPrintUseNucleusF` | 662 |
-| `thDeleteNotNucleusF` | 677 |
-| `thSetPaintWeightFreeF` | 689 |
-| `thFilterNameListF` | 696 |
-| `thGetPolyUvPosF` | 710 |
-| `thPlayBlastF` | 723 |
-| `thFilterTransformMoveF` | 729 |
-| `thBatchSetKeyF` | 748 |
-| `thAverageDataF` | 760 |
-| `thScaleValueRangeF` | 775 |
-| `thFindVtxSameF` | 782 |
-| `thFindLayerObjF` | 793 |
-| `thFindJointConnectMeshF` | 800 |
-| `thFindSkinJointF` | 833 |
-| `thFindSkinNodeF` | 847 |
-| `thFindBlendShapeNodeF` | 873 |
-| `thKeyTangentModeF` | 909 |
-| `thSwitchJointScaleAttrF` | 916 |
-| `thResetBindPoseF` | 925 |
-| `thFromPythonPrintSelectF` | 933 |
-| `thIntegrationListF` | 963 |
-| `thDeleteRepeatMaterialF` | 977 |
-| `thSelectAnimLayerF` | 1011 |
-| `thVertexCreateLocF` | 1024 |
-| `thDisconnectHairNucleusF` | 1084 |
-| `thBatchOffsetF` | 1103 |
-| `thCopyAndAlignF` | 1145 |
-| `thEditPivotF` | 1157 |
-| `thVtxJointF` | 1166 |
-| `thCreateTxtF` | 1175 |
-| `thSetShapeAttrF` | 1214 |
-| `thDataTransferF` | 1230 |
-| `thDeleteDrivenKeyF` | 1268 |
-| `thDynOutlinerF` | 1280 |
-| `thFieldTurbulenceF` | 1334 |
-| `thGrpParentF` | 1366 |
-| `thCvToFollowLocF` | 1397 |
-| `thSetNoAniF` | 1437 |
-| `thDelNamespaceF` | 1455 |
-| `thDelUnknownF` | 1471 |
-| `thRandDataF` | 1481 |
-| `thSoftToClusterF` | 1489 |
-| `thTypeF` | 1509 |
-| `thClearStrF` | 1523 |
-| `thJointDrawStyleF` | 1539 |
-| `thGetMouseCoordinatesF` | 1552 |
-| `thSelectJointVtxF` | 1563 |
-| `thGetMaterialF` | 1576 |
-| `thUseSelMaterialF` | 1611 |
-| `thBatchEnableF` | 1619 |
-| `thOpenPathF` | 1669 |
-| `thBatchRenameF` | 1684 |
-| `thSelCreateJointF` | 1718 |
-| `thMirrorJointF` | 1728 |
-| `thWeightToCtrlF` | 1762 |
-| `thRemoveStrNumF` | 1793 |
-| `thLocatorGrpF` | 1809 |
-| `thObjForObjSkinF` | 1844 |
-| `thDefSineSwirlRigF` | 1852 |
-| `thCtrlDefaultPoseF` | 1879 |
-| `thDeleteConstrainNodeF` | 1893 |
-| `thReplaceCurveShapeF` | 1911 |
-| `thReverseConnectF` | 1931 |
-| `thGetSkinJointF` | 1947 |
-| `thSetCtrlColorF` | 1960 |
-| `thMyControllerF` | 1976 |
-| `thObjectCurveF` | 2120 |
-| `thLockHiddenAttrF` | 2150 |
-| `ThEditNormals` | 2172 |
-| `ThFreeParent` | 2193 |
-| `ThMatrixSetPose` | 2248 |
-| `ThDeformEdit` | 2292 |
-| `ThAttrTypeConverter` | 2326 |
-| `ThVlSysSkinDrivenConstraint` | 2415 |
-| `ThSetDeltaMushWeight` | 2488 |
-| `ThGetObjLayoutVis` | 2529 |
-| `ThSnapVerticesToNearest` | 2659 |
-| `ThCopyPointNormal` | 2736 |
-| `ThSetTestPoseAnim` | 2883 |
-| `ThCreateInBetweenAttr` | 2906 |
-| `ThDefToBlendShape` | 2964 |
-| `thDefToBlendShapeF` | 3265 |
-| `ThJointLayoutGrp` | 3270 |
-| `ThSplitAttrData` | 3285 |
-| `ThDelNoneConGrp` | 3339 |
-| `ThSelectIsTypeCtrl` | 3367 |
-| `ThDuplicateObjConGrpWeight` | 3388 |
-| `ThSwitchSkinAll` | 3410 |
-| `ThSetListAttrDataToSelect` | 3438 |
-| `ThSetHIKAttr` | 3460 |
-| `ThBatchReference` | 3471 |
-| `ThPrintSetMatrixData` | 3484 |
-| `ThPrintSetAttrData` | 3519 |
-| `_thVlScalePointInTriF` | 3569 |
-| `_thVlScaleLiveShapeF` | 3582 |
-| `_thVlScaleVtxSetsF` | 3591 |
-| `_thVlScaleFaceDataF` | 3597 |
-| `_thVlScaleFollicleListF` | 3611 |
-| `_thVlScaleReorderF` | 3630 |
-| `thCreateVlScaleClusterF` | 3653 |
-| `ThAimCtrl` | 3770 |
-| `ThCtrlToObject` | 3966 |
-| `ThMultipleControl` | 4182 |
-| `ThAnimKeyChangeType` | 4230 |
-| `ThSaveObjsAttrData` | 4328 |
-| `ThDistanceSoftLocator` | 4455 |
-| `ThCurveCreateJoint` | 4649 |
-| `thGetParentMainWindowF` | 4722 |
-| `ThInitUi` | 4728 |
+| `_getRigExportF` | 157 |
+| `_rigDirF` | 163 |
 
 
-### `core_anim.py`（2233 行）
+### `_boot.py`（92 行）
+
+_boot   Maya 核心匯入、資源路徑、翻譯和 undo
+
+| 符號 | 行號 |
+|---|---|
+| `thGetResourcePathF` | 61 |
+| `thDoUndoF` | 68 |
+| `thNoUndoF` | 79 |
+
+
+### `_clipboard.py`（1 行）
+
+host     依需要使用 Maya 工作階段的文字剪貼簿
+
+| 符號 | 行號 |
+|---|---|
+| `_copyToClipboardF` | 5 |
+
+
+### `_host_ui.py`（195 行）
+
+ui       Qt、UI 啟動與訊息轉接
+
+| 符號 | 行號 |
+|---|---|
+| `ThUiConfig` | 48 |
+| `thGetParentMainWindowF` | 89 |
+| `ThInitUi` | 95 |
+| `_activeMainClassF` | 121 |
+| `_guiProgressPresenterF` | 126 |
+| `_withUiProgressF` | 132 |
+| `thGetSysMessageF` | 141 |
+
+
+### `_progress_api.py`（1 行）
+
+core    操作範圍的進度介面
+
+| 符號 | 行號 |
+|---|---|
+| `_NoProgress` | 7 |
+| `_useProgressF` | 20 |
+| `_progressOperationF` | 29 |
+
+
+### `core.py`（4675 行）
+
+core    場景函數、共用類別與 VL scale
+
+| 符號 | 行號 |
+|---|---|
+| `thUnlockDefaultNodesF` | 13 |
+| `thSwapPositionsF` | 23 |
+| `thCopyAndConnectAttributesF` | 31 |
+| `thGetSoftSelectWeightDataF` | 92 |
+| `thSortByHierarchyF` | 109 |
+| `thGetFullNamespaceF` | 146 |
+| `thSetRendAttr` | 154 |
+| `thPrintUserScriptNodesF` | 175 |
+| `thFlattenModelToUvF` | 180 |
+| `thClearCgAbBlastPanelOptChangeCallbackF` | 217 |
+| `copyCurveShapeF` | 227 |
+| `thSelectSkinVtxF` | 256 |
+| `thGetSelectedAnimLayerF` | 289 |
+| `thCreateProximityWrapF` | 303 |
+| `thInteractivePlaybackF` | 318 |
+| `thGetObjAnimRangeF__old` | 326 |
+| `thGetObjAnimRangeF` | 353 |
+| `thListToMelF` | 407 |
+| `thGetMainChannelBoxF` | 417 |
+| `thGetVtxDataF` | 428 |
+| `thAttributeExistsF` | 443 |
+| `thAssignNSolverF` | 447 |
+| `thSelCreateNonlinearF` | 454 |
+| `thReAnimAttrAppF` | 469 |
+| `thTimeToFrameF` | 482 |
+| `thBatchSetKeyToFrameF` | 489 |
+| `thAdsorptionAndConstrainF` | 502 |
+| `thDuplicateWithoutChildrenF` | 516 |
+| `thFollowObjAnimF` | 535 |
+| `thFaceToCamF` | 572 |
+| `thPivotToWorldF` | 608 |
+| `thPrintUseNucleusF` | 614 |
+| `thDeleteNotNucleusF` | 629 |
+| `thSetPaintWeightFreeF` | 641 |
+| `thFilterNameListF` | 648 |
+| `thGetPolyUvPosF` | 662 |
+| `thPlayBlastF` | 675 |
+| `thFilterTransformMoveF` | 681 |
+| `thBatchSetKeyF` | 700 |
+| `thAverageDataF` | 712 |
+| `thScaleValueRangeF` | 727 |
+| `thFindVtxSameF` | 734 |
+| `thFindLayerObjF` | 745 |
+| `thFindJointConnectMeshF` | 752 |
+| `thFindSkinJointF` | 785 |
+| `thFindSkinNodeF` | 799 |
+| `thFindBlendShapeNodeF` | 825 |
+| `thKeyTangentModeF` | 861 |
+| `thSwitchJointScaleAttrF` | 868 |
+| `thResetBindPoseF` | 877 |
+| `thFromPythonPrintSelectF` | 885 |
+| `thIntegrationListF` | 914 |
+| `thDeleteRepeatMaterialF` | 928 |
+| `thSelectAnimLayerF` | 962 |
+| `thVertexCreateLocF` | 975 |
+| `thDisconnectHairNucleusF` | 1035 |
+| `thBatchOffsetF` | 1054 |
+| `thCopyAndAlignF` | 1096 |
+| `thEditPivotF` | 1108 |
+| `thVtxJointF` | 1117 |
+| `thCreateTxtF` | 1126 |
+| `thSetShapeAttrF` | 1165 |
+| `thDataTransferF` | 1181 |
+| `thDeleteDrivenKeyF` | 1219 |
+| `thDynOutlinerF` | 1231 |
+| `thFieldTurbulenceF` | 1285 |
+| `thGrpParentF` | 1317 |
+| `thCvToFollowLocF` | 1348 |
+| `thSetNoAniF` | 1388 |
+| `thDelNamespaceF` | 1406 |
+| `thDelUnknownF` | 1422 |
+| `thRandDataF` | 1432 |
+| `thSoftToClusterF` | 1440 |
+| `thTypeF` | 1460 |
+| `thClearStrF` | 1474 |
+| `thJointDrawStyleF` | 1490 |
+| `thGetMouseCoordinatesF` | 1503 |
+| `thSelectJointVtxF` | 1514 |
+| `thGetMaterialF` | 1527 |
+| `thUseSelMaterialF` | 1562 |
+| `thBatchEnableF` | 1570 |
+| `thOpenPathF` | 1620 |
+| `thBatchRenameF` | 1635 |
+| `thSelCreateJointF` | 1669 |
+| `thMirrorJointF` | 1679 |
+| `thWeightToCtrlF` | 1713 |
+| `thRemoveStrNumF` | 1744 |
+| `thLocatorGrpF` | 1760 |
+| `thObjForObjSkinF` | 1795 |
+| `thDefSineSwirlRigF` | 1803 |
+| `thCtrlDefaultPoseF` | 1830 |
+| `thDeleteConstrainNodeF` | 1844 |
+| `thReplaceCurveShapeF` | 1862 |
+| `thReverseConnectF` | 1882 |
+| `thGetSkinJointF` | 1898 |
+| `thSetCtrlColorF` | 1911 |
+| `thMyControllerF` | 1927 |
+| `thObjectCurveF` | 2071 |
+| `thLockHiddenAttrF` | 2101 |
+| `ThEditNormals` | 2123 |
+| `ThFreeParent` | 2144 |
+| `ThMatrixSetPose` | 2199 |
+| `ThDeformEdit` | 2243 |
+| `ThAttrTypeConverter` | 2277 |
+| `ThVlSysSkinDrivenConstraint` | 2366 |
+| `ThSetDeltaMushWeight` | 2439 |
+| `ThGetObjLayoutVis` | 2480 |
+| `ThSnapVerticesToNearest` | 2610 |
+| `ThCopyPointNormal` | 2687 |
+| `ThSetTestPoseAnim` | 2834 |
+| `ThCreateInBetweenAttr` | 2857 |
+| `ThDefToBlendShape` | 2915 |
+| `thDefToBlendShapeF` | 3216 |
+| `ThJointLayoutGrp` | 3221 |
+| `ThSplitAttrData` | 3236 |
+| `ThDelNoneConGrp` | 3290 |
+| `ThSelectIsTypeCtrl` | 3318 |
+| `ThDuplicateObjConGrpWeight` | 3339 |
+| `ThSwitchSkinAll` | 3361 |
+| `ThSetListAttrDataToSelect` | 3389 |
+| `ThSetHIKAttr` | 3411 |
+| `ThBatchReference` | 3422 |
+| `ThPrintSetMatrixData` | 3435 |
+| `ThPrintSetAttrData` | 3469 |
+| `_thVlScalePointInTriF` | 3518 |
+| `_thVlScaleLiveShapeF` | 3531 |
+| `_thVlScaleVtxSetsF` | 3540 |
+| `_thVlScaleFaceDataF` | 3546 |
+| `_thVlScaleFollicleListF` | 3560 |
+| `_thVlScaleReorderF` | 3579 |
+| `thCreateVlScaleClusterF` | 3602 |
+| `ThAimCtrl` | 3719 |
+| `ThCtrlToObject` | 3915 |
+| `ThMultipleControl` | 4131 |
+| `ThAnimKeyChangeType` | 4179 |
+| `ThSaveObjsAttrData` | 4277 |
+| `ThDistanceSoftLocator` | 4404 |
+| `ThCurveCreateJoint` | 4598 |
+| `_getLegacyCoreExportF` | 4668 |
+
+
+### `core_anim.py`（2228 行）
 
 anim    動畫／ARKit（階段 2 第 5 批，18 類）
 
 | 符號 | 行號 |
 |---|---|
-| `ThTexturePathSwitcher` | 12 |
-| `ThObjAverager` | 73 |
-| `ThLiveLinkFaceData` | 111 |
-| `ThLiveLinkFace` | 338 |
-| `ThEditArkit` | 834 |
-| `ThEditArkitAnimation` | 879 |
-| `ThArkitCustomFace` | 1057 |
-| `ThSmoothIkAnim` | 1368 |
-| `ThModifyPivotBoundingBox` | 1542 |
-| `ThResetBlendShape` | 1554 |
-| `ThGrpSaveData` | 1625 |
-| `ThEditSelectJointSkinWeight` | 1651 |
-| `ThLoopValueRangeLimit` | 1822 |
-| `ThDefToSkin` | 1846 |
-| `ThClearChShapeNode` | 2006 |
-| `ThFrameToTime` | 2034 |
-| `ThDisconnectConnect` | 2065 |
-| `ThRigCreateCtrl` | 2141 |
+| `ThTexturePathSwitcher` | 13 |
+| `ThObjAverager` | 74 |
+| `ThLiveLinkFaceData` | 112 |
+| `ThLiveLinkFace` | 339 |
+| `ThEditArkit` | 835 |
+| `ThEditArkitAnimation` | 880 |
+| `ThArkitCustomFace` | 1058 |
+| `ThSmoothIkAnim` | 1365 |
+| `ThModifyPivotBoundingBox` | 1539 |
+| `ThResetBlendShape` | 1551 |
+| `ThGrpSaveData` | 1622 |
+| `ThEditSelectJointSkinWeight` | 1648 |
+| `ThLoopValueRangeLimit` | 1817 |
+| `ThDefToSkin` | 1841 |
+| `ThClearChShapeNode` | 2001 |
+| `ThFrameToTime` | 2029 |
+| `ThDisconnectConnect` | 2060 |
+| `ThRigCreateCtrl` | 2136 |
 
 
 ### `core_ctrl.py`（445 行）
@@ -289,12 +334,12 @@ deform  變形／blendShape（階段 2 第 4 批，18 類）
 
 | 符號 | 行號 |
 |---|---|
-| `ThAttrLockManager` | 8 |
-| `ThBlendShapeCleaner` | 56 |
-| `ThReSkinAndBs` | 173 |
-| `ThSmoothAnimCv` | 275 |
-| `ThBackMocapRotate` | 337 |
-| `ThPtInpObjChangeEx` | 367 |
+| `ThAttrLockManager` | 9 |
+| `ThBlendShapeCleaner` | 57 |
+| `ThReSkinAndBs` | 174 |
+| `ThSmoothAnimCv` | 276 |
+| `ThBackMocapRotate` | 338 |
+| `ThPtInpObjChangeEx` | 368 |
 | `ThEditBlendShape` | 448 |
 | `ThEditBlendShapeWrap` | 886 |
 | `ThSplitMeshPlane` | 1048 |
@@ -309,30 +354,30 @@ deform  變形／blendShape（階段 2 第 4 批，18 類）
 | `ThRandSelect` | 2187 |
 
 
-### `core_naming.py`（1653 行）
+### `core_naming.py`（1865 行）
 
 naming  命名／權重（階段 2 第 2 批，18 類）
 
 | 符號 | 行號 |
 |---|---|
-| `ThUVComparer` | 8 |
-| `ThObjectSorter` | 66 |
-| `ThSelectCustomizeObj` | 141 |
-| `ThSetToMaterial` | 180 |
-| `ThOffsetConnect` | 251 |
-| `ThConversionMatrix` | 267 |
-| `ThMoveSkinWeightToNewJoint` | 322 |
-| `ThMirrorScaleData` | 349 |
-| `ThRenameExchange` | 651 |
-| `ThRenameClearLen` | 687 |
-| `ThCopyWeightApi` | 704 |
-| `ThCtrlMirrorData` | 1034 |
-| `ThTwoListTools` | 1087 |
-| `ThTwoObjWeightBlend` | 1201 |
-| `ThMoveSkinWeightOm2` | 1372 |
-| `ThMoveSkinWeight` | 1447 |
-| `ThSelectPointIndex` | 1549 |
-| `ThRemoveDuplicateNames` | 1567 |
+| `ThUVComparer` | 17 |
+| `ThObjectSorter` | 75 |
+| `ThSelectCustomizeObj` | 150 |
+| `ThSetToMaterial` | 189 |
+| `ThOffsetConnect` | 260 |
+| `ThConversionMatrix` | 276 |
+| `ThMoveSkinWeightToNewJoint` | 331 |
+| `ThMirrorScaleData` | 358 |
+| `ThRenameExchange` | 660 |
+| `ThRenameClearLen` | 696 |
+| `ThCopyWeightApi` | 713 |
+| `ThCtrlMirrorData` | 1250 |
+| `ThTwoListTools` | 1303 |
+| `ThTwoObjWeightBlend` | 1417 |
+| `ThMoveSkinWeightOm2` | 1586 |
+| `ThMoveSkinWeight` | 1661 |
+| `ThSelectPointIndex` | 1761 |
+| `ThRemoveDuplicateNames` | 1779 |
 
 
 ### `core_rig.py`（2517 行）
@@ -363,67 +408,78 @@ rig     骨架／控制器（階段 2 第 6 批，20 類）
 | `ThVtxLocator` | 2204 |
 
 
-### `core_skin.py`（962 行）
+### `core_skin.py`（961 行）
 
 skin    蒙皮／權重（階段 2 第 3 批，15 類）
 
 | 符號 | 行號 |
 |---|---|
-| `ThSimplifyPolyDoSkin` | 6 |
-| `ThCoordinateCreateMeshLocal` | 104 |
-| `ThModifyJointQuantity` | 158 |
-| `ThCoordinateCreateMesh` | 239 |
-| `ThCreateChPoly` | 251 |
-| `ThEditSkinWeightSmooth` | 305 |
-| `ThJointAxialToWorld` | 346 |
-| `ThTransformDisplay` | 379 |
-| `ThSelectTypeObject` | 399 |
-| `ThSoftToSkin` | 478 |
-| `ThReconstructionParentOld` | 570 |
-| `ThReconstructionParent` | 653 |
-| `ThSelectWeightVtx` | 747 |
-| `ThLockJointWeight` | 793 |
-| `ThCopySkinAndWeight` | 871 |
+| `ThSimplifyPolyDoSkin` | 7 |
+| `ThCoordinateCreateMeshLocal` | 105 |
+| `ThModifyJointQuantity` | 159 |
+| `ThCoordinateCreateMesh` | 240 |
+| `ThCreateChPoly` | 252 |
+| `ThEditSkinWeightSmooth` | 306 |
+| `ThJointAxialToWorld` | 347 |
+| `ThTransformDisplay` | 380 |
+| `ThSelectTypeObject` | 400 |
+| `ThSoftToSkin` | 479 |
+| `ThReconstructionParentOld` | 569 |
+| `ThReconstructionParent` | 652 |
+| `ThSelectWeightVtx` | 746 |
+| `ThLockJointWeight` | 792 |
+| `ThCopySkinAndWeight` | 870 |
 
 
-### `ui/main.py`（693 行）
+### `ui/__init__.py`（25 行）
+
+ui      在取用名稱時匯入其宣告模組
+
+| 符號 | 行號 |
+|---|---|
+| `_getUiExportF` | 12 |
+| `_uiDirF` | 20 |
+
+
+### `ui/main.py`（834 行）
 
 ui       ThUiMain 主視窗外殼（原「GUI (選擇性)」段開頭）
 
 | 符號 | 行號 |
 |---|---|
-| `ThUiMain` | 13 |
-| `ThUiLogoShow` | 489 |
-| `ThUiToolBoxDeleteDvKey` | 533 |
+| `ThUiMain` | 11 |
+| `ThUiLogoShow` | 630 |
+| `ThUiToolBoxDeleteDvKey` | 674 |
 
 
-### `ui/progress.py`（114 行）
+### `ui/progress.py`（147 行）
 
-ui       ThUiProgressBar（單獨成檔：方法內引用 ThUiMain）
+ui       ThUiProgressBar 與進度呈現轉接
 
 | 符號 | 行號 |
 |---|---|
 | `ThUiProgressBar` | 11 |
+| `_presentProgressF` | 134 |
 
 
-### `ui/toolboxes_1.py`（2479 行）
+### `ui/toolboxes_1.py`（2519 行）
 
 ui       工具箱分頁 1
 
 | 符號 | 行號 |
 |---|---|
-| `ThUiToolBoxCommonBox` | 10 |
-| `ThUiToolBoxSelectSet` | 410 |
-| `ThUiToolBoxSelectType` | 1028 |
-| `ThUiToolBoxCommonSkinTools` | 1180 |
-| `ThUiToolBoxSkinJoint` | 1516 |
-| `ThUiToolBoxCopyWeight` | 1814 |
-| `ThUiToolBoxSkinWeight` | 1960 |
-| `ThUiToolBoxSmoothWeight` | 2368 |
-| `ThUiToolBoxSoftToSkinWeight` | 2421 |
+| `ThUiToolBoxCommonBox` | 11 |
+| `ThUiToolBoxSelectSet` | 450 |
+| `ThUiToolBoxSelectType` | 1068 |
+| `ThUiToolBoxCommonSkinTools` | 1220 |
+| `ThUiToolBoxSkinJoint` | 1556 |
+| `ThUiToolBoxCopyWeight` | 1854 |
+| `ThUiToolBoxSkinWeight` | 2000 |
+| `ThUiToolBoxSmoothWeight` | 2408 |
+| `ThUiToolBoxSoftToSkinWeight` | 2461 |
 
 
-### `ui/toolboxes_2.py`（2284 行）
+### `ui/toolboxes_2.py`（2211 行）
 
 ui       工具箱分頁 2
 
@@ -431,18 +487,18 @@ ui       工具箱分頁 2
 |---|---|
 | `ThUiToolBoxExportSkinWeight` | 11 |
 | `ThUiAuthorInformation` | 223 |
-| `ThUiToolBoxRename` | 407 |
-| `ThUiToolBoxMirrorTransform` | 680 |
-| `ThUiToolBoxListTool` | 1084 |
-| `ThUiToolBoxListToList` | 1471 |
-| `ThUiToolBoxSelectIndex` | 1683 |
-| `ThUiToolBoxNamespaceSelect` | 1731 |
-| `ThUiToolBoxTransferSkinWeight` | 1910 |
-| `ThUiToolBoxWeightSpecification` | 2109 |
-| `ThUiEditCtrlColorData` | 2276 |
+| `ThUiToolBoxRename` | 334 |
+| `ThUiToolBoxMirrorTransform` | 607 |
+| `ThUiToolBoxListTool` | 1011 |
+| `ThUiToolBoxListToList` | 1398 |
+| `ThUiToolBoxSelectIndex` | 1610 |
+| `ThUiToolBoxNamespaceSelect` | 1658 |
+| `ThUiToolBoxTransferSkinWeight` | 1837 |
+| `ThUiToolBoxWeightSpecification` | 2036 |
+| `ThUiEditCtrlColorData` | 2203 |
 
 
-### `ui/toolboxes_3.py`（2451 行）
+### `ui/toolboxes_3.py`（2453 行）
 
 ui       工具箱分頁 3
 
@@ -460,120 +516,120 @@ ui       工具箱分頁 3
 | `ThUiToolBoxCtrlToObject` | 1183 |
 | `ThUiToolBoxObjToCtrl` | 1527 |
 | `ThUiToolBoxDrivenKeySys` | 1898 |
-| `ThUiToolBoxAnimToDrivenKey` | 2376 |
+| `ThUiToolBoxAnimToDrivenKey` | 2378 |
 
 
-### `ui/toolboxes_4.py`（2550 行）
+### `ui/toolboxes_4.py`（2549 行）
 
 ui       工具箱分頁 4
 
 | 符號 | 行號 |
 |---|---|
-| `ThUiToolBoxIkElasticity` | 13 |
-| `ThUiToolBoxDefSoft` | 427 |
-| `ThUiToolBoxAimCtrl` | 483 |
-| `ThUiToolBoxSequentialStartDual` | 611 |
-| `ThUiToolBoxSequentialStartSingle` | 800 |
-| `ThUiToolBoxMouthRig` | 1035 |
-| `ThUiToolBoxFaceRig` | 1321 |
-| `ThUiToolBoxReelRig` | 1838 |
-| `ThUiToolBoxObjectCurve` | 1944 |
-| `ThUiToolBoxCurveJoint` | 2013 |
-| `ThUiToolBoxFollowCvLoc` | 2144 |
-| `ThUiToolBoxWeightToCtrl` | 2199 |
-| `ThUiToolBoxWheel` | 2317 |
-| `ThUiToolBoxFollowOffset` | 2393 |
-| `ThUiToolBoxDynamicsOutliner` | 2444 |
+| `ThUiToolBoxIkElasticity` | 12 |
+| `ThUiToolBoxDefSoft` | 426 |
+| `ThUiToolBoxAimCtrl` | 482 |
+| `ThUiToolBoxSequentialStartDual` | 610 |
+| `ThUiToolBoxSequentialStartSingle` | 799 |
+| `ThUiToolBoxMouthRig` | 1034 |
+| `ThUiToolBoxFaceRig` | 1320 |
+| `ThUiToolBoxReelRig` | 1837 |
+| `ThUiToolBoxObjectCurve` | 1943 |
+| `ThUiToolBoxCurveJoint` | 2012 |
+| `ThUiToolBoxFollowCvLoc` | 2143 |
+| `ThUiToolBoxWeightToCtrl` | 2198 |
+| `ThUiToolBoxWheel` | 2316 |
+| `ThUiToolBoxFollowOffset` | 2392 |
+| `ThUiToolBoxDynamicsOutliner` | 2443 |
 
 
-### `ui/toolboxes_5.py`（2322 行）
+### `ui/toolboxes_5.py`（2320 行）
 
 ui       工具箱分頁 5
 
 | 符號 | 行號 |
 |---|---|
-| `ThUiToolBoxDynCtrl` | 14 |
-| `ThUiToolBoxRand` | 129 |
-| `ThUiToolBoxEditBlendShape` | 320 |
-| `ThUiToolBoxWrapBs` | 529 |
-| `ThUiToolBoxSkinWeightSetBs` | 737 |
-| `ThUiToolBoxSkinWeightSplitMdl` | 803 |
-| `ThUiToolBoxDynCommon` | 1018 |
-| `ThUiToolBoxFields` | 1139 |
-| `ThUiToolBoxExtrudeJoint` | 1197 |
-| `ThUiToolBoxAffectSystem` | 1582 |
-| `ThUiToolBoxSmoothAnimCv` | 1861 |
-| `ThUiToolBoxShootAttrAnim` | 2043 |
-| `ThUiToolBoxPtInpObjChangeEx` | 2190 |
+| `ThUiToolBoxDynCtrl` | 12 |
+| `ThUiToolBoxRand` | 127 |
+| `ThUiToolBoxEditBlendShape` | 318 |
+| `ThUiToolBoxWrapBs` | 527 |
+| `ThUiToolBoxSkinWeightSetBs` | 735 |
+| `ThUiToolBoxSkinWeightSplitMdl` | 801 |
+| `ThUiToolBoxDynCommon` | 1016 |
+| `ThUiToolBoxFields` | 1137 |
+| `ThUiToolBoxExtrudeJoint` | 1195 |
+| `ThUiToolBoxAffectSystem` | 1580 |
+| `ThUiToolBoxSmoothAnimCv` | 1859 |
+| `ThUiToolBoxShootAttrAnim` | 2041 |
+| `ThUiToolBoxPtInpObjChangeEx` | 2188 |
 
 
-### `ui/toolboxes_6.py`（2383 行）
+### `ui/toolboxes_6.py`（2381 行）
 
 ui       工具箱分頁 6
 
 | 符號 | 行號 |
 |---|---|
-| `ThUiToolBoxDefToSkin` | 15 |
-| `ThUiToolBoxLoopValueRangeLimit` | 276 |
-| `ThUiToolBoxAlignAndKey` | 340 |
-| `ThUiToolBoxSolverDisplay` | 469 |
-| `ThUiToolBoxEditSelectJointSkinWeight` | 611 |
-| `ThUiToolBoxSelRangeNameObj` | 986 |
-| `ThUiToolBoxBsScaleWeight` | 1075 |
-| `ThUiToolBoxModifyPivotBoundingBox` | 1150 |
-| `ThUiToolBoxSmoothIkAnim` | 1206 |
-| `ThUiToolBoxArkitCustomFace` | 1331 |
-| `ThUiLiveLinkFace` | 1476 |
-| `ThUiObjAverager` | 2034 |
-| `ThUiToolBoxTexturePathSwitcher` | 2085 |
-| `ThUiToolBoxEditAdv` | 2183 |
-| `ThUiToolBoxVlSys` | 2309 |
+| `ThUiToolBoxDefToSkin` | 13 |
+| `ThUiToolBoxLoopValueRangeLimit` | 274 |
+| `ThUiToolBoxAlignAndKey` | 338 |
+| `ThUiToolBoxSolverDisplay` | 467 |
+| `ThUiToolBoxEditSelectJointSkinWeight` | 609 |
+| `ThUiToolBoxSelRangeNameObj` | 984 |
+| `ThUiToolBoxBsScaleWeight` | 1073 |
+| `ThUiToolBoxModifyPivotBoundingBox` | 1148 |
+| `ThUiToolBoxSmoothIkAnim` | 1204 |
+| `ThUiToolBoxArkitCustomFace` | 1329 |
+| `ThUiLiveLinkFace` | 1474 |
+| `ThUiObjAverager` | 2032 |
+| `ThUiToolBoxTexturePathSwitcher` | 2083 |
+| `ThUiToolBoxEditAdv` | 2181 |
+| `ThUiToolBoxVlSys` | 2307 |
 
 
-### `ui/widgets.py`（1419 行）
+### `ui/widgets.py`（1457 行）
 
 ui       GUI 通用性元件（原「GUI (通用性)」段）
 
 | 符號 | 行號 |
 |---|---|
-| `ThUiTreeWidget` | 13 |
-| `ThUiPlainTextEdit` | 34 |
-| `ThUiSplitter` | 55 |
-| `ThUiFlowLayout` | 61 |
-| `ThUiSelectFolders` | 126 |
-| `ThUiScrollAreaWithAnimation` | 186 |
-| `ThUiFormLayout` | 285 |
-| `ThUiLabelAnnotation` | 299 |
-| `ThUiFieldLabel` | 313 |
-| `ThCheckButton` | 359 |
-| `ThUiPushButton` | 388 |
-| `ThUiAppPushButton` | 403 |
-| `ThUiFrameGrp` | 478 |
-| `ThUiSeparationLine` | 491 |
-| `thUiSectionF` | 513 |
-| `thUiRowF` | 535 |
-| `thUiButtonF` | 545 |
-| `thUiButtonRowF` | 564 |
-| `ThUiFontComboBox` | 576 |
-| `ThUiListWidget` | 586 |
-| `ThUiDoubleSpinBox` | 622 |
-| `ThUiSpinBox` | 637 |
-| `ThUiComboBox` | 651 |
-| `ThUiSlider` | 688 |
-| `ThUiCheckBox` | 726 |
-| `ThUiRadioButtonBox` | 758 |
-| `ThUiToolBoxTopBtn` | 789 |
-| `ThUiToolBox` | 865 |
-| `ThUiModifyClassData` | 917 |
-| `ThUiOther` | 1046 |
-| `ThUiTimeRangeBox` | 1140 |
-| `ThUiCreateFaceCtrlData` | 1176 |
-| `ThUiCtrlStyleListData` | 1183 |
-| `ThUiLineBox` | 1207 |
-| `ThUiLineBoxList` | 1283 |
-| `ThUiLineBoxAttr` | 1343 |
-| `ThUiLineBoxAttrList` | 1358 |
-| `ThUiLineBoxObjAttr` | 1377 |
+| `ThUiTreeWidget` | 14 |
+| `ThUiPlainTextEdit` | 35 |
+| `ThUiSplitter` | 56 |
+| `ThUiFlowLayout` | 62 |
+| `ThUiSelectFolders` | 127 |
+| `ThUiScrollAreaWithAnimation` | 187 |
+| `ThUiFormLayout` | 286 |
+| `ThUiLabelAnnotation` | 313 |
+| `ThUiFieldLabel` | 335 |
+| `ThCheckButton` | 394 |
+| `ThUiPushButton` | 423 |
+| `ThUiAppPushButton` | 438 |
+| `ThUiFrameGrp` | 513 |
+| `ThUiSeparationLine` | 526 |
+| `thUiSectionF` | 548 |
+| `thUiRowF` | 570 |
+| `thUiButtonF` | 583 |
+| `thUiButtonRowF` | 602 |
+| `ThUiFontComboBox` | 614 |
+| `ThUiListWidget` | 624 |
+| `ThUiDoubleSpinBox` | 660 |
+| `ThUiSpinBox` | 675 |
+| `ThUiComboBox` | 689 |
+| `ThUiSlider` | 726 |
+| `ThUiCheckBox` | 764 |
+| `ThUiRadioButtonBox` | 796 |
+| `ThUiToolBoxTopBtn` | 827 |
+| `ThUiToolBox` | 903 |
+| `ThUiModifyClassData` | 955 |
+| `ThUiOther` | 1084 |
+| `ThUiTimeRangeBox` | 1178 |
+| `ThUiCreateFaceCtrlData` | 1214 |
+| `ThUiCtrlStyleListData` | 1221 |
+| `ThUiLineBox` | 1245 |
+| `ThUiLineBoxList` | 1321 |
+| `ThUiLineBoxAttr` | 1381 |
+| `ThUiLineBoxAttrList` | 1396 |
+| `ThUiLineBoxObjAttr` | 1415 |
 
 ## 產生器
 

@@ -7,6 +7,7 @@
 順序被破壞會在 import 時直接拋 NameError，不是執行到才出錯。
 """
 from .core import *  # noqa: F401,F403
+from ._progress_api import _progressOperationF
 
 
 class ThTexturePathSwitcher:
@@ -1166,44 +1167,42 @@ class ThArkitCustomFace(ThEditArkit):
             if self.data['mesh']:
                 ThEditBlendShape.offEditF()  # 關閉編輯狀態
                 # 使用進度條
-                progressBar = ThUiProgressBar(2)
-                progressBar.show()
-                progressBar.setStratF(0, 'Face', len(ThEditArkit.attrTongueList))
-                for n in ThEditArkit.attrTongueList:  # 循環表情
-                    progressBar.setFrameF(0)
-                    # 設定 pose
-                    for kk, vv in self.data['face'][n].items():  # 控制器, 屬性值列表
-                        for iii, vvv in enumerate(vv):  # id, 屬性值
-                            cmds.setAttr(f"{kk}.{self.data['ctrlAttr'][kk][iii]}", vvv)
-                    # 複製模型
-                    copyMeshList = [cmds.duplicate(x, rr=True)[0] for x in self.data['mesh']]
-                    # 設定 pose 回預設
-                    for kk, vv in self.data['face']['base'].items():  # 控制器, 屬性值列表
-                        for iii, vvv in enumerate(vv):  # id, 屬性值
-                            cmds.setAttr(f"{kk}.{self.data['ctrlAttr'][kk][iii]}", vvv)
-                    progressBar.setStratF(1, 'Mesh', len(self.data['mesh']))
-                    # 創建或修改 BS
-                    for ii, nn in enumerate(self.data['mesh']):
-                        progressBar.setFrameF(1)
-                        bsNodeList = thFindBlendShapeNodeF(nn)  # 找 BS 節點
-                        if bsNodeList:
-                            bsNode = bsNodeList[0]
-                        else:
-                            bsNode = cmds.blendShape(nn, n=f'{nn}BsNode#', automatic=True)[0]  # 創建 BS 節點
-                        #
-                        if cmds.attributeQuery(n, node=bsNode, exists=True):  # 如果屬性已存在
-                            cmds.setAttr(f'{bsNode}.{n}', 1)  # 開啟設定值
-                            bsAttrId = ThEditBlendShape.findIdAttrF(bsNode, n)  # 找屬性對應 ID
-                            cmds.sculptTarget(bsNode, e=True, target=int(bsAttrId[7:-1]))  # 開啟編輯狀態
-                            ThSetMeshPoint().applyF(copyMeshList[ii], nn)  # 頂點數值傳遞
-                            cmds.setAttr(f'{bsNode}.{n}', 0)  # 關閉設定值
-                        else:
-                            ThEditBlendShape.addShapeF([bsNode], 1, 0, n)  # 創建一個新的並開啟編輯狀態
-                            ThSetMeshPoint().applyF(copyMeshList[ii], nn)  # 頂點數值傳遞
-                            cmds.setAttr(f'{bsNode}.{n}', 0)  # 關閉設定值
-                    cmds.delete(copyMeshList)
-                ThEditBlendShape.offEditF()  # 關閉編輯狀態
-                progressBar.close()
+                with _progressOperationF(2) as progress:
+                    progress.start(0, 'Face', len(ThEditArkit.attrTongueList))
+                    for n in ThEditArkit.attrTongueList:  # 循環表情
+                        progress.step(0)
+                        # 設定 pose
+                        for kk, vv in self.data['face'][n].items():  # 控制器, 屬性值列表
+                            for iii, vvv in enumerate(vv):  # id, 屬性值
+                                cmds.setAttr(f"{kk}.{self.data['ctrlAttr'][kk][iii]}", vvv)
+                        # 複製模型
+                        copyMeshList = [cmds.duplicate(x, rr=True)[0] for x in self.data['mesh']]
+                        # 設定 pose 回預設
+                        for kk, vv in self.data['face']['base'].items():  # 控制器, 屬性值列表
+                            for iii, vvv in enumerate(vv):  # id, 屬性值
+                                cmds.setAttr(f"{kk}.{self.data['ctrlAttr'][kk][iii]}", vvv)
+                        progress.start(1, 'Mesh', len(self.data['mesh']))
+                        # 創建或修改 BS
+                        for ii, nn in enumerate(self.data['mesh']):
+                            progress.step(1)
+                            bsNodeList = thFindBlendShapeNodeF(nn)  # 找 BS 節點
+                            if bsNodeList:
+                                bsNode = bsNodeList[0]
+                            else:
+                                bsNode = cmds.blendShape(nn, n=f'{nn}BsNode#', automatic=True)[0]  # 創建 BS 節點
+                            #
+                            if cmds.attributeQuery(n, node=bsNode, exists=True):  # 如果屬性已存在
+                                cmds.setAttr(f'{bsNode}.{n}', 1)  # 開啟設定值
+                                bsAttrId = ThEditBlendShape.findIdAttrF(bsNode, n)  # 找屬性對應 ID
+                                cmds.sculptTarget(bsNode, e=True, target=int(bsAttrId[7:-1]))  # 開啟編輯狀態
+                                ThSetMeshPoint().applyF(copyMeshList[ii], nn)  # 頂點數值傳遞
+                                cmds.setAttr(f'{bsNode}.{n}', 0)  # 關閉設定值
+                            else:
+                                ThEditBlendShape.addShapeF([bsNode], 1, 0, n)  # 創建一個新的並開啟編輯狀態
+                                ThSetMeshPoint().applyF(copyMeshList[ii], nn)  # 頂點數值傳遞
+                                cmds.setAttr(f'{bsNode}.{n}', 0)  # 關閉設定值
+                        cmds.delete(copyMeshList)
+                    ThEditBlendShape.offEditF()  # 關閉編輯狀態
         # 獲取 EX 公式
         exFormat = ''
         for k, v in self.data['ctrlAttr'].items():  # 控制器, [屬性列表]
@@ -1352,17 +1351,15 @@ class ThArkitCustomFace(ThEditArkit):
             arkitIdDict = {x: dataList[0].index('{}{}'.format(x[0].upper(), x[1:])) for x in
                 self.attrTongueList}
             # 使用進度條
-            progressBar = ThUiProgressBar(1)
-            progressBar.show()
-            progressBar.setStratF(0, tr('rig.core.message.progress_time'), len(time[::2]))
-            for i, n in enumerate(time[::2]):  # 時間
-                progressBar.setFrameF(0)
-                for nn in self.attrTongueList:
-                    attr = '{}_ARKIT_ctrl.translateX'.format(nn)
-                    cmds.setKeyframe(
-                        attr, time=n, value=float(dataList[1:][i * 2][arkitIdDict[nn]]),
-                        breakdown=0)
-            progressBar.close()
+            with _progressOperationF(1) as progress:
+                progress.start(0, tr('rig.core.message.progress_time'), len(time[::2]))
+                for i, n in enumerate(time[::2]):  # 時間
+                    progress.step(0)
+                    for nn in self.attrTongueList:
+                        attr = '{}_ARKIT_ctrl.translateX'.format(nn)
+                        cmds.setKeyframe(
+                            attr, time=n, value=float(dataList[1:][i * 2][arkitIdDict[nn]]),
+                            breakdown=0)
 
 
 class ThSmoothIkAnim:
@@ -1655,62 +1652,60 @@ class ThEditSelectJointSkinWeight:
         if cmds.objExists('ThEditSelectJointSkinWeight_data'):
             return
         # 使用進度條
-        progressBar = ThUiProgressBar(1)
-        progressBar.show()
-        progressBar.setStratF(0, '', 5)
-        #
-        self.mesh = mesh
-        self.jointList = [j for j in jointList if cmds.nodeType(j) == 'joint']
-        self.copyWeightMode = copyWeightMode
-        self.skinNode = thFindSkinNodeF([self.mesh])[0]
-        # 添加骨骼列表
-        progressBar.setFrameF(0, tr('rig.core_anim.th_edit_select_joint_skin_weight.add_joints'))
-        self._reJointListF(self.mesh, self.jointList)
-        # 獲取 vtx list
-        progressBar.setFrameF(0, tr('rig.core_anim.th_edit_select_joint_skin_weight.get_vtx_list'))
-        self._getSkinVtxF()
-        # 複製權重模型
-        progressBar.setFrameF(0, tr('rig.core_anim.th_edit_select_joint_skin_weight.copy_weight_mdl'))
-        self._copySkinMeshF()
-        # 複製編輯權重模型
-        progressBar.setFrameF(0, tr('rig.core_anim.th_edit_select_joint_skin_weight.copy_edit_weight_mdl'))
-        self._copyEditSkinMeshF()
-        # hidden
-        try:
-            cmds.hide(self.mesh)
-            cmds.hide(self.newMesh)
-            cmds.showHidden(self.newEditMesh)
-        except:
-            pass
-        # 影藏其他骨骼
-        scJointList = [x for x in cmds.ls(type='joint') if cmds.getAttr(f'{x}.drawStyle') == 0]
-        scJointDrawStyleData = {x: cmds.getAttr(f'{x}.drawStyle') for x in scJointList}
-        doScJointList = list(set(scJointList) - set(self.jointList))
-        for j in doScJointList:
-            cmds.setAttr(f'{j}.drawStyle', 2)
-        # maya 2022 沒辦法設定
-        try:
-            for j in self.jointList:
-                cmds.setAttr(f'{j}.drawStyle', 3)
-        except:
-            pass
-        # save
-        progressBar.setFrameF(0, 'Save')
-        data = {
-            'mesh': self.mesh,
-            'jointList': self.jointList,
-            'newMesh': self.newMesh,
-            'newEditMesh': self.newEditMesh,
-            'doScJointList': doScJointList,
-            'scJointDrawStyleData': scJointDrawStyleData}
-        gsd = ThGrpSaveData('ThEditSelectJointSkinWeight_data')
-        gsd.setF(data)
-        # parent
-        cmds.parent(self.newMesh, self.newEditMesh, 'ThEditSelectJointSkinWeight_data')
-        # select
-        cmds.select(self.newEditMesh, r=True)
-        #
-        progressBar.close()
+        with _progressOperationF(1) as progress:
+            progress.start(0, '', 5)
+            #
+            self.mesh = mesh
+            self.jointList = [j for j in jointList if cmds.nodeType(j) == 'joint']
+            self.copyWeightMode = copyWeightMode
+            self.skinNode = thFindSkinNodeF([self.mesh])[0]
+            # 添加骨骼列表
+            progress.step(0, tr('rig.core_anim.th_edit_select_joint_skin_weight.add_joints'))
+            self._reJointListF(self.mesh, self.jointList)
+            # 獲取 vtx list
+            progress.step(0, tr('rig.core_anim.th_edit_select_joint_skin_weight.get_vtx_list'))
+            self._getSkinVtxF()
+            # 複製權重模型
+            progress.step(0, tr('rig.core_anim.th_edit_select_joint_skin_weight.copy_weight_mdl'))
+            self._copySkinMeshF()
+            # 複製編輯權重模型
+            progress.step(0, tr('rig.core_anim.th_edit_select_joint_skin_weight.copy_edit_weight_mdl'))
+            self._copyEditSkinMeshF()
+            # hidden
+            try:
+                cmds.hide(self.mesh)
+                cmds.hide(self.newMesh)
+                cmds.showHidden(self.newEditMesh)
+            except:
+                pass
+            # 影藏其他骨骼
+            scJointList = [x for x in cmds.ls(type='joint') if cmds.getAttr(f'{x}.drawStyle') == 0]
+            scJointDrawStyleData = {x: cmds.getAttr(f'{x}.drawStyle') for x in scJointList}
+            doScJointList = list(set(scJointList) - set(self.jointList))
+            for j in doScJointList:
+                cmds.setAttr(f'{j}.drawStyle', 2)
+            # maya 2022 沒辦法設定
+            try:
+                for j in self.jointList:
+                    cmds.setAttr(f'{j}.drawStyle', 3)
+            except:
+                pass
+            # save
+            progress.step(0, 'Save')
+            data = {
+                'mesh': self.mesh,
+                'jointList': self.jointList,
+                'newMesh': self.newMesh,
+                'newEditMesh': self.newEditMesh,
+                'doScJointList': doScJointList,
+                'scJointDrawStyleData': scJointDrawStyleData}
+            gsd = ThGrpSaveData('ThEditSelectJointSkinWeight_data')
+            gsd.setF(data)
+            # parent
+            cmds.parent(self.newMesh, self.newEditMesh, 'ThEditSelectJointSkinWeight_data')
+            # select
+            cmds.select(self.newEditMesh, r=True)
+            #
 
     @staticmethod
     def backF():

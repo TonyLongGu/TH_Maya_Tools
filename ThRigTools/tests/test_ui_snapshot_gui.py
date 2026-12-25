@@ -237,6 +237,102 @@ class TestUiSnapshot(unittest.TestCase):
         self.assertFalse(wave._previewTimer.isActive())
         self.assertAlmostEqual(cmds.getAttr(root + '.rotateX'), 11.0)
 
+    def test_embedded_progress_resets_on_error_and_cancels_stale_timer(self):
+        import maya.cmds as cmds
+        from thRigToolsFiles.rig._progress_api import _progressOperationF
+        from thRigToolsFiles.rig.ui.progress import _presentProgressF
+
+        main = self._newMainF()
+        bar = main.progressBar
+        with _presentProgressF(2) as progress:
+            progress.start(0, 'Face', 2)
+            progress.step(0)
+            self.assertEqual(bar.value(), 25)
+            progress.start(1, 'Mesh', 2)
+            progress.step(1)
+            self.assertEqual(bar.value(), 75)
+        self.assertEqual(bar.value(), 100)
+        previousTimer = bar._thResetTimer
+        self.assertTrue(previousTimer.isActive())
+        with self.assertRaisesRegex(RuntimeError, 'operation failed'):
+            with _presentProgressF(1) as progress:
+                self.assertFalse(previousTimer.isActive())
+                progress.start(0, 'Mesh', 2)
+                progress.step(0)
+                self.assertEqual(bar.value(), 50)
+                raise RuntimeError('operation failed')
+        self.assertEqual(bar.value(), 0)
+        self.assertFalse(previousTimer.isActive())
+
+        root = cmds.createNode('transform', name='thProgressUndoProbe#')
+        self.addCleanup(cmds.delete, root)
+
+        @self.rig.thDoUndoF
+        @self.rig.thGetSysMessageF
+        def run_with_undo():
+            with _progressOperationF(1) as progress:
+                progress.start(0, 'Mesh', 2)
+                cmds.setAttr(root + '.translateX', 7)
+                progress.step(0)
+                raise RuntimeError('progress undo probe')
+
+        self.assertIsNone(run_with_undo())
+        self.assertIn('progress undo probe', main.log.toPlainText())
+        self.assertEqual(bar.value(), 0)
+        self.assertEqual(cmds.getAttr(root + '.translateX'), 7)
+        cmds.undo()
+        self.assertEqual(cmds.getAttr(root + '.translateX'), 0)
+
+    def test_standalone_arkit_progress_and_file_dialog_cancel(self):
+        from pathlib import Path
+        import tempfile
+        from unittest import mock
+        import maya.cmds as cmds
+        from thRigToolsFiles.rig import core_anim
+        from thRigToolsFiles.rig._host_ui import _withUiProgressF
+        from thRigToolsFiles.rig.ui.progress import ThUiProgressBar
+
+        rig = self.rig
+        previous = rig.ThUiMain.instanceCls
+        rig.ThUiMain.instanceCls = None
+        self.addCleanup(setattr, rig.ThUiMain, 'instanceCls', previous)
+        rigRoot = cmds.createNode('transform', name='thArkitProgressProbe#')
+        channel = rigRoot + '_ARKIT_ctrl'
+        channel = cmds.createNode('transform', name=channel)
+        self.addCleanup(cmds.delete, [rigRoot, channel])
+        importer = core_anim.ThArkitCustomFace.__new__(core_anim.ThArkitCustomFace)
+        importer.namespace = ''
+        importer.iphoneSys = rigRoot
+        importer.attrTongueList = [rigRoot]
+        openCsv = _withUiProgressF(importer.openArkitFileF)
+        title = rigRoot[0].upper() + rigRoot[1:]
+        with tempfile.TemporaryDirectory() as folder:
+            csvFile = Path(folder) / 'capture.csv'
+            csvFile.write_text(f'Timecode,{title}\n0123456780.0abcd,0.25\n'
+                               '0123456782.0abcd,0.50\n0123456784.0abcd,0.75\n')
+            with mock.patch.object(core_anim.cmds, 'fileDialog2', return_value=[]):
+                with mock.patch.object(ThUiProgressBar, 'show') as show:
+                    self.assertIsNone(openCsv())
+                show.assert_not_called()
+                self.assertFalse(cmds.keyframe(channel, query=True, keyframeCount=True))
+
+            seen = []
+            original = ThUiProgressBar.setFrameF
+
+            def record(widget, index, label=None):
+                seen.append(widget.isVisible())
+                original(widget, index, label)
+
+            with mock.patch.object(core_anim.cmds, 'fileDialog2', return_value=[str(csvFile)]):
+                with mock.patch.object(ThUiProgressBar, 'setFrameF', record):
+                    self.assertIsNone(openCsv())
+            self.assertEqual(seen, [True, True])
+            self.assertEqual(cmds.keyframe(channel, attribute='translateX', query=True, valueChange=True),
+                             [0.25, 0.75])
+        self._flushDeferredF()
+        self.assertFalse(any(isinstance(w, ThUiProgressBar) and w.isVisible()
+                             for w in self.QtWidgets.QApplication.topLevelWidgets()))
+
     def test_all_snapshot_panels_present(self):
         panels = self._panelsF()
         missing = sorted(set(self.snapshot) - set(panels))

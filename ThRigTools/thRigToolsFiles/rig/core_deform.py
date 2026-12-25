@@ -1,6 +1,7 @@
 # -*- coding:utf-8 -*-
 """rig deform：ThAttrLockManager／ThBlendShapeCleaner／ThReSkinAndBs／ThSmoothAnimCv／ThBackMocapRotate／ThPtInpObjChangeEx／ThEditBlendShape／ThEditBlendShapeWrap／ThSplitMeshPlane／ThShootAttrAnim／ThSetMeshPoint／ThSkinSplitBlendShape／ThDynamicsCtrl／ThConnDynNode／ThExtrudeJoint／ThAffectSystemList／ThAffectSystem／ThRandSelect（階段 2 批次搬移，原文逐位元搬入）。"""
 from .core import *  # noqa: F401,F403
+from ._clipboard import _copyToClipboardF
 
 _WRAP_GROUP_NAME = 'ThEditBlendShape_wrapF'
 
@@ -432,8 +433,7 @@ class ThPtInpObjChangeEx:
             sys.stdout.write(ex + '\n')
             sys.stdout.write(newName)
             #
-            cb = QtWidgets.QApplication.clipboard()
-            cb.setText(newName)
+            _copyToClipboardF(newName)
         # ex
         if ifEx:
             cmds.expression(s=ex)

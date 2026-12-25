@@ -3,6 +3,7 @@
 import ast as _ast
 
 from .core import *  # noqa: F401,F403
+from ._progress_api import _progressOperationF
 from ..thSkinWeightFile import (
     expandWeightsToInfluencesF as _expandWeightsToInfluencesF,
     loadWeightFileF as _loadWeightFileF,
@@ -1429,33 +1430,31 @@ class ThTwoObjWeightBlend:
 
     def applyF(self):
         # 使用進度條
-        progressBar = ThUiProgressBar(1)
-        progressBar.show()
-        progressBar.setStratF(0, '', len(self.mainObjList))
-        #
-        for mainObj in self.mainObjList:
-            progressBar.setFrameF(0, mainObj)
-            # 讀取 skin node
-            self.mainSkin = thFindSkinNodeF([mainObj])[0]
-            # 歸一化
-            cmds.skinCluster(self.mainSkin, e=True, fnw=True, normalizeWeights=1)
-            cmds.setAttr(self.mainSkin + '.maintainMaxInfluences', 0)
-            # 添加 joint
-            self._addJointF(mainObj)
-            # 解開 joint lock
-            ThLockJointWeight([mainObj], 'nulock')
-            # 設定權重
-            self._copyRefF(mainObj)
-            if self.om2:
-                self._setWeightOm2F(mainObj)
-            else:
-                self._setWeightMelF()
-            cmds.delete(self.refObjCopy)
-        cmds.select(self.mainObjList, r=True)
-        # 減去最小權重
-        if self.doPruneWeightsArgList:
-            ThCopyWeightApi().clearMinF(self.mainObjList)
-        progressBar.close()
+        with _progressOperationF(1) as progress:
+            progress.start(0, '', len(self.mainObjList))
+            #
+            for mainObj in self.mainObjList:
+                progress.step(0, mainObj)
+                # 讀取 skin node
+                self.mainSkin = thFindSkinNodeF([mainObj])[0]
+                # 歸一化
+                cmds.skinCluster(self.mainSkin, e=True, fnw=True, normalizeWeights=1)
+                cmds.setAttr(self.mainSkin + '.maintainMaxInfluences', 0)
+                # 添加 joint
+                self._addJointF(mainObj)
+                # 解開 joint lock
+                ThLockJointWeight([mainObj], 'nulock')
+                # 設定權重
+                self._copyRefF(mainObj)
+                if self.om2:
+                    self._setWeightOm2F(mainObj)
+                else:
+                    self._setWeightMelF()
+                cmds.delete(self.refObjCopy)
+            cmds.select(self.mainObjList, r=True)
+            # 減去最小權重
+            if self.doPruneWeightsArgList:
+                ThCopyWeightApi().clearMinF(self.mainObjList)
 
     def _setWeightMelF(self):
         for mainJoint in self.mainJointList:
@@ -1723,42 +1722,40 @@ class ThMoveSkinWeight:
             # 新的 joint list 數量與 old joint list 批配
             appList = [self.newJointList[0]] * len(self.oldJointList)
         # 使用進度條
-        progressBar = ThUiProgressBar(3)
-        progressBar.show()
-        progressBar.setStratF(0, 'Joint', len(self.oldJointList))
-        #
-        vtxList = self.objs
-        for i, j in enumerate(self.oldJointList):
-            progressBar.setFrameF(0)
-            if not self.skinNodes:
-                continue
-            # 解開要編輯的 joint
-            cmds.setAttr(appList[i] + '.liw', 0)
-            progressBar.setStratF(1, 'Skin node', len(self.skinNodes))
-            for s in self.skinNodes:
-                progressBar.setFrameF(1)
-                # 如果 ref joint 有 skin node 連接就執行
-                inJoints = cmds.skinCluster(s, q=True, wi=True)
-                if j in inJoints:
-                    # 是否自動尋找 weight vertex
-                    if self.isRange:
-                        cmds.select(cl=True)
-                        cmds.skinCluster(s, e=True, siv=j)
-                        vtxList = cmds.ls(sl=True, fl=True)
-                else:
+        with _progressOperationF(3) as progress:
+            progress.start(0, 'Joint', len(self.oldJointList))
+            #
+            vtxList = self.objs
+            for i, j in enumerate(self.oldJointList):
+                progress.step(0)
+                if not self.skinNodes:
                     continue
-                # 設定權重
-                progressBar.setStratF(2, 'Vertex', len(vtxList))
-                for vtx in vtxList:
-                    progressBar.setFrameF(2)
-                    # 讀取舊頂點權重值
-                    oldWeight = cmds.skinPercent(s, vtx, t=j, q=True)
-                    if oldWeight > 0:
-                        setWeight = oldWeight * self.opacity  # 獲取要傳遞的值
-                        cmds.skinPercent(s, vtx, tv=[j, oldWeight - setWeight])
-            # 鎖定 joint
-            cmds.setAttr(appList[i] + '.liw', 1)
-        progressBar.close()
+                # 解開要編輯的 joint
+                cmds.setAttr(appList[i] + '.liw', 0)
+                progress.start(1, 'Skin node', len(self.skinNodes))
+                for s in self.skinNodes:
+                    progress.step(1)
+                    # 如果 ref joint 有 skin node 連接就執行
+                    inJoints = cmds.skinCluster(s, q=True, wi=True)
+                    if j in inJoints:
+                        # 是否自動尋找 weight vertex
+                        if self.isRange:
+                            cmds.select(cl=True)
+                            cmds.skinCluster(s, e=True, siv=j)
+                            vtxList = cmds.ls(sl=True, fl=True)
+                    else:
+                        continue
+                    # 設定權重
+                    progress.start(2, 'Vertex', len(vtxList))
+                    for vtx in vtxList:
+                        progress.step(2)
+                        # 讀取舊頂點權重值
+                        oldWeight = cmds.skinPercent(s, vtx, t=j, q=True)
+                        if oldWeight > 0:
+                            setWeight = oldWeight * self.opacity  # 獲取要傳遞的值
+                            cmds.skinPercent(s, vtx, tv=[j, oldWeight - setWeight])
+                # 鎖定 joint
+                cmds.setAttr(appList[i] + '.liw', 1)
 
 
 class ThSelectPointIndex:

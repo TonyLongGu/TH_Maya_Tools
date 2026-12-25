@@ -5,6 +5,7 @@
 本檔不含 ThUiProgressBar，它引用 ThUiMain，獨立放在 progress.py。
 """
 from .._boot import *  # noqa: F401,F403
+from .._host_ui import *  # noqa: F401,F403
 from ..core import *  # noqa: F401,F403
 
 # ————————————————————————————————————————————————————————————————————————————————
