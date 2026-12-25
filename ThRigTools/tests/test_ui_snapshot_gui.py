@@ -4,7 +4,8 @@
 基準檔 tests/fixtures/ui_snapshot.json 是 2026-12-12 用 main 在 Maya 2027 GUI
 建 ThUiMain() 後存下來的：每個面板類別名對應 counts（各 widget 類別數量）與
 texts（所有按鈕／勾選框文字，排序）。重構 UI 後只要任何一個面板的 counts 或
-texts 不同，就代表有一個 widget 不見、多出來，或 UI 文字被改掉。
+texts 不同，就代表有一個 widget 不見、多出來，或 UI 文字被改掉。目前先逐一
+點開所有模式，再對照同一份快照。
 
 只在 Maya GUI 跑：mayapy／batch 沒有 QApplication，建 QWidget 會讓
 stand-alone process 直接結束，所以 batch 下 skipTest（不是通過，是這條路徑
@@ -91,6 +92,9 @@ class TestUiSnapshot(unittest.TestCase):
         except Exception:
             pass
         cls.main = cls.rig.ThUiMain()
+        for button in cls.main.findChildren(cls.QtWidgets.QPushButton, 'modeButton'):
+            button.click()
+        cls.main.findChildren(cls.QtWidgets.QPushButton, 'modeButton')[0].click()
 
     @classmethod
     def tearDownClass(cls):
@@ -115,6 +119,123 @@ class TestUiSnapshot(unittest.TestCase):
             if name in self.snapshot and name not in panels:
                 panels[name] = widget
         return panels
+
+    def _newMainF(self):
+        previous = self.rig.ThUiMain.instanceCls
+        main = self.rig.ThUiMain()
+        self.addCleanup(self._flushDeferredF)
+        self.addCleanup(main.deleteLater)
+        self.addCleanup(main.close)
+        self.addCleanup(setattr, self.rig.ThUiMain, 'instanceCls', previous)
+        return main
+
+    def test_modes_build_once_on_demand_and_keep_state(self):
+        rig = self.rig
+        main = self._newMainF()
+        buttons = main.findChildren(self.QtWidgets.QPushButton, 'modeButton')
+        classes = (rig.ThUiToolBoxRename, rig.ThUiToolBoxSkinJoint,
+                   rig.ThUiToolBoxEditCtrl, rig.ThUiToolBoxDynCommon)
+        self.assertEqual(len(buttons), len(classes))
+        svc = rig.ThI18n.instance()
+        self.addCleanup(svc.setLanguage, svc.language(), persist=False)
+        self.assertTrue(svc.setLanguage('en', persist=False))
+        main.cbUi.toggleFuncListF()
+        self.assertTrue(main.cbUi.funcListWidgetBool)
+        fold = main.findChild(self.QtWidgets.QPushButton, 'foldButton')
+        fold.click()
+        self.assertFalse(main.cbUi.funcListWidgetBool)
+        self.assertEqual([bool(main.findChild(panelType)) for panelType in classes],
+                         [True, False, False, False])
+        panels = []
+        for index, (button, panelType) in enumerate(zip(buttons, classes)):
+            button.click()
+            self.assertTrue(button.property('check'))
+            panel = main.findChild(panelType)
+            self.assertIsNotNone(panel)
+            self.assertEqual(panel.topBotton.text(), rig.tr(panel._labelKey))
+            panels.append(panel)
+            for unvisited in classes[index+1:]:
+                self.assertIsNone(main.findChild(unvisited))
+        skin = panels[1]
+        self.assertTrue(skin.check, '遲建的頁面仍預設展開；全域收合回復初始值')
+        skin.mjqQuantity.setValue(9)
+        skin.switchWidgetF(False)
+        buttons[1].click()
+        buttons[0].click()
+        buttons[1].click()
+        self.assertIs(main.findChild(classes[1]), skin)
+        self.assertEqual(skin.mjqQuantity.value(), 9)
+        self.assertFalse(skin.check)
+        fold.click()
+        self.assertTrue(skin.check)
+        for panelType, panel in zip(classes, panels):
+            self.assertEqual(main.findChildren(panelType), [panel])
+        self.assertEqual([widget.isHidden() for widget in panels], [True, False, True, True])
+
+    def test_failed_mode_discards_partial_panels_and_can_retry(self):
+        rig = self.rig
+        main = self._newMainF()
+        buttons = main.findChildren(self.QtWidgets.QPushButton, 'modeButton')
+        original = main._modeBuilders['skin']
+        destroyed = []
+
+        def fail_midway(layout):
+            partialBox = rig.ThUiToolBoxSkinJoint(layout, True)
+            partialBox.destroyed.connect(lambda *_: destroyed.append(True))
+            raise RuntimeError('mode construction probe')
+
+        main._modeBuilders['skin'] = fail_midway
+        # 保留正式 click 路徑，同時捕捉 Qt signal 內傳出的 Python 例外。
+        failures = []
+        oldHook = sys.excepthook
+        sys.excepthook = lambda _type, error, _tb: failures.append(str(error))
+        try:
+            buttons[1].click()
+        finally:
+            sys.excepthook = oldHook
+            main._modeBuilders['skin'] = original
+        self.assertEqual(failures, ['mode construction probe'])
+        self._flushDeferredF()
+        self.assertEqual(destroyed, [True])
+        self.assertTrue(buttons[0].property('check'))
+        self.assertFalse(buttons[1].property('check'))
+        self.assertIsNone(main.findChild(rig.ThUiToolBoxSkinJoint))
+        buttons[1].click()
+        self.assertTrue(buttons[1].property('check'))
+        self.assertEqual(len(main.findChildren(rig.ThUiToolBoxSkinJoint)), 1)
+
+    def test_embedded_preview_stops_on_mode_switch_and_main_close(self):
+        import maya.cmds as cmds
+        from thRigToolsFiles.thTentacleWaveUI import ThUiToolBoxTentacleWave
+
+        main = self._newMainF()
+        main.show(dockable=False)
+        buttons = main.findChildren(self.QtWidgets.QPushButton, 'modeButton')
+        buttons[3].click()
+        self.QtWidgets.QApplication.processEvents()
+        wave = main.findChild(ThUiToolBoxTentacleWave)
+        self.assertTrue(wave.isVisible())
+        root = cmds.createNode('transform', name='thLazyModePreviewProbe#')
+        self.addCleanup(cmds.delete, root)
+
+        def arm_preview():
+            wave._root = root
+            wave._previewBase = {'rotateX': 11.0}
+            cmds.setAttr(root + '.rotateX', 29.0)
+            wave._previewTimer.start(60000)
+
+        arm_preview()
+        buttons[3].click()
+        self.assertTrue(wave._previewTimer.isActive())
+        buttons[0].click()
+        self.assertFalse(wave._previewTimer.isActive())
+        self.assertAlmostEqual(cmds.getAttr(root + '.rotateX'), 11.0)
+        buttons[3].click()
+        self.assertIs(main.findChild(ThUiToolBoxTentacleWave), wave)
+        arm_preview()
+        main.close()
+        self.assertFalse(wave._previewTimer.isActive())
+        self.assertAlmostEqual(cmds.getAttr(root + '.rotateX'), 11.0)
 
     def test_all_snapshot_panels_present(self):
         panels = self._panelsF()

@@ -236,7 +236,7 @@ class _FakeToolRepo(object):
         self._saved_parent = sys.modules.get('thRigToolsFiles', _MISSING)
         self._saved_path = list(sys.path)
         for name in list(sys.modules):
-            if name.startswith('thRigToolsFiles.' + self.tool_id):
+            if name.startswith('thRigToolsFiles.'):
                 self._saved_tool_modules[name] = sys.modules.pop(name)
         parent = types.ModuleType('thRigToolsFiles')
         parent.__path__ = [self.pkg]
@@ -248,7 +248,7 @@ class _FakeToolRepo(object):
 
     def __exit__(self, exc_type, exc, tb):
         for name in list(sys.modules):
-            if name.startswith('thRigToolsFiles.' + self.tool_id):
+            if name.startswith('thRigToolsFiles.'):
                 sys.modules.pop(name, None)
         if self._saved_parent is _MISSING:
             sys.modules.pop('thRigToolsFiles', None)
@@ -713,12 +713,12 @@ class TestDevRunnerHelper(_DevHelperTestBase):
 
         # 模擬 Script Editor 查詢失敗：caller __file__ 是 UI 檔時仍要找到 repo、
         # 正規化去重插入 sys.path（即使 helper 不拿到 helperFile）。
-        uiPath = os.path.join(TH_TOOLS_DIR, 'thRigToolsFiles', 'thTimeFrameConvertUI.py')
+        uiPath = self.repo.ui_path
         self.assertIs(
             self.helper.thDevPrepareDirectRunF(
                 {'__name__': '__main__', '__file__': uiPath}, [], None),
             True)
-        normRoot = os.path.normcase(os.path.normpath(TH_TOOLS_DIR))
+        normRoot = os.path.normcase(os.path.normpath(self.repo.root))
         hits = [p for p in sys.path
                 if p and os.path.normcase(os.path.normpath(p)) == normRoot]
         self.assertEqual(len(hits), 1, sys.path[:4])
@@ -869,7 +869,7 @@ def _templateBootstrapF():
 
 
 def _directUiSourceF(logPath, mark='ui-v1', withBootstrap=True):
-    bootstrap = _templateBootstrapF() if withBootstrap else ''
+    bootstrap = _templateBootstrapF().replace('thNewTool', 'thDirectDummy') if withBootstrap else ''
     return '\n'.join([
         bootstrap,
         "if globals().get('__package__'):",
@@ -886,8 +886,8 @@ def _directUiSourceF(logPath, mark='ui-v1', withBootstrap=True):
         "    return {'mark': MARK, 'value': core.VALUE}",
         'def thCloseDirectDummyWindowF():',
         '    return None',
-        "if __name__ == '__main__':",
-        '    from dev.thDevInstall import thDevRunUiF',
+        'if globals().get("_thDevDirectRun"):',
+        '    thDevRunUiF = _thDevDirectRun',
         "    thDevRunUiF('thDirectDummy', 'thShowDirectDummyWindowF')",
         '',
     ])
@@ -955,6 +955,7 @@ def _runDirectExecWithDevHelperF(withBootstrap=True):
             'maya = types.ModuleType("maya")\n'
             'cmds = types.ModuleType("maya.cmds")\n'
             'mel = types.ModuleType("maya.mel")\n'
+            'cmds.lsUI = lambda **kw: ["cmdScrollFieldExecuter1"]\n'
             'cmds.cmdScrollFieldExecuter = lambda ctrl, **kw: (ui_path if (kw.get("q") or kw.get("query")) and kw.get("filename") else "")\n'
             'def mel_eval(expr):\n'
             '    if expr == "$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter":\n'

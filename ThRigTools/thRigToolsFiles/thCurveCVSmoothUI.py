@@ -38,21 +38,48 @@ B) 併進主工具列（模組化）::
 
 # 直接執行 bootstrap：從 Script Editor 分頁或 __file__ 找 repo，載入 dev/thDevInstall.py 共用 helper。
 def _thDevPrepareDirectRunF():
-    import os, sys
-    _g = globals(); _files = [globals().get('__file__')]
-    _pkg, _name = globals().get('__package__'), globals().get('__name__')
-    if (isinstance(_pkg, str) and _pkg and isinstance(_name, str) and _name.startswith(_pkg + '.') and getattr(sys.modules.get(_pkg), '__path__', None) is not None and getattr(_g.get('__spec__'), 'name', None) == _name):
+    import sys
+
+    package, name = globals().get('__package__'), globals().get('__name__')
+    if (isinstance(package, str) and package and isinstance(name, str)
+            and name.startswith(package + '.')
+            and getattr(sys.modules.get(package), '__path__', None) is not None
+            and getattr(globals().get('__spec__'), 'name', None) == name):
         return False
+
+    import os
+    import runpy
+
+    def query(func):
+        try:
+            return func()
+        except Exception:
+            return None
+
+    current = focused = None
+    tabs = ()
     try:
-        import maya.cmds as _cmds, maya.mel as _mel
-        _files += [_mel.eval('getCurrentExecuterFilename()'), _mel.eval('$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter')]
-        _files += [_cmds.cmdScrollFieldExecuter(c, q=True, filename=True) for c in (_cmds.lsUI(type='cmdScrollFieldExecuter') or [])]
-    except Exception: pass
-    for _f in _files:
-        _h = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(_f))), 'dev', 'thDevInstall.py') if isinstance(_f, str) and _f else ''
-        if os.path.isfile(_h):
-            import runpy; return runpy.run_path(_h)['thDevPrepareDirectRunF'](_g, _files, _h)
-    return True
+        from maya import cmds, mel
+    except ImportError:
+        pass
+    else:
+        current = query(lambda: mel.eval('getCurrentExecuterFilename()'))
+        control = query(lambda: mel.eval('$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter'))
+        focused = query(lambda: cmds.cmdScrollFieldExecuter(control, q=True, filename=True)) if control else None
+        controls = query(lambda: cmds.lsUI(type='cmdScrollFieldExecuter')) or ()
+        tabs = [query(lambda tab=c: cmds.cmdScrollFieldExecuter(tab, q=True, filename=True)) for c in controls]
+    file_hint = globals().get('__file__')
+    for path in (current, focused, *tabs, file_hint):
+        if not isinstance(path, str) or os.path.basename(path) != 'thCurveCVSmoothUI.py':
+            continue
+        folder = os.path.dirname(os.path.realpath(path))
+        if os.path.basename(folder) != 'thRigToolsFiles':
+            continue
+        helper = os.path.join(os.path.dirname(folder), 'dev', 'thDevInstall.py')
+        if os.path.isfile(path) and os.path.isfile(helper):
+            return runpy.run_path(helper)['_bootstrapDirectRunUiF']('thCurveCVSmooth', current, focused, tabs, file_hint)
+    raise ImportError('Cannot locate the tool source. Use File > Open Script to run its Python tab, '
+                      'or run thDevRunUiFileF with the absolute UI path in a fresh Maya session.')
 
 
 _thDevDirectRun = _thDevPrepareDirectRunF()
@@ -99,6 +126,7 @@ try:
         ThUiSlider,
         ThUiToolBox,
         thUiButtonRowF,
+        thUiRowF,
         thUiSectionF,
     )
 except ImportError as _importErr:  # pragma: no cover - 只在安裝不完整時發生
@@ -154,19 +182,13 @@ class ThUiToolBoxCurveCVSmooth(ThUiToolBox):
         grpBox, layout1 = thUiSectionF(self.layout, title_key='cvs.ui.curve_cv_smooth.smoothing_options')
         self.smoothOptionsSection = grpBox
 
-        layout2 = ThUiFormLayout()
-        layout2.setContentsMargins(0, 0, 0, 0)
-        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout2 = ThUiFormLayout(spacing=2, margins=0)
         layout1.addLayout(layout2)
         self.formLayout = layout2
 
         # 1) 強度 λ：滑桿＋數值框（同一個欄位格；數值框固定寬）
-        layout2.setWidget(0, QtWidgets.QFormLayout.LabelRole,
-                          thTrLabelF('cvs.ui.curve_cv_smooth.strength'))
-        layout3 = QtWidgets.QHBoxLayout()
-        layout3.setContentsMargins(0, 0, 0, 0)
-        layout3.setSpacing(2 * ThUiConfig.pxSize)
-        layout2.setLayout(0, QtWidgets.QFormLayout.FieldRole, layout3)
+        layout3 = thUiRowF()
+        layout2.setFieldF(0, thTrLabelF('cvs.ui.curve_cv_smooth.strength'), layout3)
 
         self.lambdaSlider = ThUiSlider(QtCore.Qt.Horizontal)
         self.lambdaSlider.setRange(0, 1000)
@@ -183,13 +205,10 @@ class ThUiToolBoxCurveCVSmooth(ThUiToolBox):
         layout3.addWidget(self.lambdaSpin, 0)
 
         # 2) 端點保護
-        layout2.setWidget(1, QtWidgets.QFormLayout.LabelRole,
-                          thTrLabelF('cvs.ui.curve_cv_smooth.protect_endpoints'))
         self.protectCheck = thTrCheckBoxF('cvs.ui.curve_cv_smooth.hold_root_and_tail_cvs')
         self.protectCheck.setChecked(cvs.DEFAULT_PROTECT_ENDPOINTS)
         setKeyText(self.protectCheck, 'cvs.ui.curve_cv_smooth.when_on_the_first_root_and_last_cv_of_each_curve', 'toolTip')
-        layout2.setWidget(1, QtWidgets.QFormLayout.FieldRole,
-                          self.protectCheck)
+        layout2.setFieldF(1, thTrLabelF('cvs.ui.curve_cv_smooth.protect_endpoints'), self.protectCheck)
 
         self._syncSliderFromSpinF()
         self.lambdaSlider.valueChanged.connect(self._fromSliderF)
@@ -244,30 +263,22 @@ class ThUiToolBoxCurveCVSmooth(ThUiToolBox):
         self.lambdaSlider.setValue(int(round(ratio * 1000)))
         self._syncing = False
 
-    def _fitWrappedLabelF(self, label):
-        width = label.width()
-        if width <= 0:
-            return
-        need = label.heightForWidth(width)
-        if need > 0 and label.minimumHeight() != need:
-            label.setMinimumHeight(need)
-
     def _onLanguageChangedF(self):
-        self._fitWrappedLabelF(self.helpLabel)
+        self.helpLabel.fitHeightF()
 
     def showEvent(self, event):
         try:
             super().showEvent(event)
         except Exception:
             pass
-        self._fitWrappedLabelF(self.helpLabel)
+        self.helpLabel.fitHeightF()
 
     def resizeEvent(self, event):
         try:
             super().resizeEvent(event)
         except Exception:
             pass
-        self._fitWrappedLabelF(self.helpLabel)
+        self.helpLabel.fitHeightF()
 
     # ---------------------------------------------------------- 操作
 
@@ -377,7 +388,7 @@ def thShowCurveCVSmoothWindowF(parent=None):
         window.setSizeF()
         window.resize(window.width(),
                       window.height() + ThUiConfig.pxF(10))
-        box._fitWrappedLabelF(box.helpLabel)
+        box.helpLabel.fitHeightF()
     except RuntimeError:
         pass
     return window
@@ -413,5 +424,5 @@ def thCloseCurveCVSmoothWindowF():
 
 
 if _thDevDirectRun:
-    from dev.thDevInstall import thDevRunUiF
+    thDevRunUiF = _thDevDirectRun
     thDevRunUiF('thCurveCVSmooth', 'thShowCurveCVSmoothWindowF')

@@ -6,7 +6,7 @@
 
 mayapy 的 standalone 沒有 GUI 事件迴圈，widget 數不可靠，所以這裡比對原始碼：
   1. `__init__` 只能呼叫 `toolBoxListF()` 一次。
-  2. `toolBoxListF()` 只能把四個 mode builder 各排進 `modeFuncList` 一次。
+  2. `toolBoxListF()` 只能註冊各 mode builder 一次。
   3. 四個 mode builder 建出的面板類別不得重複（跨 builder 也算）。
 """
 
@@ -67,7 +67,7 @@ class TestPanelsBuiltOnce(unittest.TestCase):
         for fn in MODE_FUNCS:
             self.assertEqual(
                 body.count('self.%s' % fn), 1,
-                'toolBoxListF 沒有把 %s 恰好排進 modeFuncList 一次' % fn)
+                'toolBoxListF 沒有恰好註冊一次 %s' % fn)
 
     def test_panel_classes_unique_across_modes(self):
         seen = {}

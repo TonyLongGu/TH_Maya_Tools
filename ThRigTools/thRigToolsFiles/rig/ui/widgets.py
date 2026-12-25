@@ -289,11 +289,24 @@ class ThUiFormLayout(QtWidgets.QFormLayout):
     QtWidgets.QFormLayout.SpanningRole
     """
 
-    def __init__(self):
+    def __init__(self, *, spacing=None, margins=None):
         super().__init__()
         self.setLabelAlignment(
             QtCore.Qt.AlignRight | QtCore.Qt.AlignTrailing | QtCore.Qt.AlignVCenter)
         self.setFieldGrowthPolicy(QtWidgets.QFormLayout.AllNonFixedFieldsGrow)
+        if spacing is not None:
+            self.setSpacing(ThUiConfig.pxF(spacing))
+        if margins is not None:
+            margin = ThUiConfig.pxF(margins)
+            self.setContentsMargins(margin, margin, margin, margin)
+
+    def setFieldF(self, row, label, field):
+        """在指定列放翻譯標籤及單一控件或組合佈局。"""
+        self.setWidget(row, QtWidgets.QFormLayout.LabelRole, label)
+        if isinstance(field, QtWidgets.QLayout):
+            self.setLayout(row, QtWidgets.QFormLayout.FieldRole, field)
+        else:
+            self.setWidget(row, QtWidgets.QFormLayout.FieldRole, field)
 
 
 class ThUiLabelAnnotation(QtWidgets.QLabel):
@@ -308,6 +321,14 @@ class ThUiLabelAnnotation(QtWidgets.QLabel):
         self.setWordWrap(True)
         if tr_key is not None:
             bindText(self, tr_key, 'text')
+
+    def fitHeightF(self):
+        """依目前空間重算換行高度，重排前的零尺寸可稍後再量。"""
+        width = self.width()
+        if width > 0:
+            height = self.heightForWidth(width)
+            if height > 0 and self.minimumHeight() != height:
+                self.setMinimumHeight(height)
 
 
 class ThUiFieldLabel(QtWidgets.QLabel):
@@ -343,6 +364,19 @@ class ThUiFieldLabel(QtWidgets.QLabel):
             width = ThUiConfig.fieldLabelWidth
         if width > 0:
             self.setMinimumWidth(int(width * ThUiConfig.pxSize))
+
+    @staticmethod
+    def alignColumnsF(labels):
+        """用目前字型量測一組欄位標籤，包含呼叫端提供的隱藏列。"""
+        labels = tuple(labels)
+        width = ThUiConfig.pxF(ThUiConfig.fieldLabelWidth)
+        for label in labels:
+            metrics = label.fontMetrics()
+            advance = getattr(metrics, 'horizontalAdvance', None) or metrics.width
+            width = max(width, advance(label.text()))
+        width += ThUiConfig.pxF(3)  # fieldLabel 的 QSS padding-right
+        for label in labels:
+            label.setFixedWidth(width)
 
     def setText(self, text):
         # 走 QLabel 的 setText，但保證結尾有冒號（動態改文字時也不會掉）
@@ -532,13 +566,16 @@ def thUiSectionF(parent, title=None, layoutCls=QtWidgets.QVBoxLayout,
     return grpBox, layout
 
 
-def thUiRowF(parent, spacing=2, margins=0):
-    """建立 QHBoxLayout（預設無內距）並掛進 parent；回傳 layout。"""
+def thUiRowF(parent=None, spacing=2, margins=0):
+    """建立水平列。可掛入控件、既有 layout，或交給表單欄位。"""
     layout = QtWidgets.QHBoxLayout()
     margin = margins * ThUiConfig.pxSize
     layout.setContentsMargins(margin, margin, margin, margin)
     layout.setSpacing(spacing * ThUiConfig.pxSize)
-    parent.addLayout(layout)
+    if isinstance(parent, QtWidgets.QWidget):
+        parent.setLayout(layout)
+    elif parent is not None:
+        parent.addLayout(layout)
     return layout
 
 

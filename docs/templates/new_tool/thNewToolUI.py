@@ -1,88 +1,59 @@
 # -*- coding:utf-8 -*-
-r"""新工具 UI 骨架（thNewToolUI）：ThUiOther 獨立小視窗 ＋ 可併進 ThUiMain 的 toolbox。
+r"""純表單 UI 骨架，使用同一個 toolbox 嵌入主工具或開獨立 ThUiOther。
 
-用途
-----
-示範新工具 UI 的最小完整形狀：``ThUiToolBox<Name>``（可嵌入主工具或單獨包進
-``ThUiOther``）、表單區段、手排列的 ``ThUiFieldLabel``、分區分隔線與按鈕列、
-``print`` 回饋、重置／執行，以及獨立視窗的 ``thShow<Name>WindowF()``／
-``thClose<Name>WindowF()``。複製後把 NewTool／newtool／new_tool 整體改名。
+依 docs/NEW_TOOL_GUIDE.md 複製並改名，在 Maya Script Editor 用 File > Open Script
+開啟本檔後執行整份，驗證完成再正式整合。保留檔頭 bootstrap 與尾端 dev run。
 
-開發期預設主流程（direct-run，不需要安裝檔）：把核心複製到
-``ThRigTools/thRigToolsFiles/thNewTool.py``、本檔複製到
-``ThRigTools/thRigToolsFiles/thNewToolUI.py``，在 Maya Script Editor 以
-``File > Open Script`` 開啟本檔後，於新開且帶檔名關聯的 Python 分頁按
-``Ctrl+Enter``／Execute 執行整份檔案（不要把內容貼到未關聯檔名的舊分頁）。
-檔頭精簡 bootstrap（``_thDevPrepareDirectRunF``，約 15 行）會在頂部核心／widgets
-import **之前**，從 ``__file__`` 或 Maya Script Editor 分頁檔名找到 repo 後載入
-``ThRigTools/dev/thDevInstall.py`` 的共用 ``thDevPrepareDirectRunF``；完整 Script
-Editor 查詢、repo 定位、``sys.path`` 正規化去重插入與重載都集中在共用 helper
-（不使用已載入模組／cwd／sys.path fallback，也不再掃描鄰近資料夾）。它用
-``globals().get('__name__')``／``__package__``／``__file__``、``sys.modules`` 與
-``__spec__`` 安全分辨直接執行（``_thDevDirectRun``）與正常 package import；正常被
-main.py import 時只回 False、不碰 sys.path，也不執行尾端 dev run。尾端
-``if _thDevDirectRun:`` 段呼叫共用 ``ThRigTools/dev/thDevInstall.py`` 的
-``thDevRunUiF``（內部走 ``thDevRunF``），重載本工具核心／UI、必要時初始化 UI、
-關舊同標題視窗再開 ``ThUiOther`` 原型窗。
-
-用法
-----
-A) 開發期原型（不改 main.py／共用 install.py，直接把同一個 toolbox 包進 ThUiOther）::
-
-    import sys
-    sys.path.insert(0, r"<repo>\ThRigTools")
-    import thRigToolsFiles.thNewToolUI as ui
-    ui.thShowNewToolWindowF()
-    # 關閉：ui.thCloseNewToolWindowF()
-
-    例外：只有要把個別 UI 做成獨立安裝檔分享給別人，或開發期需要自己的 dev
-    shelf 按鈕時，才複製 docs/templates/new_tool/install_dev.py 到
-    ThRigTools/dev/install_NewTool.py 並在 Maya 執行；它只是薄 wrapper，只呼叫共用
-    ThRigTools/dev/thDevInstall.py，建立自己的 DEV <WINDOW_TITLE> 按鈕、按鈕每次走
-    同一個 thDevRunF 重載最新核心／UI 並開這個 ThUiOther 原型窗，不影響正式
-    TH RIG TOOLS shelf。移除用 thDevUninstallF("thNewTool")；升格後若有建 wrapper
-    才刪掉，預設 direct-run 不需要本檔。
-
-B) 確認後升格主工具列（若例外建過 dev wrapper 先刪掉並用 thDevUninstallF 移 dev
-   按鈕；再在 rig/ui/main.py 對應的 ModeF 函式內加兩行）::
-
-    from thRigToolsFiles.thNewToolUI import ThUiToolBoxNewTool
-    widgetList.append(ThUiToolBoxNewTool(layout, False))
-
-    升格後主工具列右上角「+」由 connShowOtherWinF(self.__class__) 自動開 ThUiOther。
-
-版面規則
---------
-* 全部用 ``thRigToolsFiles.rig.ui.widgets`` 的框架元件，不複製框架、不自訂樣式。
-* 區段用 ``thUiSectionF``；表單用 ``ThUiFormLayout``＋``thTrLabelF``；手排列標籤用
-  ``ThUiFieldLabel``，多個手排標籤在 showEvent 量測欄寬（``_alignFieldLabelsF``）。
-* 分隔線 ``ThUiSeparationLine('H')`` 在表單與按鈕列之間；按鈕列用 ``thUiButtonRowF``。
-* 尺寸一律 ``ThUiConfig.pxF()``／``* ThUiConfig.pxSize``，不寫死 px。
-* 一次性工具的回饋走 ``print`` 加 ``[th<Name>]`` 前綴（場景安裝型才做狀態列）；
-  不自行新增狀態列／結果框／日誌控件。``rig/_boot.py`` 的 ``thGetSysMessageF``
-  只適用舊 ``rig/ui/toolboxes_*`` 的方法且需要 ``ThUiMain`` 日誌視窗存在，
-  不要套在本 UI 或 ``ThUiOther``（邊界見 docs/NEW_TOOL_GUIDE.md §5）。
-  ``_printF`` 的輸出在 Maya Script Editor 顯示，不會自動進主視窗日誌框。
-* 所有文字走語意 key ``newtool.ui.*``，三語 JSON catalog 同步加 key；不硬寫中文。
+本例有參數表、執行與重置，使用 ThUiFormLayout 和 thTrLabelF。標籤的三語譯文保留
+半形冒號。需要手排列、說明或場景安裝狀態時，再依 docs/UI_STYLE.md 選共用元件。
+工具輸出以固定前綴印到 Script Editor。
 """
+
 
 # 直接執行 bootstrap：從 Script Editor 分頁或 __file__ 找 repo，載入 dev/thDevInstall.py 共用 helper。
 def _thDevPrepareDirectRunF():
-    import os, sys
-    _g = globals(); _files = [globals().get('__file__')]
-    _pkg, _name = globals().get('__package__'), globals().get('__name__')
-    if (isinstance(_pkg, str) and _pkg and isinstance(_name, str) and _name.startswith(_pkg + '.') and getattr(sys.modules.get(_pkg), '__path__', None) is not None and getattr(_g.get('__spec__'), 'name', None) == _name):
+    import sys
+
+    package, name = globals().get('__package__'), globals().get('__name__')
+    if (isinstance(package, str) and package and isinstance(name, str)
+            and name.startswith(package + '.')
+            and getattr(sys.modules.get(package), '__path__', None) is not None
+            and getattr(globals().get('__spec__'), 'name', None) == name):
         return False
+
+    import os
+    import runpy
+
+    def query(func):
+        try:
+            return func()
+        except Exception:
+            return None
+
+    current = focused = None
+    tabs = ()
     try:
-        import maya.cmds as _cmds, maya.mel as _mel
-        _files += [_mel.eval('getCurrentExecuterFilename()'), _mel.eval('$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter')]
-        _files += [_cmds.cmdScrollFieldExecuter(c, q=True, filename=True) for c in (_cmds.lsUI(type='cmdScrollFieldExecuter') or [])]
-    except Exception: pass
-    for _f in _files:
-        _h = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(_f))), 'dev', 'thDevInstall.py') if isinstance(_f, str) and _f else ''
-        if os.path.isfile(_h):
-            import runpy; return runpy.run_path(_h)['thDevPrepareDirectRunF'](_g, _files, _h)
-    return True
+        from maya import cmds, mel
+    except ImportError:
+        pass
+    else:
+        current = query(lambda: mel.eval('getCurrentExecuterFilename()'))
+        control = query(lambda: mel.eval('$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter'))
+        focused = query(lambda: cmds.cmdScrollFieldExecuter(control, q=True, filename=True)) if control else None
+        controls = query(lambda: cmds.lsUI(type='cmdScrollFieldExecuter')) or ()
+        tabs = [query(lambda tab=c: cmds.cmdScrollFieldExecuter(tab, q=True, filename=True)) for c in controls]
+    file_hint = globals().get('__file__')
+    for path in (current, focused, *tabs, file_hint):
+        if not isinstance(path, str) or os.path.basename(path) != 'thNewToolUI.py':
+            continue
+        folder = os.path.dirname(os.path.realpath(path))
+        if os.path.basename(folder) != 'thRigToolsFiles':
+            continue
+        helper = os.path.join(os.path.dirname(folder), 'dev', 'thDevInstall.py')
+        if os.path.isfile(path) and os.path.isfile(helper):
+            return runpy.run_path(helper)['_bootstrapDirectRunUiF']('thNewTool', current, focused, tabs, file_hint)
+    raise ImportError('Cannot locate the tool source. Use File > Open Script to run its Python tab, '
+                      'or run thDevRunUiFileF with the absolute UI path in a fresh Maya session.')
 
 
 _thDevDirectRun = _thDevPrepareDirectRunF()
@@ -111,14 +82,11 @@ try:
         ThUiConfig,
         ThUiComboBox,
         ThUiDoubleSpinBox,
-        ThUiFieldLabel,
         ThUiFormLayout,
-        ThUiLabelAnnotation,
         ThUiOther,
         ThUiSeparationLine,
         ThUiToolBox,
         addTrItem,
-        bindCallback,
         setKeyText,
         thTrLabelF,
         thUiButtonRowF,
@@ -168,63 +136,40 @@ class ThUiToolBoxNewTool(ThUiToolBox):
             parent.addWidget(self)
 
         self._buildUiF()
-        # 狀態相依／版面重算：即時切換語系時重新量標籤欄寬與說明換行高度
-        bindCallback(self, self._onLanguageChangedF)
 
     # ---------------------------------------------------------- 介面組裝
 
     def _buildUiF(self):
         self._optionsSectionF()
-        self._helpSectionF()
 
     def _optionsSectionF(self):
-        """「選項」區塊：ThUiFormLayout 參數表＋手排列＋分隔線＋按鈕列。
-
-        按鈕與參數在同一個 thUiSectionF 區段內；同級功能再新增一個
-        thUiSectionF，不另開巢狀小標題或第二個按鈕框。
-        """
+        """在同一區段放參數表與動作。"""
         grpBox, layout1 = thUiSectionF(
             self.layout, title_key='newtool.ui.new_tool.options')
         self.optionsSection = grpBox
 
-        # 1) 表單式版面：ThUiFormLayout（右對齊標籤＋AllNonFixedFieldsGrow）
-        form = ThUiFormLayout()
-        form.setContentsMargins(0, 0, 0, 0)
-        form.setSpacing(2 * ThUiConfig.pxSize)
+        # 表單式版面：ThUiFormLayout（右對齊標籤＋AllNonFixedFieldsGrow）
+        form = ThUiFormLayout(spacing=2, margins=0)
         layout1.addLayout(form)
         self.formLayout = form
 
-        form.setWidget(0, QtWidgets.QFormLayout.LabelRole,
-                       thTrLabelF('newtool.ui.new_tool.offset'))
         self.offsetSpin = ThUiDoubleSpinBox(1.0, -100.0, 100.0, 2)
         self.offsetSpin.setSingleStep(0.5)
         self.offsetSpin.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
         self.offsetSpin.setFixedWidth(ThUiConfig.pxF(58))
         setKeyText(self.offsetSpin, 'newtool.ui.new_tool.offset_tip', 'toolTip')
-        form.setWidget(0, QtWidgets.QFormLayout.FieldRole, self.offsetSpin)
+        form.setFieldF(0, thTrLabelF('newtool.ui.new_tool.offset'), self.offsetSpin)
 
-        # 2) 手排列：不是表單的列（例如 preset／下拉）用 ThUiFieldLabel，
-        #    不要 QLabel + setMinimumWidth；欄寬在 showEvent 量測後統一。
-        modeRow = QtWidgets.QWidget()
-        modeLayout = QtWidgets.QHBoxLayout()
-        modeLayout.setContentsMargins(0, 0, 0, 0)
-        modeLayout.setSpacing(2 * ThUiConfig.pxSize)
-        modeRow.setLayout(modeLayout)
-        layout1.addWidget(modeRow)
-        self.modeFieldLabel = ThUiFieldLabel(
-            tr_key='newtool.ui.new_tool.mode')
-        modeLayout.addWidget(self.modeFieldLabel)
         self.modeCombo = ThUiComboBox()
-        for text, value in MODE_ITEMS:
-            addTrItem(self.modeCombo, text, value)  # 文字綁 key，邏輯看 userData
+        for key, value in MODE_ITEMS:
+            addTrItem(self.modeCombo, key, value)
         setKeyText(self.modeCombo, 'newtool.ui.new_tool.mode_tip', 'toolTip')
-        modeLayout.addWidget(self.modeCombo, 1)
+        form.setFieldF(1, thTrLabelF('newtool.ui.new_tool.mode'), self.modeCombo)
 
-        # 3) 表單／手排列與動作按鈕列之間的水平分隔線（沿用共用 QFrame#spLine）
         self.optionsSeparator = ThUiSeparationLine('H')
         layout1.addWidget(self.optionsSeparator)
 
-        # 4) 動作按鈕列放在同一區段內、分隔線下方
+        # 動作按鈕列放在同一區段內、分隔線下方
         _, buttons = thUiButtonRowF(layout1, [
             ('newtool.ui.new_tool.run', self._runF, 1),
             ('newtool.ui.new_tool.reset', self._resetF),
@@ -235,57 +180,6 @@ class ThUiToolBoxNewTool(ThUiToolBox):
             self.runButton, 'newtool.ui.new_tool.run_tip', 'toolTip')
         setKeyText(
             self.resetButton, 'newtool.ui.new_tool.reset_tip', 'toolTip')
-
-    def _helpSectionF(self):
-        self.helpLabel = ThUiLabelAnnotation(
-            tr_key='newtool.ui.new_tool.help')
-        self.helpLabel.setMinimumWidth(0)
-        self.helpLabel.setSizePolicy(
-            QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Preferred)
-        self.layout.addWidget(self.helpLabel, 0)
-
-    def _alignFieldLabelsF(self):
-        """把所有手排 ThUiFieldLabel 設成同一欄寬（用標籤自己的字型量）。"""
-        labels = self.findChildren(ThUiFieldLabel)
-        if not labels:
-            return
-        width = 0
-        for label in labels:
-            metrics = label.fontMetrics()
-            advance = getattr(metrics, 'horizontalAdvance', None) or metrics.width
-            width = max(width, advance(label.text()))
-        width = max(width, ThUiConfig.fieldLabelWidth * ThUiConfig.pxSize)
-        width += 3 * ThUiConfig.pxSize  # QSS 的 padding-right
-        for label in labels:
-            label.setFixedWidth(width)
-
-    def _fitWrappedLabelF(self, label):
-        width = label.width()
-        if width <= 0:
-            return
-        need = label.heightForWidth(width)
-        if need > 0 and label.minimumHeight() != need:
-            label.setMinimumHeight(need)
-
-    def _onLanguageChangedF(self):
-        self._alignFieldLabelsF()
-        self._fitWrappedLabelF(self.helpLabel)
-
-    def showEvent(self, event):
-        try:
-            super().showEvent(event)
-        except Exception:
-            pass
-        # QSS 字型要第一次 show polish 才定案；欄寬與說明換行高度在這裡重算。
-        self._alignFieldLabelsF()
-        self._fitWrappedLabelF(self.helpLabel)
-
-    def resizeEvent(self, event):
-        try:
-            super().resizeEvent(event)
-        except Exception:
-            pass
-        self._fitWrappedLabelF(self.helpLabel)
 
     # ---------------------------------------------------------- 操作
 
@@ -392,8 +286,6 @@ def thShowNewToolWindowF(parent=None):
     if app is not None:
         app.processEvents()
     try:
-        window.toolBox._alignFieldLabelsF()
-        window.toolBox._fitWrappedLabelF(window.toolBox.helpLabel)
         window.setSizeF()
     except RuntimeError:
         pass
@@ -431,5 +323,5 @@ def thCloseNewToolWindowF():
 # UI、必要時初始化 UI、關舊同標題視窗再開 ThUiOther；正常被 main.py 匯入時
 # _thDevDirectRun 為 False，不會執行也不會開窗。
 if _thDevDirectRun:
-    from dev.thDevInstall import thDevRunUiF
+    thDevRunUiF = _thDevDirectRun
     thDevRunUiF('thNewTool', 'thShowNewToolWindowF')

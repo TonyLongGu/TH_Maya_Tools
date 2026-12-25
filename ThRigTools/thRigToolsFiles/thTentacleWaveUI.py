@@ -36,21 +36,48 @@ B) 併進主工具列（模組化）::
 
 # 直接執行 bootstrap：從 Script Editor 分頁或 __file__ 找 repo，載入 dev/thDevInstall.py 共用 helper。
 def _thDevPrepareDirectRunF():
-    import os, sys
-    _g = globals(); _files = [globals().get('__file__')]
-    _pkg, _name = globals().get('__package__'), globals().get('__name__')
-    if (isinstance(_pkg, str) and _pkg and isinstance(_name, str) and _name.startswith(_pkg + '.') and getattr(sys.modules.get(_pkg), '__path__', None) is not None and getattr(_g.get('__spec__'), 'name', None) == _name):
+    import sys
+
+    package, name = globals().get('__package__'), globals().get('__name__')
+    if (isinstance(package, str) and package and isinstance(name, str)
+            and name.startswith(package + '.')
+            and getattr(sys.modules.get(package), '__path__', None) is not None
+            and getattr(globals().get('__spec__'), 'name', None) == name):
         return False
+
+    import os
+    import runpy
+
+    def query(func):
+        try:
+            return func()
+        except Exception:
+            return None
+
+    current = focused = None
+    tabs = ()
     try:
-        import maya.cmds as _cmds, maya.mel as _mel
-        _files += [_mel.eval('getCurrentExecuterFilename()'), _mel.eval('$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter')]
-        _files += [_cmds.cmdScrollFieldExecuter(c, q=True, filename=True) for c in (_cmds.lsUI(type='cmdScrollFieldExecuter') or [])]
-    except Exception: pass
-    for _f in _files:
-        _h = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(_f))), 'dev', 'thDevInstall.py') if isinstance(_f, str) and _f else ''
-        if os.path.isfile(_h):
-            import runpy; return runpy.run_path(_h)['thDevPrepareDirectRunF'](_g, _files, _h)
-    return True
+        from maya import cmds, mel
+    except ImportError:
+        pass
+    else:
+        current = query(lambda: mel.eval('getCurrentExecuterFilename()'))
+        control = query(lambda: mel.eval('$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter'))
+        focused = query(lambda: cmds.cmdScrollFieldExecuter(control, q=True, filename=True)) if control else None
+        controls = query(lambda: cmds.lsUI(type='cmdScrollFieldExecuter')) or ()
+        tabs = [query(lambda tab=c: cmds.cmdScrollFieldExecuter(tab, q=True, filename=True)) for c in controls]
+    file_hint = globals().get('__file__')
+    for path in (current, focused, *tabs, file_hint):
+        if not isinstance(path, str) or os.path.basename(path) != 'thTentacleWaveUI.py':
+            continue
+        folder = os.path.dirname(os.path.realpath(path))
+        if os.path.basename(folder) != 'thRigToolsFiles':
+            continue
+        helper = os.path.join(os.path.dirname(folder), 'dev', 'thDevInstall.py')
+        if os.path.isfile(path) and os.path.isfile(helper):
+            return runpy.run_path(helper)['_bootstrapDirectRunUiF']('thTentacleWave', current, focused, tabs, file_hint)
+    raise ImportError('Cannot locate the tool source. Use File > Open Script to run its Python tab, '
+                      'or run thDevRunUiFileF with the absolute UI path in a fresh Maya session.')
 
 
 _thDevDirectRun = _thDevPrepareDirectRunF()
@@ -680,27 +707,7 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
             self.refreshF()
 
     def _alignFieldLabelsF(self):
-        """把這個視窗裡所有 ThUiFieldLabel 設成同一個寬度。
-
-        寬度用**標籤自己的字型**量「最寬的那個標籤」，不是寫死像素：換語言、
-        換字型、改字串長度（例如「尖端增益:」比「振幅:」寬）都會自動跟上，
-        冒號才會和其他列對齊。第 3、4 層雖然預設隱藏，也一起量，展開時不跳位。
-
-        注意：QSS 的 12px 字要等 widget 被 polish（第一次顯示）才套上，
-        所以真正量測放在 showEvent；這裡先跑一次讓尚未顯示時也有合理寬度。
-        """
-        labels = self.findChildren(ThUiFieldLabel)
-        if not labels:
-            return
-        width = 0
-        for label in labels:
-            metrics = label.fontMetrics()
-            advance = getattr(metrics, 'horizontalAdvance', None) or metrics.width
-            width = max(width, advance(label.text()))
-        width = max(width, ThUiConfig.fieldLabelWidth * ThUiConfig.pxSize)
-        width += 3 * ThUiConfig.pxSize          # QSS 的 padding-right
-        for label in labels:
-            label.setFixedWidth(width)
+        ThUiFieldLabel.alignColumnsF(self.findChildren(ThUiFieldLabel))
 
     def _setUnmountedF(self):
         """沒有讀到鏈／沒掛波動時的狀態：參數區全灰、狀態列給下一步。"""
@@ -2345,5 +2352,5 @@ def thCloseTentacleWaveWindowF():
 
 
 if _thDevDirectRun:
-    from dev.thDevInstall import thDevRunUiF
+    thDevRunUiF = _thDevDirectRun
     thDevRunUiF('thTentacleWave', 'thShowTentacleWaveWindowF')

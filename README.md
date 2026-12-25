@@ -64,22 +64,10 @@ Maya 綁定（rig）與臉部工具集。整包是純 Python，不需要編譯�
 | `ThRigTools/install.py` | 圖示 `icon.png`（annotation `TH RIG TOOLS`） | `ThUiMain`（含五支內建工具；另有啟動 logo 視窗） |
 
 > 五支工具都內建在主工具，正式 shelf 安裝只有 `install.py` 這一個入口：
-> 「通用」分頁 → 髮片轉曲線、CV 點平滑、XGen Guide 校正；「動畫」分頁 → 時間／影格換算（對位並 KEY 之後、Solver display 之前）、觸手跟隨、觸手波動（位於 Dynamics outliner 之後、平滑動畫曲線之前，預設收起）。
+> 「通用」分頁包含髮片轉曲線及 CV 點平滑。「動畫」分頁包含時間／影格換算、觸手跟隨及觸手波動。
 > 需要獨立視窗時可直接呼叫 `thShowHairCard2CurveWindowF()`／`thShowCurveCVSmoothWindowF()`／`thShowTimeFrameConvertWindowF()`／`thShowTentacleSpringWindowF()`／`thShowTentacleWaveWindowF()`。
 >
-> 開發中、尚未升格進主工具的新工具預設走 direct-run，**不需要安裝檔**：把核心與 UI 檔放進
-> `ThRigTools/thRigToolsFiles/`，在 Maya Script Editor 選 `File > Open Script` 開啟
-> `th<Name>UI.py`，於 Python 分頁按 `Ctrl+Enter`／按 Execute 執行整份檔案；UI 檔尾端 dev run
-> 段會呼叫共用 `ThRigTools/dev/thDevInstall.py`（`thDevRunUiF`→`thDevRunF`）重載最新核心／UI、
-> 必要時初始化 UI、關舊同標題視窗並開 `ThUiOther` 原型窗，不動正式 `TH RIG TOOLS`
-> 按鈕或共用 `install.py`，也不修改 `main.py`。確認完成升格時才把工具加入 `main.py`／`install.py`
-> 並由正式 `install.py` 重建 shelf；詳細步驟見 `docs/NEW_TOOL_GUIDE.md`。
->
-> 例外：只有要把個別 UI 做成獨立安裝檔分享給別人，或開發期需要自己的 dev shelf 按鈕時，才用
-> `ThRigTools/dev/install_<Name>.py` 薄 wrapper（模板 `docs/templates/new_tool/install_dev.py`，
-> 只宣告工具 id 並呼叫共用 `ThRigTools/dev/thDevInstall.py`）建立自己的
-> `DEV <WINDOW_TITLE>` 按鈕；它與 `thDevRunF` 共用同一 helper，不動正式 `install.py`／`main.py`，
-> 升格前刪 wrapper 並在 Maya 執行 `thDevUninstallF('<tool_id>')` 移除 dev 按鈕與舊視窗。
+> 開發新工具的獨立原型與正式整合見 [新工具開發指南](docs/NEW_TOOL_GUIDE.md)。
 
 移除 shelf 按鈕：在 Maya shelf 上對 `TH RIG TOOLS` 按鈕按右鍵選 Delete。
 
@@ -119,32 +107,11 @@ Th_Maya_Tools/
   docs/tools/                   開發輔助腳本（索引產生器、new_tool_check、smoke 腳本）
 ```
 
-新增工具請先讀 [`docs/NEW_TOOL_GUIDE.md`](docs/NEW_TOOL_GUIDE.md)（預設 direct-run 流程、
-檔案結構、模板與交付關卡）與 [`docs/UI_STYLE.md`](docs/UI_STYLE.md)（版型與 i18n 規範）；
-骨架在 `docs/templates/new_tool/`（`thNewTool.py`／`thNewToolUI.py` 是標準；`install_dev.py`
-薄 wrapper 模板只在例外要把個別 UI 做成獨立安裝檔分享或需要 dev shelf 按鈕時才用），靜態檢查
-`python docs/tools/new_tool_check.py th<Name>`。
+開發文件入口見 [AGENTS.md](AGENTS.md)。可複製骨架位於 [docs/templates/new_tool/](docs/templates/new_tool/)。
 
 ## 測試
 
-測試要用 Maya 內建的 Python（`mayapy`），因為 `rig` 匯入時就會載入
-`maya.cmds`。在 repo 根目錄執行：
-
-```powershell
-$env:MAYA_SKIP_USERSETUP_PY="1"
-& "C:\Program Files\Autodesk\Maya2027\bin\mayapy.exe" ThRigTools\tests\run_tests.py
-```
-
-- 全部 538 項（契約測試＋行為測試＋UI 版面契約）在 mayapy 下跑完約 20–40 秒，不需要開 GUI；2024／2026 都是 535 ok＋3 skip。
-- `--evidence-dir <資料夾>`：額外寫 `manifest.json`（檔案 sha256、時間、版本），
-  預設不寫；約定放 `.smoke-evidence/`（已 gitignore）。
-- `--mutate {behavior,contract}`：故意把某個函數改成錯的，
-  確認測試會轉紅（驗證測試真的有效）。mutation 只改記憶體，不動檔案。
-- `install.py` 的 shelf 去重、立即重載、模組清除、例外防呆與 shelf command 新鮮讀檔由
-  `test_installers.py`／`test_install_reload.py` 以假 shelf API、假視窗與假模組驗證；
-  真的 Maya shelf 與拖曳安裝仍要人工開 Maya 確認，`docs/tools/` 有 smoke 腳本可以半自動截圖。
-- 需要真的點 UI 才能確認的項目（視窗排版、shelf 按鈕、拖曳安裝）不在這套測試裡，
-  要人工開 Maya 看；`docs/tools/` 有 smoke 腳本可以半自動截圖。
+測試分級、純 Python 指令、Maya 版本偵測與正式發行驗收見 [docs/WORKFLOW.md](docs/WORKFLOW.md)。
 
 ## 已知限制
 
@@ -152,7 +119,7 @@ $env:MAYA_SKIP_USERSETUP_PY="1"
 - Tentacle Spring／Wave 依賴 Qt 計時器；在 `mayapy` 這種沒有事件迴圈的地方只能由
   呼叫端手動推進模擬，看不到即時效果。
 - 臉部相關面板需要對應的節點與命名規範（ARKit 形態鍵），空場景按下去只會得到提示訊息。
-- 工具沒有自動化 GUI 測試；`mayapy` 只跑得到不開 GUI 的部分，需要真的點 UI 的項目
+- 部分 GUI 測試需要 Maya GUI 或 offscreen Qt，需要真的點 UI 的項目
   仍要人工開 Maya 看（`docs/tools/` 有 smoke 腳本可以半自動截圖）。
 - CI 只做靜態檢查（`compileall` 與 `docs/tools/repo_guard.py`），不執行 Maya 或 GUI 測試。
 - Maya 2027.1 的 `mayapy` 目前有 `OpenMayaUI` DLL 載入問題，因此自動測試只涵蓋 2024／2026。

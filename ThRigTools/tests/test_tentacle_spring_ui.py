@@ -230,7 +230,7 @@ class TestTentacleSpringUi(unittest.TestCase):
         self.assertLess(action.index('self.optionsSeparator'),
                         action.index('self.installButton'))
         self.assertIn('self._paramLayout.addWidget(self.optionsSeparator)', action)
-        self.assertIn('self._paramLayout.addLayout(layout)', action)
+        self.assertIn('thUiButtonRowF(self._paramLayout,', action)
         self.assertNotIn('self.layout.addWidget(self.optionsSeparator)', action)
         self.assertNotIn('self.layout.addLayout(layout)', action)
         self.assertIn('self.layout.addWidget(self.recaptureCheck)', action)
@@ -415,8 +415,7 @@ class TestTentacleSpringUiFixes(unittest.TestCase):
     def test_align_widths_and_style_fixes(self):
         align = inspect.getsource(ui.ThUiToolBoxTentacleSpring._alignFieldWidthsF)
         self.assertIn('findChildren', align)
-        self.assertIn('ThUiConfig.fieldLabelWidth * ThUiConfig.pxSize', align)
-        self.assertIn('setFixedWidth', align)
+        self.assertIn('ThUiFieldLabel.alignColumnsF(labels)', align)
         self.assertIn('ThUiConfig.pxF(58)', align)
         show = inspect.getsource(ui.ThUiToolBoxTentacleSpring.showEvent)
         self.assertIn('_alignFieldWidthsF', show)

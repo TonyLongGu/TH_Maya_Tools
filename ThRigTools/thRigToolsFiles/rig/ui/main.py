@@ -1,8 +1,5 @@
 # -*- coding:utf-8 -*-
-"""主視窗外殼 ThUiMain（原 rig.py「GUI (選擇性)」段開頭）
-
-原 rig.py 的 GUI 段原封搬入，未改任何一行。
-"""
+"""主視窗外殼、模式面板及共用視窗。"""
 from .._boot import *  # noqa: F401,F403
 from ..core import *  # noqa: F401,F403
 from .widgets import *  # noqa: F401,F403  # 基底類別 ThUiModifyClassData
@@ -153,6 +150,7 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         for _modeId, _modeKey in modeButtonDefs:
             button = ThUiPushButton(tr_key=_modeKey)
             button.setObjectName('modeButton')
+            button.setProperty('check', False)
             layout1.addWidget(button, 22)
             modeButtonList.append(button)
         # 滾動條
@@ -170,19 +168,23 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         layout1.setContentsMargins(0, 0, 0, 0)
         layout1.setSpacing(2 * ThUiConfig.pxSize)
         widget1.setLayout(layout1)
-        # 工具列
-        btnWidgetDict = {}
-        modeFuncList = [self.commonModeF, self.skinModeF, self.ctrlModeF, self.dynamicModeF]
-        for _i, (_modeId, _modeKey) in enumerate(modeButtonDefs):
-            widgetLisat = modeFuncList[_i](layout1)
-            btnWidgetDict[_modeId] = [modeButtonList[_i], widgetLisat]
-        # 創建模組切換功能
+        # 共用捲動區，模式首次切入時才建立，已建立的面板保留使用者輸入。
+        self._modeLayout = layout1
+        self._modeBuilders = {
+            'common': self.commonModeF,
+            'skin': self.skinModeF,
+            'ctrl': self.ctrlModeF,
+            'anim': self.dynamicModeF,
+        }
+        self._activeMode = None
+        self._buildingMode = False
+        self._foldDefaults = {}
+        btnWidgetDict = {modeId: [button, None]
+                         for (modeId, _), button in zip(modeButtonDefs, modeButtonList)}
         for _btn in modeButtonList:
             _btn.clicked.connect(partial(self.switchModeF, _btn, btnWidgetDict))
-        # 創建一鍵收合
-        allWidgetData = {_: _.check for _ in btnWidgetDict.values() for _ in _[1]}
-        foldButtonDef.clicked.connect(partial(self.setFoldButtonDefF, allWidgetData))
-        foldButtonDef.clicked.connect(partial(self.setFoldButtonDefChF, btnWidgetDict['common'][1][1]))
+        foldButtonDef.clicked.connect(partial(self.setFoldButtonDefF, self._foldDefaults))
+        foldButtonDef.clicked.connect(lambda: self.setFoldButtonDefChF(self.cbUi))
         # 彈簧
         spacerItem = QtWidgets.QSpacerItem(
             0, 0, QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Expanding)
@@ -198,29 +200,65 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             pass
 
     def setFoldButtonDefF(self, data):
-        """關閉控件"""
+        """回復各工具箱初始開合狀態。未建的模式日後直接取得相同預設。"""
         for _w, _is in data.items():
             _w.switchWidgetF(_is)
 
-    def switchModeF(self, button, data):
-        """功能模組切換"""
-        for _bn, _btnWids in data.items():
-            if _btnWids[0] is button:
-                _btnWids[0].setProperty('check', True)
-                _btnWids[0].setStyle(_btnWids[0].style())
-                for _w in _btnWids[1]:
-                    _w.show()
-            else:
-                _btnWids[0].setProperty('check', False)
-                _btnWids[0].setStyle(_btnWids[0].style())
-                for _w in _btnWids[1]:
-                    _w.hide()
+    def _buildModeF(self, modeId):
+        # 暫存於未連接的 layout。建構器中途失敗時，目前的視窗和模式保持原樣。
+        staging = QtWidgets.QVBoxLayout()
+        widgets = None
+        self._buildingMode = True
+        try:
+            widgets = self._modeBuilders[modeId](staging)
+        finally:
+            self._buildingMode = False
+            # takeAt 解除 layout item 的所有權。尚未附到主窗的半成品由 Qt 回收。
+            while staging.count():
+                widget = staging.takeAt(0).widget()
+                if widget is not None and widgets is None:
+                    widget.deleteLater()
+        for widget in widgets:
+            widget.hide()
+            self._modeLayout.insertWidget(self._modeLayout.count() - 1, widget)
+            self._foldDefaults[widget] = widget.check
+        return widgets
 
-    def closeEvent(self):
+    def switchModeF(self, button, data):
+        """切換已建面板，按鈕目前所在的模式不重複執行顯示流程。"""
+        if self._buildingMode:
+            return
+        for modeId, (modeButton, widgets) in data.items():
+            if modeButton is button:
+                break
+        else:
+            return
+        previousMode = self._activeMode
+        if modeId == previousMode:
+            return
+        firstVisit = widgets is None
+        if firstVisit:
+            widgets = self._buildModeF(modeId)
+            data[modeId][1] = widgets
+        if previousMode is not None:
+            previousButton, previousWidgets = data[previousMode]
+            previousButton.setProperty('check', False)
+            previousButton.setStyle(previousButton.style())
+            for widget in previousWidgets:
+                widget.hide()
+        self._activeMode = modeId
+        button.setProperty('check', True)
+        button.setStyle(button.style())
+        for widget in widgets:
+            widget.show()
+        if firstVisit and previousMode is not None and ThUiConfig.pxSize > 1:
+            QtCore.QTimer.singleShot(0, self._fitWidthF)
+
+    def closeEvent(self, event):
         # 中斷 iPhone 連線
         if ThLiveLinkFace.isApp:
             ThLiveLinkFace.endF()
-        super().closeEvent()
+        super().closeEvent(event)
 
     def showEvent(self, e):
         super().showEvent(e)

@@ -155,6 +155,38 @@ class UiPanelWidthTest(unittest.TestCase):
                 '%s 內容 widget 最小寬 %dpx > %dpx'
                 % (key, metrics['widgetMinimumWidth'], limit))
 
+    def test_main_fits_each_mode_as_it_is_first_shown_at_px2(self):
+        import maya.cmds as cmds
+        if cmds.about(batch=True):
+            self.skipTest('主工具停靠視窗的實際寬度需要 Maya GUI')
+        import thRigToolsFiles.rig as rig
+        previous = rig.ThUiMain.instanceCls
+        svc = rig.ThI18n.instance()
+        self.addCleanup(svc.setLanguage, svc.language(), persist=False)
+        self.addCleanup(self.ThUiConfig.setPxSizeF, self.ThUiConfig.pxSize)
+        self.addCleanup(setattr, rig.ThUiMain, 'instanceCls', previous)
+        self.ThUiConfig.setPxSizeF(2)
+        svc.setLanguage('en', persist=False)
+        main = rig.ThUiMain()
+        self._hosts.append(main)
+        main.show(dockable=False)
+        area = main.findChild(self.QtWidgets.QScrollArea, 'mainScrollArea')
+        boxes = area.widget().layout()
+        buttons = main.findChildren(self.QtWidgets.QPushButton, 'modeButton')
+        self.assertEqual(len(buttons), 4)
+        for button in buttons:
+            with self.subTest(mode=button.text()):
+                button.click()
+                for _ in range(3):
+                    self.app.processEvents()
+                visible = [boxes.itemAt(i).widget() for i in range(boxes.count() - 1)]
+                visible = [box for box in visible if not box.isHidden()]
+                self.assertGreater(len(visible), 8)
+                self.assertEqual(area.horizontalScrollBar().maximum(), 0)
+                for box in visible:
+                    top = box.topBotton
+                    self.assertGreaterEqual(top.width(), top.sizeHint().width() - 1, top.text())
+
     def test_wave_haircard_and_cvsmooth_leave_margin_at_px1(self):
         for key in ('wave', 'haircard', 'cvsmooth', 'timeframe'):
             panelClass = dict(self.panelClasses)[key]
@@ -244,6 +276,68 @@ class UiPanelWidthTest(unittest.TestCase):
         self.assertEqual(spring2.startSpin.minimumWidth(),
                          self.ThUiConfig.pxF(58))
         self.assertEqual(spring2.startSpin.minimumWidth(), 116)
+
+    def test_shared_form_keeps_alignment_and_inputs_in_both_windows(self):
+        from thRigToolsFiles.i18n import ThI18n, tr
+        from thRigToolsFiles.thCurveCVSmoothUI import (
+            thCloseCurveCVSmoothWindowF, thShowCurveCVSmoothWindowF)
+
+        language = ThI18n.instance()
+        self.addCleanup(language.setLanguage, language.language(), persist=False)
+        self.addCleanup(self.ThUiConfig.setPxSizeF, self.ThUiConfig.pxSize)
+        self.addCleanup(thCloseCurveCVSmoothWindowF)
+        role = self.QtWidgets.QFormLayout.LabelRole
+        fieldRole = self.QtWidgets.QFormLayout.FieldRole
+        labelKey = 'cvs.ui.curve_cv_smooth.strength'
+        panel = dict(self.panelClasses)['cvsmooth']
+        for scale in (1, 2):
+            embedded = self._measureF(panel, scale)['box']
+            window = thShowCurveCVSmoothWindowF(parent=embedded.window())
+            try:
+                self.assertIs(window, thShowCurveCVSmoothWindowF(parent=embedded.window()))
+                self.assertIsNot(window.toolBox, embedded)
+                for box in (embedded, window.toolBox):
+                    form = box.formLayout
+                    self.assertEqual(form.spacing(), 2 * scale)
+                    self.assertTrue(form.contentsMargins().isNull())
+                    self.assertIs(form.itemAt(1, fieldRole).widget(), box.protectCheck)
+                    self.assertIsNotNone(form.itemAt(0, fieldRole).layout())
+                    self.assertEqual(box.lambdaSpin.maximumWidth(), 58 * scale)
+                    self.assertGreaterEqual(box.lambdaSpin.width(), box.lambdaSpin.minimumWidth())
+                    box.lambdaSpin.setValue(0.73)
+                self.assertEqual(embedded.lambdaSpin.width(), window.toolBox.lambdaSpin.width())
+                for locale in ('zh_TW', 'zh_CN', 'en'):
+                    language.setLanguage(locale, persist=False)
+                    self.app.processEvents()
+                    for box in (embedded, window.toolBox):
+                        with self.subTest(scale=scale, locale=locale, embedded=box is embedded):
+                            label = box.formLayout.itemAt(0, role).widget()
+                            self.assertEqual(label.text(), tr(labelKey))
+                            self.assertAlmostEqual(box.lambdaSpin.value(), 0.73)
+                            self.assertGreaterEqual(
+                                box.helpLabel.minimumHeight(),
+                                box.helpLabel.heightForWidth(box.helpLabel.width()))
+            finally:
+                thCloseCurveCVSmoothWindowF()
+                self.app.processEvents()
+
+    def test_shared_label_alignment_includes_hidden_rows_and_scales(self):
+        from thRigToolsFiles.rig.ui.widgets import ThUiFieldLabel
+
+        self.addCleanup(self.ThUiConfig.setPxSizeF, self.ThUiConfig.pxSize)
+        self.ThUiConfig.setPxSizeF(2)
+        host = self.QtWidgets.QWidget()
+        self._hosts.append(host)
+        short = ThUiFieldLabel('A', parent=host)
+        long = ThUiFieldLabel('A longer label for a hidden row', parent=host)
+        long.hide()
+        metrics = long.fontMetrics()
+        textWidth = (getattr(metrics, 'horizontalAdvance', None) or metrics.width)(long.text())
+        ThUiFieldLabel.alignColumnsF((short, long))
+        expected = max(textWidth, self.ThUiConfig.pxF(self.ThUiConfig.fieldLabelWidth)) + 6
+        self.assertEqual(short.text(), 'A:')
+        self.assertEqual(short.width(), expected)
+        self.assertEqual(long.width(), expected)
 
 
 if __name__ == '__main__':

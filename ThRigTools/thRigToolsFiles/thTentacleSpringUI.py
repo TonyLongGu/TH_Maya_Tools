@@ -30,21 +30,48 @@ B) 併進主工具列::
 
 # 直接執行 bootstrap：從 Script Editor 分頁或 __file__ 找 repo，載入 dev/thDevInstall.py 共用 helper。
 def _thDevPrepareDirectRunF():
-    import os, sys
-    _g = globals(); _files = [globals().get('__file__')]
-    _pkg, _name = globals().get('__package__'), globals().get('__name__')
-    if (isinstance(_pkg, str) and _pkg and isinstance(_name, str) and _name.startswith(_pkg + '.') and getattr(sys.modules.get(_pkg), '__path__', None) is not None and getattr(_g.get('__spec__'), 'name', None) == _name):
+    import sys
+
+    package, name = globals().get('__package__'), globals().get('__name__')
+    if (isinstance(package, str) and package and isinstance(name, str)
+            and name.startswith(package + '.')
+            and getattr(sys.modules.get(package), '__path__', None) is not None
+            and getattr(globals().get('__spec__'), 'name', None) == name):
         return False
+
+    import os
+    import runpy
+
+    def query(func):
+        try:
+            return func()
+        except Exception:
+            return None
+
+    current = focused = None
+    tabs = ()
     try:
-        import maya.cmds as _cmds, maya.mel as _mel
-        _files += [_mel.eval('getCurrentExecuterFilename()'), _mel.eval('$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter')]
-        _files += [_cmds.cmdScrollFieldExecuter(c, q=True, filename=True) for c in (_cmds.lsUI(type='cmdScrollFieldExecuter') or [])]
-    except Exception: pass
-    for _f in _files:
-        _h = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(_f))), 'dev', 'thDevInstall.py') if isinstance(_f, str) and _f else ''
-        if os.path.isfile(_h):
-            import runpy; return runpy.run_path(_h)['thDevPrepareDirectRunF'](_g, _files, _h)
-    return True
+        from maya import cmds, mel
+    except ImportError:
+        pass
+    else:
+        current = query(lambda: mel.eval('getCurrentExecuterFilename()'))
+        control = query(lambda: mel.eval('$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter'))
+        focused = query(lambda: cmds.cmdScrollFieldExecuter(control, q=True, filename=True)) if control else None
+        controls = query(lambda: cmds.lsUI(type='cmdScrollFieldExecuter')) or ()
+        tabs = [query(lambda tab=c: cmds.cmdScrollFieldExecuter(tab, q=True, filename=True)) for c in controls]
+    file_hint = globals().get('__file__')
+    for path in (current, focused, *tabs, file_hint):
+        if not isinstance(path, str) or os.path.basename(path) != 'thTentacleSpringUI.py':
+            continue
+        folder = os.path.dirname(os.path.realpath(path))
+        if os.path.basename(folder) != 'thRigToolsFiles':
+            continue
+        helper = os.path.join(os.path.dirname(folder), 'dev', 'thDevInstall.py')
+        if os.path.isfile(path) and os.path.isfile(helper):
+            return runpy.run_path(helper)['_bootstrapDirectRunUiF']('thTentacleSpring', current, focused, tabs, file_hint)
+    raise ImportError('Cannot locate the tool source. Use File > Open Script to run its Python tab, '
+                      'or run thDevRunUiFileF with the absolute UI path in a fresh Maya session.')
 
 
 _thDevDirectRun = _thDevPrepareDirectRunF()
@@ -123,6 +150,7 @@ try:
         ThUiSpinBox,
         ThUiToolBox,
         thUiButtonRowF,
+        thUiRowF,
         thUiSectionF,
     )
 except ImportError as _importErr:  # pragma: no cover - 只在安裝不完整時發生
@@ -573,18 +601,7 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         labels = QtWidgets.QWidget.findChildren(self, ThUiFieldLabel)
         if not labels:
             return
-        width = 0
-        for label in labels:
-            metrics = label.fontMetrics()
-            try:
-                advance = metrics.horizontalAdvance(label.text())
-            except AttributeError:      # PySide2 舊版沒有 horizontalAdvance
-                advance = metrics.width(label.text())
-            width = max(width, advance)
-        width = max(width, ThUiConfig.fieldLabelWidth * ThUiConfig.pxSize)
-        width += 3 * ThUiConfig.pxSize          # QSS 的 padding-right
-        for label in labels:
-            label.setFixedWidth(width)
+        ThUiFieldLabel.alignColumnsF(labels)
         spinWidth = ThUiConfig.pxF(58)
         spins = [row.spin for row in self._rows.values()]
         for name in ('startSpin', 'endSpin'):
@@ -611,28 +628,20 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         self.optionsSeparator = ThUiSeparationLine('H')
         self._paramLayout.addWidget(self.optionsSeparator)
 
-        layout = QtWidgets.QHBoxLayout()
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(2 * ThUiConfig.pxSize)
-        self.installButton = ThUiAppPushButton(tr_key='spring.ui.tentacle_spring.install_update')
+        _, buttons = thUiButtonRowF(self._paramLayout, [
+            ('spring.ui.tentacle_spring.install_update', self._installF),
+            ('spring.ui.tentacle_spring.remove', self._removeF),
+            ('spring.ui.tentacle_spring.reset', self._resetF),
+        ])
+        self.installButton, self.removeButton, self.resetButton = buttons
         setKeyText(self.installButton, 'spring.ui.tentacle_spring.install_spring_follow_on_the_listed_chain', 'toolTip')
-        layout.addWidget(self.installButton)
-        self.removeButton = ThUiAppPushButton(tr_key='spring.ui.tentacle_spring.remove')
         setKeyText(self.removeButton, 'spring.ui.tentacle_spring.remove_everything_added_by_this_tool_including_b', 'toolTip')
-        layout.addWidget(self.removeButton)
-        self.resetButton = ThUiAppPushButton(tr_key='spring.ui.tentacle_spring.reset')
         setKeyText(self.resetButton, 'spring.ui.tentacle_spring.reset_list_parameters_and_status_resets_this_pan', 'toolTip')
-        layout.addWidget(self.resetButton)
-        # 動作按鈕列放在同一個「參數（存在根控制器上）」區塊的表單內容下方
-        self._paramLayout.addLayout(layout)
 
         self.recaptureCheck = thTrCheckBoxF('spring.ui.tentacle_spring.recapture_rest_pose')
         setKeyText(self.recaptureCheck, 'spring.ui.tentacle_spring.use_the_current_pose_as_the_new_rest_pose_check', 'toolTip')
         self.layout.addWidget(self.recaptureCheck)
 
-        self.installButton.clicked.connect(self._installF)
-        self.removeButton.clicked.connect(self._removeF)
-        self.resetButton.clicked.connect(self._resetF)
 
     def _bakeSectionF(self):
         group, outer = thUiSectionF(
@@ -643,10 +652,7 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         # 最小寬約 306px，會把 300px 主視窗撐寬並裁掉右側按鈕。拆成兩列後
         # 每列仍是同一個 ThUiFieldLabel 欄寬＋固定 58px 數值框，數值框靠右對齊。
         rowStartWidget = QtWidgets.QWidget()
-        rowStart = QtWidgets.QHBoxLayout()
-        rowStart.setContentsMargins(0, 0, 0, 0)
-        rowStart.setSpacing(2 * ThUiConfig.pxSize)
-        rowStartWidget.setLayout(rowStart)
+        rowStart = thUiRowF(rowStartWidget)
         outer.addWidget(rowStartWidget)
         self._fieldRows.append(rowStartWidget)
         startLabel = ThUiFieldLabel(tr_key='spring.ui.tentacle_spring.start_frame')
@@ -656,10 +662,7 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         rowStart.addWidget(self.startSpin)
 
         rowEndWidget = QtWidgets.QWidget()
-        rowEnd = QtWidgets.QHBoxLayout()
-        rowEnd.setContentsMargins(0, 0, 0, 0)
-        rowEnd.setSpacing(2 * ThUiConfig.pxSize)
-        rowEndWidget.setLayout(rowEnd)
+        rowEnd = thUiRowF(rowEndWidget)
         outer.addWidget(rowEndWidget)
         self._fieldRows.append(rowEndWidget)
         endLabel = ThUiFieldLabel(tr_key='spring.ui.tentacle_spring.end_frame')
@@ -1616,5 +1619,5 @@ def thCloseTentacleSpringWindowF():
 
 
 if _thDevDirectRun:
-    from dev.thDevInstall import thDevRunUiF
+    thDevRunUiF = _thDevDirectRun
     thDevRunUiF('thTentacleSpring', 'thShowTentacleSpringWindowF')

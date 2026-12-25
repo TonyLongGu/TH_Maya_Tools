@@ -34,21 +34,7 @@ UI 模組是唯一允許 import `rig` 的例外（它要用 `ThUiOther`／`ThUiT
 `install.py` 按主按鈕時會一併清掉 `thRigToolsFiles.rig*` 與這五支工具的 UI／核心模組快取
 （含父套件屬性）並關閉舊獨立視窗，所以改過程式、UI Size 或語系後按主按鈕就是最新版。
 
-**開發中、尚未升格進 `ThUiMain` 的新工具**預設走 direct-run，**不需要安裝檔**，也不必先改
-`main.py`／共用 `install.py`：直接把核心 `th<Name>.py` 與 UI `th<Name>UI.py` 放進
-`ThRigTools/thRigToolsFiles/`，在 Maya Script Editor 選 `File > Open Script` 開啟 UI 檔，
-於 Python 分頁按 `Ctrl+Enter`／按 Execute 執行整份檔案；尾端 dev run 段會呼叫共用
-`ThRigTools/dev/thDevInstall.py` 的 `thDevRunUiF`（內部 `thDevRunF`），從磁碟重載最新核心／UI、
-必要時初始化 UI、關舊同標題獨立視窗並開 `ThUiOther` 原型窗，不影響正式 `TH RIG TOOLS`
-按鈕或其他工具。確認通過後才升格：在 `main.py`／`install.py` 註冊、補正式測試，最後由
-正式 `install.py` 重建 shelf（流程見 `NEW_TOOL_GUIDE.md` §2–§4）。
-
-**例外**：只有要把個別 UI 做成獨立安裝檔分享給別人，或開發期需要自己的 dev shelf 按鈕時，
-才複製 `docs/templates/new_tool/install_dev.py` 到 `ThRigTools/dev/install_<Name>.py`（薄 wrapper，
-只宣告 `thDevInstallF('<tool_id>')`）；執行後共用 `ThRigTools/dev/thDevInstall.py` 會在目前
-shelf 建立 `DEV <WINDOW_TITLE>` 按鈕，按鈕每次 fresh exec 同一 helper 呼叫 `thDevRunF`。
-移除時在 Maya 執行 `thDevUninstallF('<tool_id>')`；升格前若有建 wrapper 要刪除，正式安裝
-仍只走 `install.py`。
+新工具的獨立原型與正式整合見 [NEW_TOOL_GUIDE.md](../NEW_TOOL_GUIDE.md)。
 
 ## 載入方式（共通）
 
@@ -68,30 +54,3 @@ import thRigToolsFiles.fk_select as fk      # 換成上表的模組
 shelf 按鈕命令每次都會從磁碟新鮮讀取 `install.py` 的重新載入流程，不依賴 `sys.modules` 裡的舊快取。
 重新載入會在 Script Editor 印出「已載入 <檔案>（mtime <時間>）」，可據此確認是不是最新。
 場景內已安裝的工具資料不會自動升級——介面狀態列會顯示版本不符，按「安裝 / 更新」即可（參數沿用）。
-
-## 新增工具的規矩
-
-完整流程、檔案結構（核心腳本＋UI 檔＋共用 `install.py` 註冊＋`main.py` 一行整合）、
-可複製骨架與交付關卡見 **[docs/NEW_TOOL_GUIDE.md](../NEW_TOOL_GUIDE.md)**；
-模板在 `docs/templates/new_tool/`，靜態檢查用 `python docs/tools/new_tool_check.py th<Name>`。
-下面是無 UI 核心工具的最小要求：
-
-1. 程式放 `ThRigTools\thRigToolsFiles\th<Name>.py`，單檔、可獨立 import、
-   不 import `rig`（避免把整個 UI 一起拉起來），只依賴 maya、`i18n.tr` 與非 UI
-   共用套件 `thRigToolsFiles.shared`（共用 helper 從這裡取，不要複製進工具）。
-2. 模組開頭寫「用途／用法／不做的事」，有 `__version__` 與 `__all__`（只列公開介面）。
-3. 字串走三語語意 key catalog（`<tool>.core.*`），不硬寫中文、不用 `%s`／`.format()`。
-4. 開發用的測試資料產生器另外一支 `<名稱>_cases.py`，不要混進公開模組。
-5. 測試放 `ThRigTools\tests\test_<名稱>.py`，由 `run_tests.py` 自動收。
-6. 說明放 `docs\tools\<名稱>.md`，並回到本表加一列。
-7. 要接 UI 或改安裝腳本前先照 `docs/NEW_TOOL_GUIDE.md` 做獨立 `ThUiOther` 原型（預設
-   direct-run：在 Maya Script Editor 開啟 UI 檔執行整份檔案，不需要安裝檔），不改
-   `main.py`／共用 `install.py`，也不在 `ThRigTools` 根目錄新增 `install_<tool>.py`。只有
-   例外要把個別 UI 做成獨立安裝檔分享給別人，或開發期需要 shelf 按鈕時，才可在
-   `ThRigTools/dev/install_<Name>.py` 放薄 wrapper（模板 `docs/templates/new_tool/install_dev.py`，
-   呼叫共用 `thDevInstall.py` 建自己的 `DEV ...` 按鈕、只開原型窗）。經使用者同意升格後才
-   註冊 `main.py` 與共用 `install.py`、加正式測試；若建過 dev wrapper 要刪除並用
-   `thDevUninstallF` 移除 dev shelf 按鈕，最後由正式 `install.py` 重建 `TH RIG TOOLS` shelf。
-
-
-

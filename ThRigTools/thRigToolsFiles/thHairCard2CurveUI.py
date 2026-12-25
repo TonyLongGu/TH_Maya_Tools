@@ -43,21 +43,48 @@ B) 併進主工具列（模組化）::
 
 # 直接執行 bootstrap：從 Script Editor 分頁或 __file__ 找 repo，載入 dev/thDevInstall.py 共用 helper。
 def _thDevPrepareDirectRunF():
-    import os, sys
-    _g = globals(); _files = [globals().get('__file__')]
-    _pkg, _name = globals().get('__package__'), globals().get('__name__')
-    if (isinstance(_pkg, str) and _pkg and isinstance(_name, str) and _name.startswith(_pkg + '.') and getattr(sys.modules.get(_pkg), '__path__', None) is not None and getattr(_g.get('__spec__'), 'name', None) == _name):
+    import sys
+
+    package, name = globals().get('__package__'), globals().get('__name__')
+    if (isinstance(package, str) and package and isinstance(name, str)
+            and name.startswith(package + '.')
+            and getattr(sys.modules.get(package), '__path__', None) is not None
+            and getattr(globals().get('__spec__'), 'name', None) == name):
         return False
+
+    import os
+    import runpy
+
+    def query(func):
+        try:
+            return func()
+        except Exception:
+            return None
+
+    current = focused = None
+    tabs = ()
     try:
-        import maya.cmds as _cmds, maya.mel as _mel
-        _files += [_mel.eval('getCurrentExecuterFilename()'), _mel.eval('$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter')]
-        _files += [_cmds.cmdScrollFieldExecuter(c, q=True, filename=True) for c in (_cmds.lsUI(type='cmdScrollFieldExecuter') or [])]
-    except Exception: pass
-    for _f in _files:
-        _h = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(_f))), 'dev', 'thDevInstall.py') if isinstance(_f, str) and _f else ''
-        if os.path.isfile(_h):
-            import runpy; return runpy.run_path(_h)['thDevPrepareDirectRunF'](_g, _files, _h)
-    return True
+        from maya import cmds, mel
+    except ImportError:
+        pass
+    else:
+        current = query(lambda: mel.eval('getCurrentExecuterFilename()'))
+        control = query(lambda: mel.eval('$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter'))
+        focused = query(lambda: cmds.cmdScrollFieldExecuter(control, q=True, filename=True)) if control else None
+        controls = query(lambda: cmds.lsUI(type='cmdScrollFieldExecuter')) or ()
+        tabs = [query(lambda tab=c: cmds.cmdScrollFieldExecuter(tab, q=True, filename=True)) for c in controls]
+    file_hint = globals().get('__file__')
+    for path in (current, focused, *tabs, file_hint):
+        if not isinstance(path, str) or os.path.basename(path) != 'thHairCard2CurveUI.py':
+            continue
+        folder = os.path.dirname(os.path.realpath(path))
+        if os.path.basename(folder) != 'thRigToolsFiles':
+            continue
+        helper = os.path.join(os.path.dirname(folder), 'dev', 'thDevInstall.py')
+        if os.path.isfile(path) and os.path.isfile(helper):
+            return runpy.run_path(helper)['_bootstrapDirectRunUiF']('thHairCard2Curve', current, focused, tabs, file_hint)
+    raise ImportError('Cannot locate the tool source. Use File > Open Script to run its Python tab, '
+                      'or run thDevRunUiFileF with the absolute UI path in a fresh Maya session.')
 
 
 _thDevDirectRun = _thDevPrepareDirectRunF()
@@ -110,6 +137,7 @@ try:
         ThUiToolBox,
         thUiButtonF,
         thUiButtonRowF,
+        thUiRowF,
         thUiSectionF,
     )
 except ImportError as _importErr:  # pragma: no cover - 只在安裝不完整時發生
@@ -184,31 +212,23 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
         grpBox, layout1 = thUiSectionF(self.layout, title_key='hair.ui.hair_card2_curve.conversion_options')
         self.conversionOptionsSection = grpBox
 
-        layout2 = ThUiFormLayout()
-        layout2.setContentsMargins(0, 0, 0, 0)
-        layout2.setSpacing(2 * ThUiConfig.pxSize)
+        layout2 = ThUiFormLayout(spacing=2, margins=0)
         layout1.addLayout(layout2)
         self.formLayout = layout2
 
         # 1) 每條點數（spin box）
-        layout2.setWidget(0, QtWidgets.QFormLayout.LabelRole,
-                          thTrLabelF('hair.ui.hair_card2_curve.points_per_curve'))
         self.samplesSpin = ThUiSpinBox(h2c.DEFAULT_SAMPLES, 4, 60)
         setKeyText(self.samplesSpin, 'hair.ui.hair_card2_curve.cv_count_per_curve_fewer_lighter_curve_easier_in', 'toolTip')
-        layout2.setWidget(0, QtWidgets.QFormLayout.FieldRole, self.samplesSpin)
+        layout2.setFieldF(0, thTrLabelF('hair.ui.hair_card2_curve.points_per_curve'), self.samplesSpin)
 
         # 2) 最短長度（double spin box）
-        layout2.setWidget(1, QtWidgets.QFormLayout.LabelRole,
-                          thTrLabelF('hair.ui.hair_card2_curve.min_length'))
         self.minLenSpin = ThUiDoubleSpinBox(
             h2c.DEFAULT_MIN_LEN, 0.0, 10000.0, 2)
         self.minLenSpin.setSingleStep(0.5)
         setKeyText(self.minLenSpin, 'hair.ui.hair_card2_curve.skip_cards_shorter_than_this_scene_units_0_keep', 'toolTip')
-        layout2.setWidget(1, QtWidgets.QFormLayout.FieldRole, self.minLenSpin)
+        layout2.setFieldF(1, thTrLabelF('hair.ui.hair_card2_curve.min_length'), self.minLenSpin)
 
         # 3) 髮根方向（下拉）
-        layout2.setWidget(2, QtWidgets.QFormLayout.LabelRole,
-                          thTrLabelF('hair.ui.hair_card2_curve.root_direction'))
         self.orientCombo = ThUiComboBox()
         for value, text in ORIENT_ITEMS:
             addTrItem(self.orientCombo, text, value)
@@ -217,16 +237,12 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
             QtWidgets.QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.orientCombo.setMinimumContentsLength(8)
         setKeyText(self.orientCombo, 'hair.ui.hair_card2_curve.which_end_is_the_root_y_higher_y_end_upward_grow', 'toolTip')
-        layout2.setWidget(2, QtWidgets.QFormLayout.FieldRole, self.orientCombo)
+        layout2.setFieldF(2, thTrLabelF('hair.ui.hair_card2_curve.root_direction'), self.orientCombo)
 
         # 4) scalp 物件：欄位是一個組合控件（唯讀 line edit ＋ 用選取），
         #    做法同 ThUiToolBoxSelectType 的 customType 列。
-        layout2.setWidget(3, QtWidgets.QFormLayout.LabelRole,
-                          thTrLabelF('hair.ui.hair_card2_curve.scalp_object'))
-        layout3 = QtWidgets.QHBoxLayout()
-        layout3.setContentsMargins(0, 0, 0, 0)
-        layout3.setSpacing(2 * ThUiConfig.pxSize)
-        layout2.setLayout(3, QtWidgets.QFormLayout.FieldRole, layout3)
+        layout3 = thUiRowF()
+        layout2.setFieldF(3, thTrLabelF('hair.ui.hair_card2_curve.scalp_object'), layout3)
         self.scalpEdit = QtWidgets.QLineEdit(h2c.DEFAULT_SCALP)
         # 這裡存的是物件名稱，不是自由輸入：唯讀，只能由「用選取」或開窗同步填入
         self.scalpEdit.setReadOnly(True)
@@ -241,12 +257,10 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
             QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Fixed)
 
         # 5) 檔名前綴（line edit；提示在 placeholder，不是欄位的值）
-        layout2.setWidget(4, QtWidgets.QFormLayout.LabelRole,
-                          thTrLabelF('hair.ui.hair_card2_curve.prefix'))
         self.prefixEdit = QtWidgets.QLineEdit('')
         setKeyText(self.prefixEdit, 'hair.ui.hair_card2_curve.empty_mesh_name', 'placeholderText')
         setKeyText(self.prefixEdit, 'hair.ui.hair_card2_curve.curve_prefix_empty_text_before_the_first_undersc', 'toolTip')
-        layout2.setWidget(4, QtWidgets.QFormLayout.FieldRole, self.prefixEdit)
+        layout2.setFieldF(4, thTrLabelF('hair.ui.hair_card2_curve.prefix'), self.prefixEdit)
 
         # 表單與動作按鈕列之間的水平分隔線（沿用鏡像工具的框架控件與共用 QSS）
         self.optionsSeparator = ThUiSeparationLine('H')
@@ -302,16 +316,7 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
             field.setFixedHeight(height)
         # 按鈕跟著欄位同高，才不會把 scalp 那一列撐高
         self.pickButton.setFixedHeight(height)
-        self._fitWrappedLabelF(self.helpLabel)
-
-    def _fitWrappedLabelF(self, label):
-        """wordWrap 的 QLabel 在版面定寬後，把最小高度補到實際換行需要的高度。"""
-        width = label.width()
-        if width <= 0:
-            return
-        need = label.heightForWidth(width)
-        if need > 0 and label.minimumHeight() != need:
-            label.setMinimumHeight(need)
+        self.helpLabel.fitHeightF()
 
     def _onLanguageChangedF(self):
         self._alignRowHeightsF()
@@ -333,7 +338,7 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
         except Exception:
             pass
         # 視窗變窄 → 說明文字多一行；先補高度，不然視窗底邊會切字
-        self._fitWrappedLabelF(self.helpLabel)
+        self.helpLabel.fitHeightF()
 
     # ---------------------------------------------------------- 操作
 
@@ -584,5 +589,5 @@ def thCloseHairCard2CurveWindowF():
 
 
 if _thDevDirectRun:
-    from dev.thDevInstall import thDevRunUiF
+    thDevRunUiF = _thDevDirectRun
     thDevRunUiF('thHairCard2Curve', 'thShowHairCard2CurveWindowF')

@@ -2429,12 +2429,12 @@
  "ThUiToolBoxTimeFrameConvert": {
   "counts": {
    "QGroupBox": 2,
-   "QLabel": 4,
+   "QLabel": 3,
    "QLineEdit": 8,
    "QWidget": 2,
    "ThUiAppPushButton": 3,
    "ThUiDoubleSpinBox": 2,
-   "ThUiFieldLabel": 1,
+   "ThUiFieldLabel": 2,
    "ThUiLabelAnnotation": 1,
    "ThUiPushButton": 3,
    "ThUiSeparationLine": 2,

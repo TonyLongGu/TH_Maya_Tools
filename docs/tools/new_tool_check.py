@@ -26,19 +26,12 @@
 
 檢查項目（違規時印出原因並以 exit 1 結束）：
   1. 檔案命名：核心 ``th<Name>.py`` 與 UI ``th<Name>UI.py`` 成對存在。
-  2. 核心：docstring 有用途／用法／不做的事、``__version__``、``__all__``、
-     公開 ``th*F`` 函式；只 import maya／標準庫／i18n，不 import Qt 或 rig。
-  3. UI：``ThUiToolBox<Name>`` 繼承 ``ThUiToolBox``、有 label_key／connShowOtherWinF／
-     _runF／_resetF，提供 ``thShow<Name>WindowF``／``thClose<Name>WindowF``，使用
-     框架畫布（thUiSectionF／ThUiFormLayout／ThUiFieldLabel／ThTrLabelF／
-     ThUiSeparationLine／thUiButtonRowF／ThUiLabelAnnotation）與 ThUiOther；
-     ``ThUiOther`` 接受直接呼叫或類別繼承（``class X(ThUiOther)``）；
-     只從 rig.ui.widgets 取 Qt／框架，不直接 import PySide／Qt。
-     已審閱的 legacy 舊版面 UI 有明確且範圍限定的例外（見
-     ``_LEGACY_UI_REQUIRED_CALL_EXCEPTIONS``：CurveCVSmooth／HairCard2Curve 免
-     ThUiFieldLabel，TentacleWave 免 ThUiFormLayout，TentacleSpring 免
-     ThUiFormLayout／thTrLabelF）；只按 UI 檔名精確豁免列出的 helper，模板與新工具
-     仍要求全部框架畫布。
+   2. 核心：docstring 有用途／用法／不做的事、``__version__``、``__all__``、
+      公開 ``th*F`` 函式；禁止核心直接依賴 Qt 或 rig。
+   3. UI：``ThUiToolBox<Name>`` 繼承 ``ThUiToolBox``、有 label_key／connShowOtherWinF，
+      提供 ``thShow<Name>WindowF``／``thClose<Name>WindowF`` 與共用 ``ThUiOther``
+      視窗（接受直接呼叫或繼承）。有 ``ThUiFormLayout`` 的表單使用 ``thTrLabelF``。
+      其餘版面元件依 UI_STYLE.md 選用。從 rig.ui.widgets 取 Qt／框架。
   4. 禁止寫法：舊 i18n API（ThLanguage 等）、私有子類框架（class _ThUi）、自訂
      樣式（QGroupBox::title／subcontrol-position／非狀態色的 setStyleSheet）、
      QGridLayout、直接 QGroupBox／QFormLayout／QLabel、全域 QApplication 主題、
@@ -54,7 +47,7 @@
      不得有 install_<name>.py；升格後 ThRigTools/dev/install_<Name>.py 也必須刪除。
      --stage promoted 強制要求全部完成。
   8. direct-run（必要機制，沒有 wrapper 也要驗）：UI 檔要有頂部精簡 bootstrap
-     ``_thDevPrepareDirectRunF()``（約 15 行，在任何 ``thRigToolsFiles``／相對匯入之前
+     ``_thDevPrepareDirectRunF()``（在任何 ``thRigToolsFiles``／相對匯入之前
      執行，正常 package import 只回 False、不碰 sys.path）；它需以
      ``globals().get('__name__')``／``globals().get('__package__')``／
      ``globals().get('__file__')``＋``sys.modules``＋``__spec__`` 安全分辨直接執行與
@@ -62,12 +55,10 @@
      最後 focused 與列舉所有 Script Editor 分頁：``cmdScrollFieldExecuter``／``lsUI``／
      ``$gLastFocusedCommandExecuter``／``getCurrentExecuterFilename``），從
      ``<ThRigTools>/thRigToolsFiles`` 往上找到 repo 後載入共用
-     ``dev/thDevInstall.py`` 的 ``thDevPrepareDirectRunF``；完整 Script Editor 查詢、
-     repo 定位與 ``sys.path`` 正規化去重插入都由共用 helper 負責（bootstrap 需保持
-     精簡，不可把完整定位邏輯貼回 UI，也不使用已載入模組／cwd／sys.path fallback；
-     檢查器限制 AST statement 數與行數）。UI 檔尾端要有模組層
-     ``if _thDevDirectRun:`` 守衛，內含 ``from dev.thDevInstall import thDevRunUiF``
-     與字面 tool id／show 函式的共用呼叫；``thDevRunUiF`` 不得在守衛外被呼叫
+     ``dev/thDevInstall.py`` 的 ``_bootstrapDirectRunUiF``。檔頭各自查分頁並找到
+     helper，共用 helper 判定來源、檢查 checkout 及設定 sys.path。UI 檔尾端在
+     ``if _thDevDirectRun:`` 守衛內使用該 helper 回傳的 ``thDevRunUiF``，
+     傳字面 tool id／show 函式；``thDevRunUiF`` 不得在守衛外被呼叫
      （正常 import 不執行）。
   9. dev wrapper（可選例外）：``ThRigTools/dev/install_<Name>.py``（模板
      ``docs/templates/new_tool/install_dev.py``）必須是薄 wrapper：只 import os／sys／
@@ -116,34 +107,11 @@ _PX_SIZE_ASSIGN_RE = re.compile(r'ThUiConfig\s*\.\s*pxSize\s*=[^=]')
 _RAW_WIDGET_NAMES = ('QGroupBox', 'QFormLayout', 'QGridLayout', 'QLabel')
 
 _UI_REQUIRED_CALLS = (
-    'thUiSectionF',
-    'ThUiFormLayout',
-    'thTrLabelF',
-    'ThUiFieldLabel',
-    'ThUiSeparationLine',
-    'thUiButtonRowF',
-    'ThUiLabelAnnotation',
     'ThUiOther',
     'connShowOtherWinF',
     'topLevelWidgets',
     'deleteLater',
 )
-
-# 已審閱的 legacy 舊版面 UI 例外（方案 A：保留舊 UI，不改版面／版權，只在 checker
-# 明確豁免已確認不適用或屬舊架構的 helper）。範圍只按 UI 檔名 stem 精確比對：
-# * 不從 _UI_REQUIRED_CALLS 移除任何項目，模板與新工具仍全部必檢。
-# * 只豁免列出的 token，其他框架畫布照常要求。
-# * template=True 不套用，避免模板被當成 legacy。
-_LEGACY_UI_REQUIRED_CALL_EXCEPTIONS = {
-    # CV 點平滑：全部表單走 ThUiFormLayout，沒有手排列標籤，不需 ThUiFieldLabel。
-    'thCurveCVSmoothUI': frozenset({'ThUiFieldLabel'}),
-    # 髮片轉曲線：全部表單走 ThUiFormLayout，沒有手排列標籤，不需 ThUiFieldLabel。
-    'thHairCard2CurveUI': frozenset({'ThUiFieldLabel'}),
-    # 觸手波動：舊手排版面，未使用 ThUiFormLayout；ThUiOther 由 _WaveWindow 繼承使用。
-    'thTentacleWaveUI': frozenset({'ThUiFormLayout'}),
-    # 觸手彈簧：舊手排列／舊標籤架構，未使用 ThUiFormLayout 與 thTrLabelF。
-    'thTentacleSpringUI': frozenset({'ThUiFormLayout', 'thTrLabelF'}),
-}
 
 # dev thin wrapper（ThRigTools/dev/install_<Name>.py）只允許的最終呼叫名稱。
 # 目的不是防惡意程式，而是防止把 shelf／重載／寫檔邏輯複製回 wrapper。
@@ -156,8 +124,8 @@ _DEV_ALLOWED_CALLS = frozenset({
 })
 _DEV_ALLOWED_IMPORTS = frozenset({'os', 'sys', 'dev.thDevInstall'})
 _DEV_MAX_STATEMENTS = 30
-_DIRECT_RUN_MAX_BOOTSTRAP_STMTS = 20
-_DIRECT_RUN_MAX_BOOTSTRAP_LINES = 20
+_DIRECT_RUN_MAX_BOOTSTRAP_STMTS = 33
+_DIRECT_RUN_MAX_BOOTSTRAP_LINES = 44
 
 
 def _readF(path):
@@ -386,7 +354,7 @@ def _uiUsedSymbolsF(tree):
 
 
 def _checkUiF(tree, source, path, errors, coreStem, toolboxClass, showName,
-              closeName, uiStem=None, template=False):
+              closeName):
     doc = ast.get_docstring(tree) or ''
     if not doc.strip():
         _errF(errors, path, 'UI 模組缺少 docstring（說明用法與版型）')
@@ -405,12 +373,10 @@ def _checkUiF(tree, source, path, errors, coreStem, toolboxClass, showName,
             _errF(errors, path, '%s 必須繼承 ThUiToolBox' % toolboxClass,
                   cls.lineno)
         methods = {n.name: n for n in cls.body if isinstance(n, ast.FunctionDef)}
-        for method in ('__init__', '_runF', '_resetF'):
-            if method not in methods:
-                _errF(errors, path, '%s 缺少方法 %s' % (toolboxClass, method),
-                      cls.lineno)
         init = methods.get('__init__')
-        if init is not None:
+        if init is None:
+            _errF(errors, path, '%s 缺少方法 __init__' % toolboxClass, cls.lineno)
+        else:
             hasLabelKey = False
             hasOtherWin = False
             for node in ast.walk(init):
@@ -431,18 +397,13 @@ def _checkUiF(tree, source, path, errors, coreStem, toolboxClass, showName,
     for name in (showName, closeName):
         if name not in funcs:
             _errF(errors, path, '缺少函式 %s' % name)
-    # 框架畫布必須真的被呼叫（不是只 import）；ThUiOther 亦接受 class 繼承。
-    # 已審閱 legacy UI 只豁免列出的 helper，模板與新工具仍全部要求。
+    # 視窗契約一律檢查。版面元件依畫面需求選用，禁止的原生替代元件另行檢查。
     usedSymbols = _uiUsedSymbolsF(tree)
-    legacyExceptions = frozenset()
-    if not template and uiStem:
-        legacyExceptions = _LEGACY_UI_REQUIRED_CALL_EXCEPTIONS.get(
-            uiStem, frozenset())
     for token in _UI_REQUIRED_CALLS:
-        if token in legacyExceptions:
-            continue
         if token not in usedSymbols:
             _errF(errors, path, 'UI 必須使用框架元件／helper：%s' % token)
+    if 'ThUiFormLayout' in usedSymbols and 'thTrLabelF' not in usedSymbols:
+        _errF(errors, path, 'ThUiFormLayout 的表單標籤須使用 thTrLabelF')
     names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
     if 'ThUiConfig' not in names:
         _errF(errors, path, 'UI 尺寸必須走 ThUiConfig.pxF()／pxSize')
@@ -496,14 +457,13 @@ def checkDirectRunF(source, tree, path, errors, toolId, showName):
       ``globals().get('__file__')`` 安全取值、以 ``sys.modules`` 與 ``__spec__``
       驗證正常 package import，以標準 File > Open Script 流程收集 __file__ 與
       Script Editor 分頁（cmdScrollFieldExecuter／lsUI／$gLastFocusedCommandExecuter／
-      getCurrentExecuterFilename），找到 repo 後載入共用 ``thDevPrepareDirectRunF``
+      getCurrentExecuterFilename），找到 repo 後載入共用 ``_bootstrapDirectRunUiF``
       （位於 dev/thDevInstall.py）由它做定位與 sys.path 插入；bootstrap 必須保持
       精簡（不用已載入模組／cwd／sys.path fallback）。
     * 核心／框架 import 分支以 ``_thDevDirectRun`` 判斷，不再只看原始
       ``__package__``（避免 persistent globals 有值時誤走相對匯入）。
-    * 模組層 ``if _thDevDirectRun:`` 守衛內恰好呼叫一次 ``thDevRunUiF``，以字面
-      tool id／show 函式呼叫且含 ``from dev.thDevInstall import thDevRunUiF``；
-      守衛外不可呼叫（正常 import 不執行）。
+    * 模組層 ``if _thDevDirectRun:`` 守衛內接收綁定來源的 runner，並以字面
+      tool id／show 函式呼叫一次。守衛外不可呼叫。
     """
     result = errors
     bootstrapFn, flagAssign = _findBootstrapCallF(tree)
@@ -559,16 +519,20 @@ def checkDirectRunF(source, tree, path, errors, toolId, showName):
         for sub in ast.walk(bootstrapFn):
             if not isinstance(sub, ast.Call):
                 continue
-            if _funcNameF(sub.func) == 'thDevPrepareDirectRunF':
-                helperCalls.append(sub)
-            elif (isinstance(sub.func, ast.Subscript)
-                  and isinstance(sub.func.slice, ast.Constant)
-                  and sub.func.slice.value == 'thDevPrepareDirectRunF'):
+            if (isinstance(sub.func, ast.Subscript)
+                    and isinstance(sub.func.slice, ast.Constant)
+                    and sub.func.slice.value == '_bootstrapDirectRunUiF'
+                    and isinstance(sub.func.value, ast.Call)
+                    and _funcNameF(sub.func.value.func) == 'run_path'):
                 helperCalls.append(sub)
         if not helperCalls:
             _errF(result, path,
-                  'UI direct-run bootstrap 需委派共用 thDevPrepareDirectRunF()'
+                  'UI direct-run bootstrap 需委派共用 _bootstrapDirectRunUiF()'
                   '（dev/thDevInstall.py）定位 repo 與插入 sys.path',
+                  bootstrapFn.lineno)
+        elif any(not call.args or not isinstance(call.args[0], ast.Constant)
+                 or call.args[0].value != toolId for call in helperCalls):
+            _errF(result, path, 'UI direct-run bootstrap 必須以字面工具 id %r 定位來源' % toolId,
                   bootstrapFn.lineno)
         if ('thDevInstall.py' not in fnSrc
                 and 'dev.thDevInstall' not in fnSrc):
@@ -584,25 +548,19 @@ def checkDirectRunF(source, tree, path, errors, toolId, showName):
             _errF(result, path,
                   'UI direct-run bootstrap 過於肥大（%d 個 statement，%d 行，'
                   '上限 %d／%d）：請把定位邏輯留在 dev/thDevInstall.py 的 '
-                  'thDevPrepareDirectRunF'
+                  '_bootstrapDirectRunUiF'
                   % (stmtCount, lineCount, _DIRECT_RUN_MAX_BOOTSTRAP_STMTS,
                      _DIRECT_RUN_MAX_BOOTSTRAP_LINES),
                   bootstrapFn.lineno)
         helperPath = os.path.join(TH_TOOLS_DIR, 'dev', 'thDevInstall.py')
         if os.path.isfile(helperPath):
             helperSource = _readF(helperPath)
-            if 'def thDevPrepareDirectRunF(' not in helperSource:
+            if 'def _bootstrapDirectRunUiF(' not in helperSource:
                 _errF(result, helperPath,
-                      '共用 dev helper 缺少 thDevPrepareDirectRunF(...)')
+                      '共用 dev helper 缺少 _bootstrapDirectRunUiF(...)')
             elif 'sys.path.insert' not in helperSource:
                 _errF(result, helperPath,
                       '共用 dev helper 需把 repo 的 ThRigTools 插入 sys.path')
-            for token in ('cmdScrollFieldExecuter', 'lsUI',
-                          '$gLastFocusedCommandExecuter',
-                          'getCurrentExecuterFilename'):
-                if token not in helperSource:
-                    _errF(result, helperPath,
-                          '共用 dev helper 缺少 Script Editor 查詢：%s' % token)
 
     # 核心 import 分支需以 _thDevDirectRun 判斷，不能只看 __package__ 真值。
     guardBranchFound = False
@@ -627,22 +585,22 @@ def checkDirectRunF(source, tree, path, errors, toolId, showName):
     # 尾端 direct-run：thDevRunUiF 必須在所有 _thDevDirectRun 守衛內恰好呼叫一次
     guardedIfs = []
     for node in tree.body:
-        if (isinstance(node, ast.If)
-                and _testReferencesNameF(node.test, '_thDevDirectRun')):
+        if (isinstance(node, ast.If) and isinstance(node.test, ast.Name)
+                and node.test.id == '_thDevDirectRun'):
             guardedIfs.append(node)
     guardedCalls = []
     guardedCallIds = set()
     for guard in guardedIfs:
-        for sub in ast.walk(guard):
+        for sub in guard.body:
+            if not isinstance(sub, ast.Expr):
+                continue
+            sub = sub.value
             if (isinstance(sub, ast.Call)
                     and _funcNameF(sub.func) == 'thDevRunUiF'):
                 guardedCalls.append(sub)
                 guardedCallIds.add(id(sub))
     unguardedCalls = []
     for node in tree.body:
-        if isinstance(node, ast.If) and _testReferencesNameF(
-                node.test, '_thDevDirectRun'):
-            continue
         for sub in ast.walk(node):
             if (isinstance(sub, ast.Call)
                     and _funcNameF(sub.func) == 'thDevRunUiF'
@@ -691,13 +649,16 @@ def checkDirectRunF(source, tree, path, errors, toolId, showName):
         _errF(result, path,
               'thDevRunUiF 只能在 if _thDevDirectRun 守衛內呼叫，正常 import 不可執行',
               getattr(call, 'lineno', None))
-    hasImport = any(
-        module == 'dev.thDevInstall' and 'thDevRunUiF' in names
-        for module, names, _lineno in _importsF(tree)
+    boundRunner = any(
+        isinstance(node, ast.Assign) and isinstance(node.value, ast.Name)
+        and node.value.id == '_thDevDirectRun'
+        and any(isinstance(target, ast.Name) and target.id == 'thDevRunUiF'
+                for target in node.targets)
+        for guard in guardedIfs for node in guard.body
     )
-    if not hasImport:
+    if not boundRunner:
         _errF(result, path,
-              'UI direct-run 需 from dev.thDevInstall import thDevRunUiF（共用 helper）')
+              'UI direct-run 需使用 thDevRunUiF = _thDevDirectRun 綁定所選來源')
 
     # bootstrap 必須在所有 thRigToolsFiles／相對匯入之前：否則頂部核心 import 會在
     # sys.path 設定前先失敗（ModuleNotFoundError: No module named 'th<Name>'）。
@@ -1062,7 +1023,7 @@ def checkFilesF(corePath, uiPath=None, repoRoot=None, template=False, prefix=Non
 
     _checkCoreF(coreTree, coreSource, corePath, errors)
     _checkUiF(uiTree, uiSource, uiPath, errors, coreStem, toolboxClass,
-              showName, closeName, uiStem=uiStem, template=template)
+              showName, closeName)
     checkDirectRunF(uiSource, uiTree, uiPath, errors, coreStem, showName)
     _checkForbiddenTextF(coreSource, corePath, errors, 'core')
     _checkForbiddenTextF(uiSource, uiPath, errors, 'ui')

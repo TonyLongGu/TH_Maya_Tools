@@ -66,6 +66,7 @@ from __future__ import annotations
 import importlib
 import importlib.machinery
 import importlib.util
+from functools import partial
 import os
 import re
 import sys
@@ -129,10 +130,7 @@ def _isToolsRootF(folder):
 def _resolveToolsRootFromF(anchors, helperFile=None):
     """從 helper 檔位置或 anchors 解析 repo root（不做隨機鄰近資料夾掃描）。
 
-    固定規則：helperFile 的上兩層優先；否則逐一走訪 anchor（__file__、
-    Script Editor 分頁檔名、已載入套件路徑、sys.path、cwd）本身與其上層
-    目錄，以及每層的 ThRigTools 子目錄。不再 listdir 掃描鄰近資料夾，避免
-    多個 checkout 並存時挑錯 repo。
+    明確指定的 helperFile 優先。其餘依呼叫端傳入的來源順序查找上層目錄。
     """
     if isinstance(helperFile, str) and helperFile:
         try:
@@ -190,11 +188,14 @@ def _scriptEditorAnchorsF():
     except Exception:
         pass
     try:
-        for ctrl in (cmds.lsUI(type='cmdScrollFieldExecuter') or []):
-            anchors.append(cmds.cmdScrollFieldExecuter(
-                ctrl, q=True, filename=True))
+        controls = cmds.lsUI(type='cmdScrollFieldExecuter') or []
     except Exception:
-        pass
+        controls = []
+    for ctrl in controls:
+        try:
+            anchors.append(cmds.cmdScrollFieldExecuter(ctrl, q=True, filename=True))
+        except Exception:
+            continue
     return anchors
 
 
@@ -208,8 +209,8 @@ def _collectDirectRunAnchorsF(callerGlobals, anchors=None):
     collected = []
     if anchors is not None:
         collected.extend(anchors)
-    collected.append(g.get('__file__'))
     collected.extend(_scriptEditorAnchorsF())
+    collected.append(g.get('__file__'))
     return collected
 
 
@@ -233,8 +234,53 @@ def thDevPrepareDirectRunF(callerGlobals=None, anchors=None, helperFile=None):
     anchors = _collectDirectRunAnchorsF(g, anchors)
     root = _resolveToolsRootFromF(anchors, helperFile)
     if root:
+        _checkCheckoutF(root)
         _ensureToolsPathF(root)
     return True
+
+
+def _bootstrapDirectRunUiF(tool_id, current, focused, tabs, file_hint):
+    """選定直跑來源，回傳綁定該 checkout 的 runner。分頁查詢只由檔頭做一次。"""
+    filename = _validateToolIdF(tool_id) + 'UI.py'
+
+    def rootForF(path):
+        if not isinstance(path, str) or os.path.basename(path) != filename:
+            return None
+        path = os.path.realpath(path)
+        folder = os.path.dirname(path)
+        root = os.path.dirname(folder)
+        if (os.path.basename(folder) == 'thRigToolsFiles' and os.path.isfile(path)
+                and os.path.isfile(os.path.join(root, 'dev', 'thDevInstall.py'))):
+            return root
+        return None
+
+    root = rootForF(current) or rootForF(focused)
+    if root is None:
+        tabRoots = {os.path.normcase(candidate): candidate
+                    for candidate in map(rootForF, tabs) if candidate}
+        if len(tabRoots) > 1:
+            raise ImportError('Multiple ThRigTools checkouts have this UI open. '
+                              'Activate its tab or run thDevRunUiFileF with the absolute UI path.')
+        root = next(iter(tabRoots.values()), None) or rootForF(file_hint)
+    if root is None:
+        raise ImportError('Cannot locate the ThRigTools UI source. Use File > Open Script '
+                          'or run thDevRunUiFileF with the absolute UI path.')
+    _checkCheckoutF(root)
+    _ensureToolsPathF(root)
+    return partial(thDevRunUiF, tools_root=root)
+
+
+def _checkCheckoutF(root):
+    """拒絕來自其他 checkout 的已載入實作，避免混用 Qt 類別與共用狀態。"""
+    expected = os.path.normcase(os.path.realpath(os.path.join(root, 'thRigToolsFiles')))
+    for name, module in list(sys.modules.items()):
+        if name != 'thRigToolsFiles' and not name.startswith('thRigToolsFiles.'):
+            continue
+        source = getattr(module, '__file__', None)
+        if source and not os.path.normcase(os.path.realpath(source)).startswith(expected + os.sep):
+            raise ImportError(
+                f'{name} is already loaded from {source}. '
+                f'Open a fresh Maya session for the ThRigTools checkout at {root}.')
 
 
 def _ensureToolsPathF(root):
@@ -333,7 +379,7 @@ def _loadFreshModuleF(full_name, file_path, parent):
 
 def _importFreshUiF(tool_id, root):
     """清掉本工具核心／UI 快取後從磁碟重載核心與 UI 模組，並驗證來源 repo。"""
-    _evictToolModulesF(tool_id)
+    _checkCheckoutF(root)
     _ensureToolsPathF(root)
     importlib.invalidate_caches()
     expected_dir = os.path.normcase(os.path.abspath(
@@ -350,6 +396,7 @@ def _importFreshUiF(tool_id, root):
             'thRigToolsFiles package is loaded from %r, expected %s; '
             'check sys.path for another ThRigTools checkout'
             % (parent_paths, expected_dir))
+    _evictToolModulesF(tool_id)
     core_name, ui_name = _moduleNamesF(tool_id)
     _loadFreshModuleF(
         core_name, os.path.join(expected_dir, tool_id + '.py'), parent)

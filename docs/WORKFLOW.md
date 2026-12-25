@@ -1,90 +1,47 @@
-# 動工規則（WORKFLOW）
+# 開發與驗收
 
-> 給所有在這個專案工作的 AI bot 與人。三段，沒有例外。
-> 本檔只是入口與常數；需要細節時才讀完整版，不要每次動工都整份載入。
-> **新增工具**：先讀 [docs/NEW_TOOL_GUIDE.md](NEW_TOOL_GUIDE.md)（流程、檔案結構、硬規則與模板）
-> 與 [docs/UI_STYLE.md](UI_STYLE.md)（版型、色彩、i18n 與檢查表）。新工具預設 direct-run、
-> 不需要安裝檔也不新增安裝檔：開發期只加核心與 UI 檔，在 Maya Script Editor 用 `File > Open Script` 開啟
-> UI 檔後於 Python 分頁按 `Ctrl+Enter`／Execute 執行整份檔案，尾端 dev run 段呼叫共用
-> `ThRigTools/dev/thDevInstall.py`（`thDevRunUiF`→`thDevRunF`）重載本工具核心／UI、必要時
-> 初始化 UI、關舊同標題 `ThUiOther` 視窗並開原型窗；不改 `main.py`／共用 `install.py`。
-> 確認完成升格才註冊正式分頁與 `install.py`，並由正式 `install.py` 重建 `TH RIG TOOLS` shelf。
-> 例外：只有要把個別 UI 做成獨立安裝檔分享給別人，或開發期需要自己的 dev shelf 按鈕
-> （`DEV <WINDOW_TITLE>`）時，才用薄 wrapper `docs/templates/new_tool/install_dev.py` →
-> `ThRigTools/dev/install_<Name>.py` 呼叫共用 `ThRigTools/dev/thDevInstall.py`（與 `thDevRunF`
-> 共用 helper），升格前刪 wrapper 並用 `thDevUninstallF` 移除 dev shelf 按鈕。
+先確認變更範圍與現有工作樹。工具原型到正式註冊見 [NEW_TOOL_GUIDE.md](NEW_TOOL_GUIDE.md)，版面與三語的驗收條件見 [UI_STYLE.md](UI_STYLE.md)。本頁以可驗證的行為與風險決定驗收範圍。
 
-## 0. 環境常數與 Maya 版本
+## 分級與指令
 
-> 2026-12-02 改為「偵測優先」：不再把安裝路徑寫死在文件或腳本裡。**本節是唯一一份**，其他文件要提版本或路徑時引用本節。
+所有改動都須自查需求、diff 和受影響契約。正式發行前保留機械檢查、執行者自審和獨立驗收。
 
-- **唯一真相來源**：`python docs\tools\maya_env.py --check`（純 Python，不需要 Maya 本體）。它同時回報 `can_run_l3` 與解析來源。
-- **版本決策順序**（第一個成立為準，有值就不再往下問）：
-  1. 工單或交付裡明寫的版號（相容性驗證用）
-  2. 環境變數 `MAYAPY`（要 `maya.exe` 時看 `MAYA_EXE`）
-  3. repo 根的 `.maya-version`（單行版號，例如 `2027`；**不進版控**，一機一份）
-  4. 這台只裝了一個 Maya → 就用它
-  5. 裝了多個又沒指定 → `maya_env.py` 以 exit 2 停下並列出可選版本，**由人決定一次**，決定後跑 `--pin <版號>` 寫進 `.maya-version`
-- **不要每次動工前問版本**：`.maya-version` 就是常駐答案，要換版本才改它。只有「多版本且沒 pin」那一次會問，問完就固定下來。
-- **支援版本**：2024／2026／2027 皆可；L3 的 manifest 會記錄實際跑的版本。跨版本相容性驗證須在交付寫明用哪一版、為什麼。
-- **沒有 Maya 的機器**（例如目前的開發機）：`maya_env.py` 回 exit 3，L3 腳本印 `NOT RUN` 並回 exit 3。**NOT RUN 不是 FAIL**：不得寫成通過、不得偽造證據；交付要明寫「L3 未執行（本機無 Maya）」。
+| 變更 | 必須驗證 |
+| --- | --- |
+| 文件、註解 | 檢查連結、路徑、指令、範本與實際程式一致。若改到規範或範本，跑對應純 Python 測試與檢查器。 |
+| 純計算或不需 Maya 的工具 | 跑對應純 Python 行為測試，保護既有 API、簽章與資料契約。 |
+| Maya 核心或新 UI 原型 | 跑對應核心／場景測試。原型加上獨立開啟、正常匯入、重跑、閉窗與版面驗證。有新 UI 時做獨立驗收。 |
+| 正式整合、跨模組或改既有行為 | 走下節正式驗收，跨模組及既有行為改動須使用者確認。 |
 
-## 1. 交付關卡（依改動大小分三級）
+在 repo 根執行與改動有關的純 Python 檢查。指令中的 `thExample` 換成實際模組名。
 
-任何交付都要過第 ① 關；②③ 依改動類型往上加。
+```sh
+python docs/tools/repo_guard.py
+python docs/tools/ui_i18n_check.py
+python ThRigTools/tests/test_i18n.py
+python ThRigTools/tests/test_new_tool_template.py
+python docs/tools/new_tool_check.py thExample --stage prototype
+python docs/tools/new_tool_check.py thExample --stage promoted
+```
 
-### ① 機械檢查（永遠要做，執行者自己跑）
+- 語法基線 Python 3.10，正式發行跑 `python -m compileall -q ThRigTools _other docs`。目前 CI 涵蓋 Python 3.10／3.11 語法與 repo guard。
+- 依需要直接跑純 Python 測試檔，例如 `python ThRigTools/tests/test_time_frame_convert.py`。直接以套件名載入 `ThRigTools.tests` 會初始化 Maya。
+- 涉及 Maya 場景名稱時，用實際選定版本的 `mayapy docs/tools/scan_names.py ThRigTools --csv <輸出路徑>`，確認改到的檔案 `broken=0`。測試指令、版本、結果與 skip 原因寫入交付。證據可放未版控的 `.smoke-evidence/<主題>_<日期>/`。
 
-- 測試全過：L3 12 張、`tests/` 單元測試；**兩者都需要 Maya**——本機沒有 Maya 時標 `NOT RUN`（見 §0），不得算通過
-- 版本由 `docs\tools\maya_env.py` 決定（見 §0），不要在指令裡寫死 mayapy 路徑
-- CI 語法檢查最低 **Python 3.10**（matrix 3.10／3.11；`compileall` 範圍：`ThRigTools`、`_other`、`docs`）：不可以用 3.11+ 才有的語法或 PEP 701-only f-string 寫法（例如內層字串與外層同引號、運算式內註解／反斜線）；本機可先跑 `python docs/tools/repo_guard.py`
-- `dir()`／`__all__`／函式簽章不變
-- diff 範圍合理：沒動到無關檔案
-- 改到的 `.py` 檔，在 `mayapy docs/tools/scan_names.py ThRigTools --csv <存到 .smoke-evidence>` 的 `broken` 為 0；存量不清，只清你碰過的檔
-- 把指令與**實際輸出**貼進交付，不是「應該可以」
+## Maya 環境
 
-> 這一關不需要 AI 判斷，錯了就是錯了。它比任何人讀一遍都可靠。
+以 `python docs/tools/maya_env.py --check` 確認版本、來源及能否執行 L3。優先順序為交付指定版號、`MAYAPY`／`MAYA_EXE`、本機 `.maya-version`、唯一已安裝版本。多個候選且未指定時確認一次，可用 `--pin <版號>` 存本機預設。以解析出的執行檔執行 Maya 工具。腳本和文件用可解析路徑或佔位，`.maya-version` 留在本機。
 
-### ② 自我審查（執行者交付前自己過）
+測試使用獨立 Maya 程序、測試偏好及空場景或副本。啟動前為該程序指定暫存 `MAYA_APP_DIR`，停用個人啟動腳本。測試如涉及工具自身的偏好檔，使用 checkout 副本或獨立偏好檔。有些場景測試會強制開新場景。Maya 不可用時將 Maya／L3 列為 `NOT RUN`，skip 另記。已完成的純 Python 檢查仍可單獨回報。
 
-- 拿工單的「完成條件」逐條自問：這一條我證明得了嗎？
-- 只抓明顯漏項；抓不到「意圖落差」，那是 ③ 的工作
-- 不通過就不要送出，先補完
+## 正式發行與整合驗收
 
-### ③ 獨立驗收（`MAYA-驗收者`）
+- **機械檢查**。跑適用的靜態檢查、受影響契約、Maya 全套行為回歸與 L3 smoke。2024／2026 以所選 `mayapy` 跑 `ThRigTools/tests/run_tests.py`；2027.1 遇到 OpenMayaUI DLL 問題時，改在獨立 Maya GUI 執行 [run_in_maya.py](../ThRigTools/tests/run_in_maya.py)。逐一記錄要支援的環境及未驗項目。
+- **GUI 與安裝**。依 UI 樣式驗版面，GUI 快照及 live switch 用 [test_ui_snapshot_gui.py](../ThRigTools/tests/test_ui_snapshot_gui.py)，寬度測試依 [test_ui_panel_widths.py](../ThRigTools/tests/test_ui_panel_widths.py) 的 GUI／offscreen 指示。獨立開啟、重跑、`+`、shelf、正式重載必須在相應的 Maya 模式驗證。使用 [L3 smoke](tools/l3_smoke.py) 與 [Windows 入口](tools/l3_smoke.bat) 的 12 張圖及 manifest 保存主窗回歸證據，新增面板另驗其完整操作。
+- **主工具模式**。開窗先建通用頁，其餘模式由使用者首次點開，之後沿用面板與輸入狀態。快照與寬度驗收須走過四頁。量測載入調整時，在獨立程序下比對同一版本 Maya 的安裝、shelf 首開及重載，分列首個 UI 閒置點和各模式首次／再次切入，場景準備與程序關閉另計。
+- **獨立驗收**。由驗收者依原始需求和實際結果檢查發行，有跨模組、重構或既有行為變更時由使用者做最終確認。任何須執行但因環境跳過的項目保留為未驗，原型通過僅代表原型階段。
+- 交付報告記錄實際指令與結果。若獲授權提交，訊息採 `type(範圍): 說明`，功能性變更可帶版本號。
 
-- 只在需要時啟動：動到既有行為、重構、跨模組、要給人用的版本
-- 它看的是**原始工單 + 交付內容**，不是執行者的解釋
-- 只有它能說「通過」
+## 場景節點身分
 
-### 分級對照
-
-| 改動類型 | 走哪幾關 |
-|---|---|
-| 單檔小修、行為不變（文件、註解、字串） | ① + ② |
-| 新功能、動到 UI、動到單一子系統 | ① + ② + ③ |
-| 重構、動既有行為、跨模組 | ① + ② + ③ + 使用者最終確認 |
-
-### 為什麼不取消 ③
-
-自我審查看到的是執行者消化後的版本，不是原始工單。標準客觀時它有用；標準模糊時它會退化成「我覺得應該可以」。
-
-**誰有權說通過，不能交給做的人。**
-
-## 2. 邊界
-
-- 證據（腳本、log、CSV、截圖）放 `.smoke-evidence/<主題>_<日期>/`，同樣不進 repo；交付裡寫路徑就好
-- commit 訊息：`type(範圍): 說明`，功能性變更加版本號（例：`feat(ui): 觸手波動 1.4.0 烘焙相位`）
-
-## 3. 物件身分（重名場景）
-
-> 一個場景可以有兩顆同名節點，Maya 不會報錯：`ls()[0]`、`objExists`、`connectAttr` 會安靜地挑錯顆。實測數據見 `.smoke-evidence/dupname_20261115/`。
-
-節點只有兩種狀態：**未解析**（使用者輸入、字串拼出來的、從別處拿回來的短名）與**已解析**（完整 `|A|B|C` 或 uuid）。`cmds.*` 只接受已解析的。
-
-- **取節點**：`cmds.ls(name, long=True)`，剛好 1 筆才往下走；0 或 ≥2 筆就 raise，訊息帶候選清單。這是最省事的一支 resolver，各模組共用同一種寫法。
-- **傳遞**：用那條長路徑一路傳下去。`listRelatives`／`listConnections` 帶 `fullPath=True`，`duplicate` 的結果先轉長路徑再用。
-- **記身分**（跨改名、換父、換 namespace）：存 uuid，取回 `cmds.ls(uuid, long=True)`；uuid 只交給 `cmds.ls()`。
-- **看全域**（namespace 下）：`ls('*:ctrl', long=True)` 或 `recursive=True`，短名只看得到 root 那一顆。
-- **歧義當錯誤**：`More than one object matches name` 往上拋或轉成「找到 N 顆同名：…」；`getAttr` 回 list 就是歧義。
-
+以 `cmds.ls(name, long=True)` 解析使用者輸入或短名。恰有一筆才操作，找不到或有多筆時明確回報，並列出候選。後續傳遞完整長路徑，關聯查詢使用該 API 支援的完整路徑旗標。跨改名、reparent、namespace 變更時保存 UUID，再以 `cmds.ls(uuid, long=True)` 解析。測試資料應涵蓋實際的重名節點，避免用第一筆結果代替身分判定。

@@ -31,21 +31,48 @@ r"""XGen 髮絲穿插頭皮校正 UI（thXGenScalpClearanceUI）。
 
 # 直接執行 bootstrap：從 Script Editor 分頁或 __file__ 找 repo，載入 dev/thDevInstall.py 共用 helper。
 def _thDevPrepareDirectRunF():
-    import os, sys
-    _g = globals(); _files = [globals().get('__file__')]
-    _pkg, _name = globals().get('__package__'), globals().get('__name__')
-    if (isinstance(_pkg, str) and _pkg and isinstance(_name, str) and _name.startswith(_pkg + '.') and getattr(sys.modules.get(_pkg), '__path__', None) is not None and getattr(_g.get('__spec__'), 'name', None) == _name):
+    import sys
+
+    package, name = globals().get('__package__'), globals().get('__name__')
+    if (isinstance(package, str) and package and isinstance(name, str)
+            and name.startswith(package + '.')
+            and getattr(sys.modules.get(package), '__path__', None) is not None
+            and getattr(globals().get('__spec__'), 'name', None) == name):
         return False
+
+    import os
+    import runpy
+
+    def query(func):
+        try:
+            return func()
+        except Exception:
+            return None
+
+    current = focused = None
+    tabs = ()
     try:
-        import maya.cmds as _cmds, maya.mel as _mel
-        _files += [_mel.eval('getCurrentExecuterFilename()'), _mel.eval('$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter')]
-        _files += [_cmds.cmdScrollFieldExecuter(c, q=True, filename=True) for c in (_cmds.lsUI(type='cmdScrollFieldExecuter') or [])]
-    except Exception: pass
-    for _f in _files:
-        _h = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(_f))), 'dev', 'thDevInstall.py') if isinstance(_f, str) and _f else ''
-        if os.path.isfile(_h):
-            import runpy; return runpy.run_path(_h)['thDevPrepareDirectRunF'](_g, _files, _h)
-    return True
+        from maya import cmds, mel
+    except ImportError:
+        pass
+    else:
+        current = query(lambda: mel.eval('getCurrentExecuterFilename()'))
+        control = query(lambda: mel.eval('$gLastFocusedCommandExecuter=$gLastFocusedCommandExecuter'))
+        focused = query(lambda: cmds.cmdScrollFieldExecuter(control, q=True, filename=True)) if control else None
+        controls = query(lambda: cmds.lsUI(type='cmdScrollFieldExecuter')) or ()
+        tabs = [query(lambda tab=c: cmds.cmdScrollFieldExecuter(tab, q=True, filename=True)) for c in controls]
+    file_hint = globals().get('__file__')
+    for path in (current, focused, *tabs, file_hint):
+        if not isinstance(path, str) or os.path.basename(path) != 'thXGenScalpClearanceUI.py':
+            continue
+        folder = os.path.dirname(os.path.realpath(path))
+        if os.path.basename(folder) != 'thRigToolsFiles':
+            continue
+        helper = os.path.join(os.path.dirname(folder), 'dev', 'thDevInstall.py')
+        if os.path.isfile(path) and os.path.isfile(helper):
+            return runpy.run_path(helper)['_bootstrapDirectRunUiF']('thXGenScalpClearance', current, focused, tabs, file_hint)
+    raise ImportError('Cannot locate the tool source. Use File > Open Script to run its Python tab, '
+                      'or run thDevRunUiFileF with the absolute UI path in a fresh Maya session.')
 
 
 _thDevDirectRun = _thDevPrepareDirectRunF()
@@ -359,32 +386,12 @@ class ThUiToolBoxXGenScalpClearance(ThUiToolBox):
             self.pickButton.setFixedWidth(buttonWidth)
 
     def _alignFieldLabelsF(self):
-        """把所有手排 ThUiFieldLabel 設成同一欄寬（用標籤自己的字型量）。"""
-        labels = self.findChildren(ThUiFieldLabel)
-        if not labels:
-            return
-        width = 0
-        for label in labels:
-            metrics = label.fontMetrics()
-            advance = getattr(metrics, 'horizontalAdvance', None) or metrics.width
-            width = max(width, advance(label.text()))
-        width = max(width, ThUiConfig.fieldLabelWidth * ThUiConfig.pxSize)
-        width += 3 * ThUiConfig.pxSize  # QSS 的 padding-right
-        for label in labels:
-            label.setFixedWidth(width)
-
-    def _fitWrappedLabelF(self, label):
-        width = label.width()
-        if width <= 0:
-            return
-        need = label.heightForWidth(width)
-        if need > 0 and label.minimumHeight() != need:
-            label.setMinimumHeight(need)
+        ThUiFieldLabel.alignColumnsF(self.findChildren(ThUiFieldLabel))
 
     def _onLanguageChangedF(self):
         self._alignFormGeometryF()
         self._alignFieldLabelsF()
-        self._fitWrappedLabelF(self.helpLabel)
+        self.helpLabel.fitHeightF()
         self._refreshDescriptionItemTextsF()
         self.pickButton.setAccessibleName(
             tr('xgen_scalp_clearance.ui.pick_selection_accessible'))
@@ -396,7 +403,7 @@ class ThUiToolBoxXGenScalpClearance(ThUiToolBox):
             pass
         self._alignFormGeometryF()
         self._alignFieldLabelsF()
-        self._fitWrappedLabelF(self.helpLabel)
+        self.helpLabel.fitHeightF()
         if not self._loaded:
             self._loaded = True
             self._preloadFromSceneF()
@@ -406,7 +413,7 @@ class ThUiToolBoxXGenScalpClearance(ThUiToolBox):
             super().resizeEvent(event)
         except Exception:
             pass
-        self._fitWrappedLabelF(self.helpLabel)
+        self.helpLabel.fitHeightF()
 
     # ---------------------------------------------------------- 場景／清單
 
@@ -819,7 +826,7 @@ def thShowXGenScalpClearanceWindowF(parent=None):
         app.processEvents()
     try:
         window.toolBox._alignFieldLabelsF()
-        window.toolBox._fitWrappedLabelF(window.toolBox.helpLabel)
+        window.toolBox.helpLabel.fitHeightF()
         window.setSizeF()
     except RuntimeError:
         pass
@@ -856,5 +863,5 @@ def thCloseXGenScalpClearanceWindowF():
 
 
 if _thDevDirectRun:
-    from dev.thDevInstall import thDevRunUiF
+    thDevRunUiF = _thDevDirectRun
     thDevRunUiF('thXGenScalpClearance', 'thShowXGenScalpClearanceWindowF')

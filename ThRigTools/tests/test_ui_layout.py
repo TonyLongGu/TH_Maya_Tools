@@ -159,7 +159,7 @@ class TestTentacleSpringParamActionRow(unittest.TestCase):
                       '參數框內應有框架水平分隔線')
         self.assertIn('self._paramLayout.addWidget(self.optionsSeparator)', body,
                       '分隔線要加進參數框的 layout')
-        self.assertIn('self._paramLayout.addLayout(layout)', body,
+        self.assertIn('thUiButtonRowF(self._paramLayout,', body,
                       '動作按鈕列要加進參數框的 layout')
         self.assertNotIn('self.layout.addLayout(layout)', body,
                          '框外不可殘留動作按鈕列 layout')
