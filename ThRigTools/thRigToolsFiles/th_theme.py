@@ -43,6 +43,11 @@ QSS_PATH = os.path.join(THEME_DIR, 'files', 'style', 'th_theme.qss')
 # 只認「-?數字px」：負號一起吃進來（例如 `margin: -6px`），
 # `0.5px` 這種小數不在原稿裡，也就不特別處理。
 _PX_PATTERN = re.compile(r'-?\d+px')
+_FONT_PATTERN = re.compile(r'(\bfont-size:\s*)\d+(?=px)')
+_TEXT_HEIGHT_PATTERN = re.compile(r'(?<![\w-])(height: )20(?=px)')
+_GROUP_TITLE_PATTERN = re.compile(r'((?:margin-top|top): -?)17(?=px)')
+_COMPACT_WIDTH_PATTERN = re.compile(
+    r'(Q(?:PushButton#sizeBtn_\d+|SpinBox#sizeSpinBox_30) \{[^}]*?)\n    max-width: \d+px;')
 
 
 def _readQssF():
@@ -60,16 +65,26 @@ def _scalePxF(token, scale):
     return '%dpx' % rounded
 
 
-def build(scale=1.0):
-    """回傳縮放後的主題 QSS 字串；``scale=1`` 就是 .qss 原稿（逐字元相同）。"""
+def build(scale=1.0, fontSize=12):
+    """字級以倍率 1 為基準，只有有文字的固定尺寸隨大字級調整。"""
     qss = _readQssF()
+    if fontSize != 12:
+        qss = _FONT_PATTERN.sub(lambda match: f'{match[1]}{fontSize}', qss)
+        qss += ("\nQPushButton#copyButton, QPushButton#helpButton, "
+                "QPushButton#demoButton, QPushButton#foldButton { font-size: 12px; }\n")
+    if fontSize > 12:
+        extra = fontSize - 12
+        qss = _TEXT_HEIGHT_PATTERN.sub(lambda match: f'{match[1]}{20 + extra}', qss)
+        qss = _GROUP_TITLE_PATTERN.sub(lambda match: f'{match[1]}{17 + extra}', qss)
+        # 保留原本的最小寬度，讓 Qt 用目前字型決定文字需要的空間。
+        qss = _COMPACT_WIDTH_PATTERN.sub(r'\1', qss)
     scale = float(scale)
     if scale == 1.0:
         return qss
     return _PX_PATTERN.sub(lambda match: _scalePxF(match.group(0), scale), qss)
 
 
-def apply(widget, scale=1.0):
+def apply(widget, scale=1.0, fontSize=12):
     """把主題套到**我們自己建立的視窗**：QSS ＋ QPalette。
 
     ``widget=None`` 以前會套到 QApplication，但 Maya 的 QApplication 是共用的，
@@ -78,7 +93,7 @@ def apply(widget, scale=1.0):
     if widget is None:
         raise RuntimeError(
             '主題只套在自己建立的視窗；不要對 QApplication 設定 QSS／QPalette')
-    widget.setStyleSheet(build(scale))
+    widget.setStyleSheet(build(scale, fontSize))
     widget.setPalette(palette())
 
 

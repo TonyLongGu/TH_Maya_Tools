@@ -12,11 +12,11 @@
 
 | 項目 | 拆檔前（單一 rig.py） | 現在 |
 |---|---|---|
-| 檔案數 | 1 | 25 |
-| 總行數 | 31,275 | 32,471 |
+| 檔案數 | 1 | 26 |
+| 總行數 | 31,275 | 32,829 |
 | 單檔最大 | 31,275 | 4,675（core.py） |
-| 類別 | 240 | 240 |
-| 頂層函數 | 112 | 130 |
+| 類別 | 240 | 241 |
+| 頂層函數 | 112 | 136 |
 
 共用場景函數在 `rig/core.py`（4675 行），六個 feature 模組沿用既有核心相容層。
 
@@ -24,12 +24,12 @@
 
 | 檔案 | 行數 | 類別 | 函數 | 用途 |
 |---|---|---|---|---|
-| `__init__.py` | 169 | 0 | 2 | 入口  核心相容層及延遲 UI 匯出 |
+| `__init__.py` | 170 | 0 | 2 | 入口  核心相容層及延遲 UI 匯出 |
 | `__main__.py` | 20 | 0 | 0 | __main__ 套件直接執行入口（原 test 段） |
 | `_boot.py` | 92 | 0 | 3 | _boot   Maya 核心匯入、資源路徑、翻譯和 undo |
-| `_clipboard.py` | 1 | 0 | 1 | host     依需要使用 Maya 工作階段的文字剪貼簿 |
-| `_host_ui.py` | 195 | 2 | 5 | ui       Qt、UI 啟動與訊息轉接 |
-| `_progress_api.py` | 1 | 1 | 2 | core    操作範圍的進度介面 |
+| `_clipboard.py` | 16 | 0 | 1 | host     依需要使用 Maya 工作階段的文字剪貼簿 |
+| `_host_ui.py` | 256 | 3 | 5 | ui       Qt、UI 啟動與訊息轉接 |
+| `_progress_api.py` | 35 | 1 | 2 | core    操作範圍的進度介面 |
 | `_ui_exports.py` | 170 | 0 | 0 | 入口  舊 UI 名稱的宣告模組 |
 | `core.py` | 4675 | 31 | 108 | core    場景函數、共用類別與 VL scale |
 | `core_anim.py` | 2228 | 18 | 0 | anim    動畫／ARKit（階段 2 第 5 批，18 類） |
@@ -40,17 +40,18 @@
 | `core_rig.py` | 2517 | 20 | 0 | rig     骨架／控制器（階段 2 第 6 批，20 類） |
 | `core_skin.py` | 961 | 15 | 0 | skin    蒙皮／權重（階段 2 第 3 批，15 類） |
 | `ui/__init__.py` | 25 | 0 | 2 | ui      在取用名稱時匯入其宣告模組 |
-| `ui/main.py` | 834 | 3 | 0 | ui       ThUiMain 主視窗外殼（原「GUI (選擇性)」段開頭） |
+| `ui/main.py` | 854 | 3 | 0 | ui       ThUiMain 主視窗外殼（原「GUI (選擇性)」段開頭） |
 | `ui/progress.py` | 147 | 1 | 1 | ui       ThUiProgressBar 與進度呈現轉接 |
+| `ui/text_size.py` | 98 | 0 | 6 | ui       即時字級、局部快捷鍵與文字版面 |
 | `ui/toolboxes_1.py` | 2519 | 9 | 0 | ui       工具箱分頁 1 |
-| `ui/toolboxes_2.py` | 2211 | 11 | 0 | ui       工具箱分頁 2 |
+| `ui/toolboxes_2.py` | 2293 | 11 | 0 | ui       工具箱分頁 2 |
 | `ui/toolboxes_3.py` | 2453 | 13 | 0 | ui       工具箱分頁 3 |
 | `ui/toolboxes_4.py` | 2549 | 15 | 0 | ui       工具箱分頁 4 |
 | `ui/toolboxes_5.py` | 2320 | 13 | 0 | ui       工具箱分頁 5 |
 | `ui/toolboxes_6.py` | 2381 | 15 | 0 | ui       工具箱分頁 6 |
-| `ui/widgets.py` | 1457 | 34 | 4 | ui       GUI 通用性元件（原「GUI (通用性)」段） |
+| `ui/widgets.py` | 1504 | 34 | 4 | ui       GUI 通用性元件（原「GUI (通用性)」段） |
 
-命名統計：頂層函數 **130** 個，其中嚴格符合 `th*F` 的 **107** 個（例外 23 個：`thSetRendAttr`、`copyCurveShapeF`、`thGetObjAnimRangeF__old`、6 個 `_thVlScale*` 私有函數）；類別 **240** 個（`ThUi*` 114、非 UI 126）。
+命名統計：頂層函數 **136** 個，其中嚴格符合 `th*F` 的 **107** 個（例外 29 個：`thSetRendAttr`、`copyCurveShapeF`、`thGetObjAnimRangeF__old`、6 個 `_thVlScale*` 私有函數）；類別 **241** 個（`ThUi*` 114、非 UI 127）。
 
 （舊版文件寫「Class 段 126 個非 UI 類別」是錯的：該段實際 **116** 個，126 是全檔非 UI 總數；該 116 類已於階段 2 拆成六個 `core_*` 模組，其中 92 類搬出、24 類孤兒留在 `core.py`。）
 
@@ -59,12 +60,12 @@
 | 符號 | 位置 | 說明 |
 |---|---|---|
 | `thGetResourcePathF` | _boot.py:61 | 資源路徑（圖示／字型／.ma／語言檔） |
-| `thGetSysMessageF` | _host_ui.py:141 | 系統訊息裝飾器，全檔連接數最高（243 邊） |
+| `thGetSysMessageF` | _host_ui.py:202 | 系統訊息裝飾器，全檔連接數最高（243 邊） |
 | `thDoUndoF` | _boot.py:68 | undo chunk 裝飾器（240 邊） |
-| `ThUiConfig` | _host_ui.py:48 | QSS 樣式與 UI 設定資料 |
-| `ThUiMain` | ui/main.py:11 | 主視窗（MayaQWidgetDockableMixin） |
-| `ThUiLogoShow` | ui/main.py:630 | 啟動 logo 視窗，安裝器會一起開 |
-| `ThInitUi` | _host_ui.py:95 | UI 初始化，initDataF() 由安裝器呼叫 |
+| `ThUiConfig` | _host_ui.py:47 | QSS 樣式與 UI 設定資料 |
+| `ThUiMain` | ui/main.py:12 | 主視窗（MayaQWidgetDockableMixin） |
+| `ThUiLogoShow` | ui/main.py:650 | 啟動 logo 視窗，安裝器會一起開 |
+| `ThInitUi` | _host_ui.py:138 | UI 初始化，initDataF() 由安裝器呼叫 |
 | `ThUiProgressBar` | ui/progress.py:11 | 進度條，Class 段有 6 處呼叫 |
 
 ## 常用指令
@@ -78,14 +79,14 @@ mayapy docs\tools\th_rig_index.py                         # 重算索引（路�
 
 行號為 `def`／`class` 那行；方法（縮排的 def）不列，用名稱 grep 即可。
 
-### `__init__.py`（169 行）
+### `__init__.py`（170 行）
 
 入口  核心相容層及延遲 UI 匯出
 
 | 符號 | 行號 |
 |---|---|
-| `_getRigExportF` | 157 |
-| `_rigDirF` | 163 |
+| `_getRigExportF` | 158 |
+| `_rigDirF` | 164 |
 
 
 ### `_boot.py`（92 行）
@@ -99,7 +100,7 @@ _boot   Maya 核心匯入、資源路徑、翻譯和 undo
 | `thNoUndoF` | 79 |
 
 
-### `_clipboard.py`（1 行）
+### `_clipboard.py`（16 行）
 
 host     依需要使用 Maya 工作階段的文字剪貼簿
 
@@ -108,22 +109,23 @@ host     依需要使用 Maya 工作階段的文字剪貼簿
 | `_copyToClipboardF` | 5 |
 
 
-### `_host_ui.py`（195 行）
+### `_host_ui.py`（256 行）
 
 ui       Qt、UI 啟動與訊息轉接
 
 | 符號 | 行號 |
 |---|---|
-| `ThUiConfig` | 48 |
-| `thGetParentMainWindowF` | 89 |
-| `ThInitUi` | 95 |
-| `_activeMainClassF` | 121 |
-| `_guiProgressPresenterF` | 126 |
-| `_withUiProgressF` | 132 |
-| `thGetSysMessageF` | 141 |
+| `ThUiConfig` | 47 |
+| `thGetParentMainWindowF` | 128 |
+| `_UiPreferenceSignals` | 134 |
+| `ThInitUi` | 138 |
+| `_activeMainClassF` | 182 |
+| `_guiProgressPresenterF` | 187 |
+| `_withUiProgressF` | 193 |
+| `thGetSysMessageF` | 202 |
 
 
-### `_progress_api.py`（1 行）
+### `_progress_api.py`（35 行）
 
 core    操作範圍的進度介面
 
@@ -441,15 +443,15 @@ ui      在取用名稱時匯入其宣告模組
 | `_uiDirF` | 20 |
 
 
-### `ui/main.py`（834 行）
+### `ui/main.py`（854 行）
 
 ui       ThUiMain 主視窗外殼（原「GUI (選擇性)」段開頭）
 
 | 符號 | 行號 |
 |---|---|
-| `ThUiMain` | 11 |
-| `ThUiLogoShow` | 630 |
-| `ThUiToolBoxDeleteDvKey` | 674 |
+| `ThUiMain` | 12 |
+| `ThUiLogoShow` | 650 |
+| `ThUiToolBoxDeleteDvKey` | 694 |
 
 
 ### `ui/progress.py`（147 行）
@@ -460,6 +462,20 @@ ui       ThUiProgressBar 與進度呈現轉接
 |---|---|
 | `ThUiProgressBar` | 11 |
 | `_presentProgressF` | 134 |
+
+
+### `ui/text_size.py`（98 行）
+
+ui       即時字級、局部快捷鍵與文字版面
+
+| 符號 | 行號 |
+|---|---|
+| `ownedWidgetsF` | 17 |
+| `changeSizeF` | 25 |
+| `_activateShortcutF` | 33 |
+| `registerWindowF` | 39 |
+| `refreshGeometryF` | 56 |
+| `refreshWindowsF` | 79 |
 
 
 ### `ui/toolboxes_1.py`（2519 行）
@@ -479,7 +495,7 @@ ui       工具箱分頁 1
 | `ThUiToolBoxSoftToSkinWeight` | 2461 |
 
 
-### `ui/toolboxes_2.py`（2211 行）
+### `ui/toolboxes_2.py`（2293 行）
 
 ui       工具箱分頁 2
 
@@ -487,15 +503,15 @@ ui       工具箱分頁 2
 |---|---|
 | `ThUiToolBoxExportSkinWeight` | 11 |
 | `ThUiAuthorInformation` | 223 |
-| `ThUiToolBoxRename` | 334 |
-| `ThUiToolBoxMirrorTransform` | 607 |
-| `ThUiToolBoxListTool` | 1011 |
-| `ThUiToolBoxListToList` | 1398 |
-| `ThUiToolBoxSelectIndex` | 1610 |
-| `ThUiToolBoxNamespaceSelect` | 1658 |
-| `ThUiToolBoxTransferSkinWeight` | 1837 |
-| `ThUiToolBoxWeightSpecification` | 2036 |
-| `ThUiEditCtrlColorData` | 2203 |
+| `ThUiToolBoxRename` | 416 |
+| `ThUiToolBoxMirrorTransform` | 689 |
+| `ThUiToolBoxListTool` | 1093 |
+| `ThUiToolBoxListToList` | 1480 |
+| `ThUiToolBoxSelectIndex` | 1692 |
+| `ThUiToolBoxNamespaceSelect` | 1740 |
+| `ThUiToolBoxTransferSkinWeight` | 1919 |
+| `ThUiToolBoxWeightSpecification` | 2118 |
+| `ThUiEditCtrlColorData` | 2285 |
 
 
 ### `ui/toolboxes_3.py`（2453 行）
@@ -586,7 +602,7 @@ ui       工具箱分頁 6
 | `ThUiToolBoxVlSys` | 2307 |
 
 
-### `ui/widgets.py`（1457 行）
+### `ui/widgets.py`（1504 行）
 
 ui       GUI 通用性元件（原「GUI (通用性)」段）
 
@@ -615,21 +631,21 @@ ui       GUI 通用性元件（原「GUI (通用性)」段）
 | `ThUiDoubleSpinBox` | 660 |
 | `ThUiSpinBox` | 675 |
 | `ThUiComboBox` | 689 |
-| `ThUiSlider` | 726 |
-| `ThUiCheckBox` | 764 |
-| `ThUiRadioButtonBox` | 796 |
-| `ThUiToolBoxTopBtn` | 827 |
-| `ThUiToolBox` | 903 |
-| `ThUiModifyClassData` | 955 |
-| `ThUiOther` | 1084 |
-| `ThUiTimeRangeBox` | 1178 |
-| `ThUiCreateFaceCtrlData` | 1214 |
-| `ThUiCtrlStyleListData` | 1221 |
-| `ThUiLineBox` | 1245 |
-| `ThUiLineBoxList` | 1321 |
-| `ThUiLineBoxAttr` | 1381 |
-| `ThUiLineBoxAttrList` | 1396 |
-| `ThUiLineBoxObjAttr` | 1415 |
+| `ThUiSlider` | 731 |
+| `ThUiCheckBox` | 769 |
+| `ThUiRadioButtonBox` | 801 |
+| `ThUiToolBoxTopBtn` | 832 |
+| `ThUiToolBox` | 921 |
+| `ThUiModifyClassData` | 973 |
+| `ThUiOther` | 1102 |
+| `ThUiTimeRangeBox` | 1225 |
+| `ThUiCreateFaceCtrlData` | 1261 |
+| `ThUiCtrlStyleListData` | 1268 |
+| `ThUiLineBox` | 1292 |
+| `ThUiLineBoxList` | 1368 |
+| `ThUiLineBoxAttr` | 1428 |
+| `ThUiLineBoxAttrList` | 1443 |
+| `ThUiLineBoxObjAttr` | 1462 |
 
 ## 產生器
 

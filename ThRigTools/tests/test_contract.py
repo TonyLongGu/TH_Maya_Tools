@@ -25,7 +25,7 @@ REPO_DIR = os.path.dirname(TH_TOOLS_DIR)
 NAV_DOC = os.path.join(REPO_DIR, 'docs', 'RIG_PY_NAVIGATION.md')
 
 EXPECTED_PUBLIC_NAMES = 422          # dir(rig) 非 dunder；含集中式 i18n API（ThI18n/tr/bindText...）
-EXPECTED_TOP_LEVEL_SYMBOLS = 370     # 240 class + 130 頂層函數
+EXPECTED_TOP_LEVEL_SYMBOLS = 377     # 241 class + 136 頂層函數
 EXPECTED_STAR_SHA256 = 'eb8e51129759b63d40884b058d860a35c74d1cbae128aed525233496b0479e0c'
 
 EXPECTED_SIGNATURES = {
@@ -96,7 +96,7 @@ class TestImportContract(unittest.TestCase):
         self.assertEqual(classes + funcs, EXPECTED_TOP_LEVEL_SYMBOLS,
                          'rig/ 頂層符號總數變了：%d class + %d func = %d，預期 %d'
                          % (classes, funcs, classes + funcs, EXPECTED_TOP_LEVEL_SYMBOLS))
-        self.assertEqual((classes, funcs), (240, 130),
+        self.assertEqual((classes, funcs), (241, 136),
                          'class／func 組成變了，逐檔：%s' % per_file)
 
     def test_navigation_doc_agrees(self):

@@ -20,9 +20,11 @@ import json
 import os
 import re
 import sys
+import tempfile
 import unittest
 import weakref
 from collections import Counter
+from pathlib import Path
 
 TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
 TH_TOOLS_DIR = os.path.dirname(TESTS_DIR)
@@ -128,6 +130,300 @@ class TestUiSnapshot(unittest.TestCase):
         self.addCleanup(main.close)
         self.addCleanup(setattr, self.rig.ThUiMain, 'instanceCls', previous)
         return main
+
+    def test_legacy_ui_size_row_tracks_saved_and_active_scale(self):
+        rig = self.rig
+        config = rig.ThUiConfig
+        svc = rig.ThI18n.instance()
+        old = (config.pxSize, config.fontSize, svc.language(),
+               svc.preferencesPath(), dict(rig.ThInitUi.preferences))
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        prefs = Path(temp.name, 'preferences.json')
+
+        def restore():
+            scale, font, lang, path, data = old
+            svc.setPreferencesPathF(path)
+            rig.ThInitUi.preferences = data
+            config.setPxSizeF(scale)
+            config.setFontSizeF(font, persist=False)
+            svc.setLanguage(lang, persist=False)
+            rig.ThInitUi.preferenceSignals.uiSizeSaved.emit()
+
+        self.addCleanup(restore)
+        self.addCleanup(self._flushDeferredF)
+        svc.setPreferencesPathF(str(prefs))
+        app = self.QtWidgets.QApplication.instance()
+
+        def openPreferences():
+            window = rig.ThUiOther(rig.ThUiAuthorInformation, False, parent=self.main)
+            self.addCleanup(window.close)
+            window.show()
+            app.processEvents()
+            return window.toolBox
+
+        def assertNoScaleRow(box):
+            self.assertEqual(box._preferencesForm.rowCount(), 3)
+            self.assertIsNone(box.findChild(rig.ThUiSpinBox))
+            first = box._preferencesForm.itemAt(0, self.QtWidgets.QFormLayout.SpanningRole)
+            self.assertIs(first.layout().itemAt(0).widget(), box.fontLabel)
+
+        # 缺檔、缺 UI Size 和舊 1 倍都不建立舊倍率欄位，也不寫偏好檔。
+        for data in (None, {'Lang': 'zh_TW'}, {'UI Size': 1, 'Lang': 'zh_TW'}):
+            if data is not None:
+                prefs.write_text(json.dumps(data), encoding='utf-8')
+            before = prefs.read_bytes() if prefs.exists() else None
+            rig.ThInitUi.initDataF()
+            self.assertEqual(config.pxSize, 1)
+            assertNoScaleRow(openPreferences())
+            self.assertEqual(prefs.read_bytes() if prefs.exists() else None, before)
+
+        initial = {'UI Size': 2, 'Font Size': 14, 'Lang': 'zh_TW', 'other': ['保留']}
+        prefs.write_text(json.dumps(initial), encoding='utf-8')
+        rig.ThInitUi.initDataF()
+        first, second = openPreferences(), openPreferences()
+        self.assertEqual(config.pxSize, 2)
+        self.assertEqual(first.uiSize.value(), 2)
+        self.assertTrue(first.uiSizeLabel.isVisible())
+        self.assertEqual(first._preferencesForm.rowCount(), 4)
+        first.uiSize.setValue(1)
+        self.assertEqual(config.pxSize, 2)
+        self.assertEqual(second.uiSize.value(), 1)
+        self.assertTrue(second.uiSize.isVisible())
+
+        pending = prefs.read_bytes()
+        svc.setPreferencesPathF(str(prefs / 'invalid-path.json'))
+        second.uiSize.setValue(2)
+        self.assertEqual(second.uiSize.value(), 1)
+        self.assertEqual(prefs.read_bytes(), pending)
+        svc.setPreferencesPathF(str(prefs))
+
+        # 新副本、字級與語言都沿用待重開的倍率 1。
+        third = openPreferences()
+        self.assertEqual(third.uiSize.value(), 1)
+        self.assertEqual(prefs.read_bytes(), pending)
+        third.fontLarger.click()
+        self.assertTrue(svc.setLanguage('en'))
+        self.assertEqual(json.loads(prefs.read_text(encoding='utf-8')),
+                         {**initial, 'UI Size': 1, 'Font Size': 15, 'Lang': 'en'})
+        self.assertEqual(config.pxSize, 2)
+        self.assertTrue(first.uiSize.isVisible())
+        rig.ThInitUi.initDataF()
+        self.assertEqual(config.pxSize, 1)
+        self.assertEqual(config.fontSize, 15)
+        self.assertEqual(svc.language(), 'en')
+        reopened = openPreferences()
+        assertNoScaleRow(reopened)
+
+        # 反向待套用時仍顯示入口，取消後沒有空列及焦點。
+        rig.ThInitUi.saveUiSizeF(2)
+        reopened.uiSize.setFocus()
+        self.assertTrue(reopened.uiSize.isVisible())
+        reopened.uiSize.setValue(1)
+        self.assertTrue(reopened.uiSize.isHidden())
+        self.assertTrue(reopened.uiSizeLabel.isHidden())
+        self.assertFalse(reopened.uiSize.hasFocus())
+        assertNoScaleRow(reopened)
+
+    def test_live_font_size_keeps_windows_and_panel_state(self):
+        rig = self.rig
+        config = rig.ThUiConfig
+        svc = rig.ThI18n.instance()
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        prefs = Path(temp.name, 'preferences.json')
+        initial = {'UI Size': 1, 'Lang': 'zh_TW', 'other': ['保留']}
+        prefs.write_text(json.dumps(initial), encoding='utf-8')
+        self.addCleanup(svc.setPreferencesPathF, svc.preferencesPath())
+        self.addCleanup(svc.setLanguage, svc.language(), persist=False)
+        self.addCleanup(config.setPxSizeF, config.pxSize)
+        self.addCleanup(setattr, rig.ThInitUi, 'preferences', dict(rig.ThInitUi.preferences))
+        self.addCleanup(config.setFontSizeF, config.fontSize, persist=False)
+        svc.setPreferencesPathF(str(prefs))
+        rig.ThInitUi.initDataF()
+        self.assertEqual(config.fontSize, 12)
+
+        main = self._newMainF()
+        main.show(dockable=False)
+        author = main.findChild(rig.ThUiAuthorInformation)
+        author.switchWidgetF(True)
+        author.topBotton.copyWidgetButton.click()
+        copy = author.topBotton.otherWin
+        self.addCleanup(copy.close)
+        from thRigToolsFiles import thCurveCVSmoothUI as cvUi
+        stand = cvUi.thShowCurveCVSmoothWindowF(parent=main)
+        self.addCleanup(stand.close)
+        self.QtWidgets.QApplication.processEvents()
+
+        # −／+ 在偏好副本及主窗反映同一份值。
+        copy.toolBox.fontSmaller.click()
+        self.assertEqual(author.fontSizeLabel.text(), '11 px')
+        author.fontLarger.click()
+        self.assertEqual(copy.toolBox.fontSizeLabel.text(), '12 px')
+        self.assertEqual(stand.toolBox.lambdaSpin.font().pixelSize(), 12)
+
+        tabs = main.findChildren(self.QtWidgets.QPushButton, 'modeButton')
+        tabs[1].click()
+        skin = main.findChild(rig.ThUiToolBoxSkinJoint)
+        skin.mjqQuantity.setValue(9)
+        skin.switchWidgetF(False)
+        tabs[0].click()
+        self.assertIsNone(main.findChild(rig.ThUiToolBoxEditCtrl))
+        edit = main.findChild(rig.ThUiToolBoxRename).findChild(self.QtWidgets.QLineEdit)
+        edit.setText('zoom-state')
+        edit.setSelection(1, 4)
+        combo = stand.toolBox
+        spin = combo.lambdaSpin
+        spin.setValue(0.75)
+        narrow = spin.width()
+        area = main.findChild(self.QtWidgets.QScrollArea, 'mainScrollArea')
+        bar = area.verticalScrollBar()
+        bar.setValue(min(10, bar.maximum()))
+        oldScroll = bar.value()
+        originalQss = self.QtWidgets.QApplication.instance().styleSheet()
+        for _ in range(9):
+            author.fontLarger.click()
+        self.QtWidgets.QApplication.processEvents()
+        self.assertEqual(config.fontSize, 20)
+        self.assertFalse(author.fontLarger.isEnabled())
+        self.assertEqual(edit.selectedText(), 'oom-')
+        self.assertEqual(spin.value(), 0.75)
+        self.assertEqual(spin.font().pixelSize(), 20)
+        self.assertGreaterEqual(spin.lineEdit().contentsRect().width(),
+                                spin.fontMetrics().horizontalAdvance(spin.cleanText()))
+        self.assertEqual(bar.value(), oldScroll)
+        self.assertIn('font-size: 20px;', copy.styleSheet())
+        languageRow = copy.toolBox.langMode
+        self.assertTrue(copy.rect().contains(languageRow.mapTo(copy, languageRow.rect().bottomRight())))
+        self.assertEqual(self.QtWidgets.QApplication.instance().styleSheet(), originalQss)
+        self.assertEqual(json.loads(prefs.read_text(encoding='utf-8')),
+                         dict(initial, **{'Font Size': 20}))
+
+        tabs[2].click()
+        self.assertEqual(main.findChild(rig.ThUiToolBoxEditCtrl).topBotton.font().pixelSize(), 20)
+        tabs[1].click()
+        self.assertIs(main.findChild(rig.ThUiToolBoxSkinJoint), skin)
+        self.assertEqual(skin.mjqQuantity.value(), 9)
+        self.assertFalse(skin.check)
+        self.assertTrue(svc.setLanguage('en'))
+        self.assertEqual(copy.toolBox.fontReset.text(), 'Reset')
+
+        rig.ThInitUi.initDataF()
+        reopened = self._newMainF()
+        reopenedAuthor = reopened.findChild(rig.ThUiAuthorInformation)
+        self.assertEqual(reopenedAuthor.fontSizeLabel.text(), '20 px')
+        self.assertTrue(config.setFontSizeF(10))
+        self.assertFalse(copy.toolBox.fontSmaller.isEnabled())
+        copy.toolBox.fontReset.click()
+        self.QtWidgets.QApplication.processEvents()
+        self.assertEqual(spin.width(), narrow,
+                         f'spin constraints after reset: {spin.minimumWidth()}–{spin.maximumWidth()}')
+        self.assertEqual(reopenedAuthor.fontSizeLabel.text(), '12 px')
+        self.assertEqual(json.loads(prefs.read_text(encoding='utf-8'))['Lang'], 'en')
+
+        # 寫入失敗時 UI、記憶體與既有檔案維持上次成功值。
+        unchanged = prefs.read_bytes()
+        svc.setPreferencesPathF(str(prefs / 'cannot-write.json'))
+        self.assertFalse(config.setFontSizeF(13))
+        self.assertEqual(config.fontSize, 12)
+        self.assertEqual(copy.toolBox.fontSizeLabel.text(), '12 px')
+        self.assertEqual(prefs.read_bytes(), unchanged)
+
+    def test_font_controls_fit_one_row_at_narrow_width(self):
+        rig = self.rig
+        config = rig.ThUiConfig
+        svc = rig.ThI18n.instance()
+        self.addCleanup(svc.setLanguage, svc.language(), persist=False)
+        self.addCleanup(config.setFontSizeF, config.fontSize, persist=False)
+        copy = rig.ThUiOther(rig.ThUiAuthorInformation, False, parent=self.main)
+        self.addCleanup(self._flushDeferredF)
+        self.addCleanup(copy.close)
+        # 副本框架預設 300 px，這裡額外測嵌入時的窄內容寬度。
+        copy.setMinimumWidth(0)
+        copy.show()
+        box = copy.toolBox
+        row = (box.fontLabel, box.fontSmaller, box.fontSizeLabel, box.fontLarger, box.fontReset)
+        app = self.QtWidgets.QApplication.instance()
+
+        for language, reset in (('zh_TW', '重設'), ('zh_CN', '重设'), ('en', 'Reset')):
+            self.assertTrue(svc.setLanguage(language, persist=False))
+            for size in (10, 12, 20):
+                with self.subTest(language=language, size=size):
+                    self.assertTrue(config.setFontSizeF(size, persist=False))
+                    copy.resize(281, copy.height())
+                    app.processEvents()
+                    self.assertEqual(copy.width(), 281)
+                    self.assertEqual(box.fontSmaller.text(), '−')
+                    self.assertEqual(box.fontLarger.text(), '+')
+                    self.assertEqual(box.fontReset.text(), reset)
+                    self.assertEqual(box.fontSizeLabel.text(), f'{size} px')
+                    self.assertEqual(box.fontSmaller.size(), box.fontLarger.size())
+                    self.assertEqual(box.fontReset.height(), box.fontLarger.height())
+                    bounds = [widget.geometry() for widget in row]
+                    self.assertLessEqual(max(rect.center().y() for rect in bounds)
+                                         - min(rect.center().y() for rect in bounds), 1)
+                    for first, second in zip(bounds, bounds[1:]):
+                        self.assertLess(first.right(), second.left())
+                    for widget in row:
+                        end = widget.mapTo(copy, widget.rect().bottomRight())
+                        self.assertTrue(copy.rect().contains(end))
+                        self.assertGreaterEqual(
+                            widget.width(), widget.fontMetrics().horizontalAdvance(widget.text()))
+                    for widget in row[1:]:
+                        self.assertTrue(widget.accessibleName())
+                        self.assertTrue(widget.toolTip())
+                    for radio in box.langMode.radioButtonList:
+                        self.assertGreaterEqual(radio.width(), radio.sizeHint().width())
+                    self.assertEqual(box.fontSmaller.isEnabled(), size > 10)
+                    self.assertEqual(box.fontLarger.isEnabled(), size < 20)
+                    self.assertEqual(box.fontReset.isEnabled(), size != 12)
+
+    def test_font_shortcuts_only_when_tool_has_focus(self):
+        rig = self.rig
+        QtCore = rig.QtCore
+        app = self.QtWidgets.QApplication.instance()
+        config = rig.ThUiConfig
+        svc = rig.ThI18n.instance()
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.addCleanup(svc.setPreferencesPathF, svc.preferencesPath())
+        self.addCleanup(setattr, rig.ThInitUi, 'preferences', dict(rig.ThInitUi.preferences))
+        self.addCleanup(config.setFontSizeF, config.fontSize, persist=False)
+        svc.setPreferencesPathF(str(Path(temp.name, 'preferences.json')))
+        config.setFontSizeF(12, persist=False)
+        main = self._newMainF()
+        main.show(dockable=False)
+        author = main.findChild(rig.ThUiAuthorInformation)
+        author.switchWidgetF(True)
+        edit = author.fontLarger
+        other = self.QtWidgets.QLineEdit()
+        self.addCleanup(other.close)
+        other.show()
+        other.activateWindow()
+        other.setFocus()
+        app.processEvents()
+        self.assertIs(app.focusWidget(), other)
+
+        def press(widget, key):
+            for eventType in (QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
+                app.sendEvent(widget, rig.QtGui.QKeyEvent(eventType, key, QtCore.Qt.ControlModifier))
+
+        press(other, QtCore.Qt.Key_Equal)
+        self.assertEqual(config.fontSize, 12)
+
+        main.raise_()
+        main.activateWindow()
+        edit.setFocus()
+        app.processEvents()
+        self.assertIs(app.focusWidget(), edit)
+        press(edit, QtCore.Qt.Key_Equal)
+        self.assertEqual(config.fontSize, 13)
+        press(edit, QtCore.Qt.Key_Plus)
+        self.assertEqual(config.fontSize, 14)
+        press(edit, QtCore.Qt.Key_Minus)
+        self.assertEqual(config.fontSize, 13)
+        press(edit, QtCore.Qt.Key_0)
+        self.assertEqual(config.fontSize, 12)
 
     def test_modes_build_once_on_demand_and_keep_state(self):
         rig = self.rig

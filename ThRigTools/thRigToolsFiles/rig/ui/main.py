@@ -4,6 +4,7 @@ from .._boot import *  # noqa: F401,F403
 from .._host_ui import *  # noqa: F401,F403
 from ..core import *  # noqa: F401,F403
 from .widgets import *  # noqa: F401,F403  # 基底類別 ThUiModifyClassData
+from .text_size import ownedWidgetsF, refreshGeometryF
 
 # ————————————————————————————————————————————————————————————————————————————————
 # GUI (選擇性)
@@ -20,6 +21,7 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         super().__init__(parent)
         #
         __class__.instanceCls = self
+        self._widthFitMinimums = {}
         #
         # self.setObjectName('mainWidget1')  # maya 不能寫這段，會覆蓋 MayaQWidgetDockableMixin 命名
         self.setMinimumSize(ThUiConfig.pxF(300), ThUiConfig.pxF(500))
@@ -40,7 +42,7 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         self.logF()  # 日誌
         self.progressBarF()  # 進度條
         # 設置 color
-        ThUiConfig.applyThemeF(self)
+        ThUiConfig.applyThemeF(self, shortcuts=True)
         # 停靠於 MAYA UI 上
         self.setDockableParameters(
             area='right', width=ThUiConfig.pxF(300), widthS=-1,
@@ -55,11 +57,20 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
 
     def _onLanguageChangedF(self):
         """即時切換語言後重算版面（英文通常比中文長）。"""
+        if ThUiConfig.fontSize != ThUiConfig.defaultFontSize:
+            refreshGeometryF(self)
         self.layout.invalidate()
         self.layout.activate()
         self.updateGeometry()
         if ThUiConfig.pxSize > 1:
             self._fitWidthF()
+
+    def refreshTextGeometryF(self):
+        for widget, minimum in self._widthFitMinimums.items():
+            widget.setMinimumWidth(minimum)
+        self._widthFitMinimums.clear()
+        if ThUiConfig.fontSize == ThUiConfig.defaultFontSize:
+            QtCore.QTimer.singleShot(0, self._fitWidthF)
 
     def _initF(self):
         # 分割窗口比例：最後一格（log）約 10%，其餘格平分剩下的 90%（依實際格數）
@@ -252,6 +263,8 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         button.setStyle(button.style())
         for widget in widgets:
             widget.show()
+            if firstVisit and ThUiConfig.fontSize != ThUiConfig.defaultFontSize:
+                refreshGeometryF(widget)
         if firstVisit and previousMode is not None and ThUiConfig.pxSize > 1:
             QtCore.QTimer.singleShot(0, self._fitWidthF)
 
@@ -273,9 +286,11 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         padding 都放大，長字串按鈕（工具集列表）若卡在 600px 會截字，所以在
         第一次顯示、QSS 字型已套上後量一次 sizeHint。
         """
-        if ThUiConfig.pxSize <= 1:
+        if (ThUiConfig.pxSize <= 1
+                or ThUiConfig.fontSize != ThUiConfig.defaultFontSize):
             return
-        buttons = self.findChildren(QtWidgets.QPushButton)
+        buttons = [widget for widget in ownedWidgetsF(self)
+                   if isinstance(widget, QtWidgets.QPushButton)]
         if not buttons:
             return
         width = max(button.sizeHint().width() for button in buttons)
@@ -284,7 +299,7 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         if screen is not None:
             width = min(width, screen.availableGeometry().width() - ThUiConfig.pxF(40))
         if width > self.minimumWidth():
-            self.setMinimumWidth(width)
+            self._setFitMinimumWidthF(self, width)
         if width > self.width():
             self.resize(width, self.height())
         # 視窗變寬不等於內容變寬：讓捲動區的內容與最長按鈕一起跟上。
@@ -307,17 +322,18 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         if content is None:
             return
         # 留 8px 給捲軸／邊框，避免內容比視窗寬反而出現不必要的水平捲軸。
-        buttons = content.findChildren(QtWidgets.QPushButton)
+        buttons = [widget for widget in ownedWidgetsF(content)
+                   if isinstance(widget, QtWidgets.QPushButton)]
         maxHint = max([button.sizeHint().width() for button in buttons] or [0])
         target = max(ThUiConfig.pxF(200), maxHint + ThUiConfig.pxF(16))
         target = min(target, max(ThUiConfig.pxF(200), width - ThUiConfig.pxF(8)))
-        content.setMinimumWidth(target)
+        self._setFitMinimumWidthF(content, target)
         # 內容 + 垂直捲軸 + 邊框；這個值仍要小於視窗寬，否則會多出水平捲軸。
-        area.setMinimumWidth(min(width, target + ThUiConfig.pxF(15) + ThUiConfig.pxF(8)))
+        self._setFitMinimumWidthF(area, min(width, target + ThUiConfig.pxF(15) + ThUiConfig.pxF(8)))
         for button in buttons:
             hint = button.sizeHint().width()
             if hint > button.minimumWidth():
-                button.setMinimumWidth(hint)
+                self._setFitMinimumWidthF(button, hint)
         # 可見且 layout 已是新寬度時，Qt 自己會排；只有還沒 show／layout 仍是
         # 舊寬度（使用者回報的 640）才需要手動把幾何撐開。
         if (self.isVisible()
@@ -340,6 +356,10 @@ class ThUiMain(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         layout = getattr(content, 'layout', None)
         if isinstance(layout, QtWidgets.QLayout):
             layout.activate()
+
+    def _setFitMinimumWidthF(self, widget, width):
+        self._widthFitMinimums.setdefault(widget, widget.minimumWidth())
+        widget.setMinimumWidth(width)
 
     def floatingChanged(self, isFloating):
         super().floatingChanged(isFloating)

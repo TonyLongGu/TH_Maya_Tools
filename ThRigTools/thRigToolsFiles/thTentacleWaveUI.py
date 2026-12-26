@@ -2209,21 +2209,19 @@ class ThUiToolBoxTentacleWave(ThUiToolBox):
 
     def showEvent(self, event):
         super().showEvent(event)
-        self._applySpinWidthStyleF()
         # QSS 的字型這一刻才套上，量出來的欄寬才是畫面上的字
-        self._alignFieldLabelsF()
+        self.refreshTextGeometryF()
         if not self._shownOnce:
             self._shownOnce = True
             self.refreshF()
 
-    def _applySpinWidthStyleF(self):
-        """把所有數值框鎖成同一寬度（跟著當下 pxSize；不改視窗 QSS）。"""
-        width = ThUiConfig.pxF(SPIN_WIDTH)
-        for row in getattr(self, '_rows', {}).values():
-            spin = getattr(row, 'spin', None)
-            if spin is not None:
-                spin.setMinimumWidth(width)
-                spin.setMaximumWidth(width)
+    def refreshTextGeometryF(self):
+        self._alignFieldLabelsF()
+        spins = [row.spin for row in self._rows.values() if hasattr(row, 'spin')]
+        if spins:
+            width = max(ThUiConfig.textWidthF(spin, SPIN_WIDTH) for spin in spins)
+            for spin in spins:
+                spin.setFixedWidth(width)
 
 
 # ------------------------------------------------------------------ 獨立視窗

@@ -371,8 +371,9 @@ class ThUiToolBoxXGenScalpClearance(ThUiToolBox):
             if (widget.minimumHeight() != height
                     or widget.maximumHeight() != height):
                 widget.setFixedHeight(height)
-        spinWidth = ThUiConfig.pxF(SPIN_WIDTH)
-        for spin in (self.marginSpin, self.midpointSpin):
+        spins = (self.marginSpin, self.midpointSpin)
+        spinWidth = max(ThUiConfig.textWidthF(spin, SPIN_WIDTH) for spin in spins)
+        for spin in spins:
             if (spin.minimumWidth() != spinWidth
                     or spin.maximumWidth() != spinWidth):
                 spin.setFixedWidth(spinWidth)
@@ -388,10 +389,13 @@ class ThUiToolBoxXGenScalpClearance(ThUiToolBox):
     def _alignFieldLabelsF(self):
         ThUiFieldLabel.alignColumnsF(self.findChildren(ThUiFieldLabel))
 
-    def _onLanguageChangedF(self):
+    def refreshTextGeometryF(self):
         self._alignFormGeometryF()
         self._alignFieldLabelsF()
         self.helpLabel.fitHeightF()
+
+    def _onLanguageChangedF(self):
+        self.refreshTextGeometryF()
         self._refreshDescriptionItemTextsF()
         self.pickButton.setAccessibleName(
             tr('xgen_scalp_clearance.ui.pick_selection_accessible'))
@@ -401,9 +405,7 @@ class ThUiToolBoxXGenScalpClearance(ThUiToolBox):
             super().showEvent(event)
         except Exception:
             pass
-        self._alignFormGeometryF()
-        self._alignFieldLabelsF()
-        self.helpLabel.fitHeightF()
+        self.refreshTextGeometryF()
         if not self._loaded:
             self._loaded = True
             self._preloadFromSceneF()

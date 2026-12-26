@@ -200,7 +200,7 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
         self.layout.addStretch(1)
         # 曲線頂點選取固定放在面板最底部（所有其他區段／說明之後）
         self._curveEndpointSectionF()
-        self._alignRowHeightsF()
+        self.refreshTextGeometryF()
         self._syncScalpFromSelectionF()
 
     def _formSectionF(self):
@@ -303,7 +303,7 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
 
     # ---------------------------------------------------------- 版面收尾
 
-    def _alignRowHeightsF(self):
+    def refreshTextGeometryF(self):
         """所有欄位同高：QFormLayout 的列高是「該列最高控件」，高度不一就會跳行。
 
         高度用控件自己的 sizeHint 取最大值（不是寫死像素），spin box 比 line
@@ -319,7 +319,7 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
         self.helpLabel.fitHeightF()
 
     def _onLanguageChangedF(self):
-        self._alignRowHeightsF()
+        self.refreshTextGeometryF()
 
     def showEvent(self, event):
         try:
@@ -327,7 +327,7 @@ class ThUiToolBoxHairCard2Curve(ThUiToolBox):
         except Exception:
             pass
         # QSS 的字型／padding 要等第一次 polish 才定案，寬高在這裡重算一次
-        self._alignRowHeightsF()
+        self.refreshTextGeometryF()
         # 只有在獨立視窗、欄位仍是預設值且使用者沒手動設定過時才自動填 scalp；
         # 嵌入主工具切分頁或已手動設定時不可覆蓋。
         self._syncScalpFromSelectionF()
@@ -549,7 +549,7 @@ def thShowHairCard2CurveWindowF(parent=None):
     # 版面定寬後再算一次高度：說明文字換行後的高度才算得準
     try:
         box = window.toolBox
-        box._alignRowHeightsF()
+        box.refreshTextGeometryF()
         window.setSizeF()
         # 留一點底邊餘裕：說明文字換行時不會把最底部的「曲線頂點選取」
         # 區段擠出視窗

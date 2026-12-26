@@ -266,6 +266,9 @@ class ThUiToolBoxCurveCVSmooth(ThUiToolBox):
     def _onLanguageChangedF(self):
         self.helpLabel.fitHeightF()
 
+    def refreshTextGeometryF(self):
+        self.lambdaSpin.setFixedWidth(ThUiConfig.textWidthF(self.lambdaSpin, 58))
+
     def showEvent(self, event):
         try:
             super().showEvent(event)

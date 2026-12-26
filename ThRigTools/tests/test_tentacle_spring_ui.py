@@ -413,12 +413,12 @@ class TestTentacleSpringUiFixes(unittest.TestCase):
         self.assertIn('_setChainGroupStateF(None)', reset)
 
     def test_align_widths_and_style_fixes(self):
-        align = inspect.getsource(ui.ThUiToolBoxTentacleSpring._alignFieldWidthsF)
+        align = inspect.getsource(ui.ThUiToolBoxTentacleSpring.refreshTextGeometryF)
         self.assertIn('findChildren', align)
         self.assertIn('ThUiFieldLabel.alignColumnsF(labels)', align)
-        self.assertIn('ThUiConfig.pxF(58)', align)
+        self.assertIn('ThUiConfig.textWidthF(spin, 58)', align)
         show = inspect.getsource(ui.ThUiToolBoxTentacleSpring.showEvent)
-        self.assertIn('_alignFieldWidthsF', show)
+        self.assertIn('refreshTextGeometryF', show)
         self.assertIn('refreshF', show)
         warn = inspect.getsource(ui.ThUiToolBoxTentacleSpring._warnStaticDriverF)
         self.assertNotIn('只有平移不算', warn)

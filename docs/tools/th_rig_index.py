@@ -42,6 +42,7 @@ PURPOSE = {
     'ui/__init__.py': 'ui      在取用名稱時匯入其宣告模組',
     'ui/widgets.py': 'ui       GUI 通用性元件（原「GUI (通用性)」段）',
     'ui/progress.py': 'ui       ThUiProgressBar 與進度呈現轉接',
+    'ui/text_size.py': 'ui       即時字級、局部快捷鍵與文字版面',
     'ui/main.py': 'ui       ThUiMain 主視窗外殼（原「GUI (選擇性)」段開頭）',
     'ui/toolboxes_1.py': 'ui       工具箱分頁 1',
     'ui/toolboxes_2.py': 'ui       工具箱分頁 2',
@@ -96,8 +97,7 @@ def collect():
             if isinstance(node, (ast.ClassDef, ast.FunctionDef)):
                 kind = 'class' if isinstance(node, ast.ClassDef) else 'def'
                 syms.append({'name': node.name, 'kind': kind, 'line': node.lineno})
-        body = src[:-2] if src.endswith(NL) else src
-        info.append({'rel': rel, 'lines': len(body.split(NL)), 'syms': syms})
+        info.append({'rel': rel, 'lines': len(src.splitlines()), 'syms': syms})
     return info
 
 

@@ -2,24 +2,25 @@
  "ThUiAuthorInformation": {
   "counts": {
    "QGroupBox": 1,
-   "QLabel": 2,
-   "QLineEdit": 1,
+   "QLabel": 3,
    "QRadioButton": 3,
    "QWidget": 2,
-   "ThUiPushButton": 3,
+   "ThUiPushButton": 6,
    "ThUiRadioButtonBox": 1,
    "ThUiSeparationLine": 1,
-   "ThUiSpinBox": 1,
    "ThUiToolBoxTopBtn": 1
   },
   "texts": [
+   "+",
    "+",
    "...",
    "< 偏好設定 >",
    "?",
    "簡體中文",
    "繁體中文",
-   "英文"
+   "英文",
+   "重設",
+   "−"
   ]
  },
  "ThUiLiveLinkFace": {

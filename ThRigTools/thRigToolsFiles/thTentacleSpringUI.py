@@ -595,22 +595,21 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         # 標籤欄與數值框寬度全區統一（2026-11-14 使用者定案）：
         # 由最長的那個標籤決定欄寬，其餘同寬右對齊；數值框固定寬度，
         # 滑桿起點與數值框起點才會整排對齊。showEvent 字型 polish 後再量。
-        self._alignFieldWidthsF()
+        self.refreshTextGeometryF()
 
-    def _alignFieldWidthsF(self):
+    def refreshTextGeometryF(self):
         labels = QtWidgets.QWidget.findChildren(self, ThUiFieldLabel)
         if not labels:
             return
         ThUiFieldLabel.alignColumnsF(labels)
-        spinWidth = ThUiConfig.pxF(58)
         spins = [row.spin for row in self._rows.values()]
         for name in ('startSpin', 'endSpin'):
             spin = getattr(self, name, None)
             if spin is not None:
                 spins.append(spin)
+        spinWidth = max(ThUiConfig.textWidthF(spin, 58) for spin in spins)
         for spin in spins:
-            spin.setMinimumWidth(spinWidth)
-            spin.setMaximumWidth(spinWidth)
+            spin.setFixedWidth(spinWidth)
 
     def showEvent(self, event):
         try:
@@ -618,7 +617,7 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
         except Exception:
             pass
         # 顯示後字型才 polish 定案，寬度每次 show 都重算（UI Size／字型可變）
-        self._alignFieldWidthsF()
+        self.refreshTextGeometryF()
         if not self._shownOnce:
             self._shownOnce = True
             self.refreshF()
@@ -773,7 +772,7 @@ class ThUiToolBoxTentacleSpring(ThUiToolBox):
             pass
 
     def _onLanguageChangedF(self):
-        self._alignFieldWidthsF()
+        self.refreshTextGeometryF()
         self._setChainGroupStateF(getattr(self, '_chainInfo', None))
         self._syncBakeLabelF()
         self._syncBakeToggleF()

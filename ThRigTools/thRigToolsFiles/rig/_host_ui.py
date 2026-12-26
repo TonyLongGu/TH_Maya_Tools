@@ -2,8 +2,6 @@
 """Maya GUI 啟動、Qt 綁定與舊系統訊息介面。"""
 import datetime
 import io
-import json
-import os
 import sys
 import traceback
 from contextlib import redirect_stdout, redirect_stderr
@@ -13,6 +11,7 @@ from ._progress_api import _useProgressF
 from ._ui_exports import GUI_EXPORTS as _GUI_EXPORTS
 from ._boot import ThI18n, thGetResourcePathF, tr
 from .. import th_theme as _th_theme
+from ..preferences import readPreferencesF, writePreferenceF
 from ..i18n import (
     bindText,
     setKeyText,
@@ -52,6 +51,11 @@ class ThUiConfig:
     """
 
     pxSize = 1
+    defaultFontSize = 12
+    minFontSize = 10
+    maxFontSize = 20
+    fontSize = defaultFontSize
+    fontPreferenceKey = 'Font Size'
 
     # 屬性列標籤（ThUiFieldLabel）的預設欄寬；實際像素＝此值 * pxSize。
     # 表單式版面（ThUiFormLayout）由 Qt 依最寬標籤自動決定，這裡只管手排的列。
@@ -72,7 +76,39 @@ class ThUiConfig:
     def getQss(cls):
         # 外觀只有一份：thRigToolsFiles/files/style/th_theme.qss（縮放倍率 1）。
         # 原本這 15 KB 的 f-string 原封搬過去，這裡只依全域 pxSize 換算。
-        return _th_theme.build(ThUiConfig.pxSize)
+        return _th_theme.build(cls.pxSize, cls.fontSize)
+
+    @classmethod
+    def textWidthF(cls, widget, width):
+        """維持設計欄寬，大字時讓數值欄有空間放入完整文字。"""
+        width = cls.pxF(width)
+        if cls.fontSize > cls.defaultFontSize:
+            return max(width, widget.sizeHint().width())
+        return width
+
+    @classmethod
+    def normalizeFontSizeF(cls, value):
+        if type(value) is not int:
+            return cls.defaultFontSize
+        return max(cls.minFontSize, min(cls.maxFontSize, value))
+
+    @classmethod
+    def setFontSizeF(cls, value, persist=True):
+        from .ui import text_size
+
+        value = cls.normalizeFontSizeF(value)
+        if value == cls.fontSize:
+            return True
+        if persist:
+            try:
+                writePreferenceF(ThI18n.instance().preferencesPath(), cls.fontPreferenceKey, value)
+            except (OSError, ValueError) as exc:
+                sys.stderr.write(f'[ThRigTools] {exc}\n')
+                return False
+            ThInitUi.preferences[cls.fontPreferenceKey] = value
+        cls.fontSize = value
+        text_size.refreshWindowsF(cls.getQss())
+        return True
 
     @classmethod
     def getPalette(cls):
@@ -80,9 +116,12 @@ class ThUiConfig:
         return _th_theme.palette()
 
     @classmethod
-    def applyThemeF(cls, widget):
+    def applyThemeF(cls, widget, *, shortcuts=False):
         """把 QSS ＋ QPalette 套到自建視窗；不要傳 None（Maya 共用 QApplication）。"""
-        _th_theme.apply(widget, cls.pxSize)
+        from .ui import text_size
+
+        _th_theme.apply(widget, cls.pxSize, cls.fontSize)
+        text_size.registerWindowF(widget, shortcuts=shortcuts)
         return widget
 
 
@@ -92,18 +131,39 @@ def thGetParentMainWindowF():
     return wrapInstance(int(pointer), QtWidgets.QMainWindow)
 
 
+class _UiPreferenceSignals(QtCore.QObject):
+    uiSizeSaved = QtCore.Signal()
+
+
 class ThInitUi:
     preferences = {}  # 給預設值，避免未定義
+    preferenceSignals = _UiPreferenceSignals()
+
+    @classmethod
+    def savedUiSizeF(cls):
+        return cls.preferences.get('UI Size', 1)
+
+    @classmethod
+    def saveUiSizeF(cls, value):
+        """儲存下一次開窗的倍率，保留目前生效的 pxSize。"""
+        if value == cls.savedUiSizeF():
+            return False
+        writePreferenceF(ThI18n.instance().preferencesPath(), 'UI Size', value)
+        cls.preferences['UI Size'] = value
+        cls.preferenceSignals.uiSizeSaved.emit()
+        return True
 
     @classmethod
     def _loadPreferencesF(cls):
-        path = thGetResourcePathF('files', 'json', 'preferences.json')
-        if os.path.isfile(path):
-            with open(path, 'r', encoding='utf-8') as file:
-                cls.preferences = json.load(file)
-        else:
-            # 處理找不到檔案的情況，例如給預設值
-            cls.preferences = {'UI Size': 1, 'Lang': 'zh_TW'}
+        try:
+            data = readPreferencesF(ThI18n.instance().preferencesPath())
+        except (OSError, ValueError) as exc:
+            sys.stderr.write(f'[ThRigTools] {exc}\n')
+            data = {}
+        cls.preferences = {'UI Size': 1, 'Lang': 'zh_TW', **data}
+        scale = cls.preferences['UI Size']
+        if type(scale) is not int or scale < 1:
+            cls.preferences['UI Size'] = 1
 
     @classmethod
     def initDataF(cls):
@@ -114,6 +174,7 @@ class ThInitUi:
         cls._loadPreferencesF()
         # 設定 UI 大小
         ThUiConfig.setPxSizeF(cls.preferences['UI Size'])
+        ThUiConfig.setFontSizeF(cls.preferences.get(ThUiConfig.fontPreferenceKey), persist=False)
         # 設定語言（啟動時不重寫偏好檔；偏好設定 UI 切換時才會 persist）
         ThI18n.instance().setLanguage(cls.preferences['Lang'], persist=False)
 

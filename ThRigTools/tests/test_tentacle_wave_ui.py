@@ -519,11 +519,10 @@ class TestTentacleWaveUiFixes(unittest.TestCase):
         self.assertIn("closeEvent", ui._WaveWindow.__dict__)
 
     def test_spin_width_does_not_touch_window_qss(self):
-        source = inspect.getsource(ui.ThUiToolBoxTentacleWave._applySpinWidthStyleF)
+        source = inspect.getsource(ui.ThUiToolBoxTentacleWave.refreshTextGeometryF)
         self.assertNotIn("window.setStyleSheet", source)
-        self.assertIn("ThUiConfig.pxF(SPIN_WIDTH)", source)
-        self.assertIn("setMinimumWidth", source)
-        self.assertIn("setMaximumWidth", source)
+        self.assertIn("ThUiConfig.textWidthF(spin, SPIN_WIDTH)", source)
+        self.assertIn("setFixedWidth", source)
 
     def test_clear_and_field_rows_source(self):
         clear = inspect.getsource(ui.ThUiToolBoxTentacleWave._clearUiF)

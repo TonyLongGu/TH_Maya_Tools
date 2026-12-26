@@ -4,11 +4,10 @@
 純 Python 核心可在沒有 PySide6 的環境測試；有 PySide6 時 ThI18n 繼承
 QObject 並提供真正的 Qt Signal(languageChanged)。
 """
-import json
-import os
 import re
 import sys
-import tempfile
+
+from ..preferences import preferencesPathF, writePreferenceF
 
 from .catalog import (
     DEFAULT_LANGUAGE,
@@ -102,12 +101,6 @@ def _formatF(text, params):
     return _PARAM_RE.sub(repl, text)
 
 
-def _defaultPreferencesPathF():
-    here = os.path.dirname(os.path.abspath(__file__))
-    packageDir = os.path.dirname(here)
-    return os.path.join(packageDir, 'files', 'json', 'preferences.json')
-
-
 class ThI18n(_QObjectBase):
     """集中式翻譯服務單例（用 ThI18n.instance()；classmethod API 也直接可用）。"""
 
@@ -117,7 +110,7 @@ class ThI18n(_QObjectBase):
     def __init__(self, catalogDir=None, preferencesPath=None):
         super().__init__()
         self._catalogDir = catalogDir or catalogDirF()
-        self._preferencesPath = preferencesPath or _defaultPreferencesPathF()
+        self._preferencesPath = preferencesPath or preferencesPathF()
         self._language = DEFAULT_LANGUAGE
         self._catalog = {}
         self._fallbackCatalog = loadCatalogF(DEFAULT_LANGUAGE, self._catalogDir)
@@ -165,32 +158,7 @@ class ThI18n(_QObjectBase):
 
     def _saveLanguagePreferenceF(self, lang):
         """UTF-8 + 同目錄暫存檔 + os.replace 原子寫回 preferences.json。"""
-        path = self._preferencesPath
-        data = {}
-        try:
-            if os.path.isfile(path):
-                with open(path, 'r', encoding='utf-8') as f:
-                    loaded = json.load(f)
-                if isinstance(loaded, dict):
-                    data = loaded
-        except (OSError, ValueError):
-            data = {}
-        data['Lang'] = lang
-        folder = os.path.dirname(os.path.abspath(path))
-        if folder:
-            os.makedirs(folder, exist_ok=True)
-        fd, tmpPath = tempfile.mkstemp(
-            dir=folder or None, prefix='.preferences.', suffix='.tmp')
-        try:
-            with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as f:
-                json.dump(data, f, ensure_ascii=False)
-            os.replace(tmpPath, path)
-        except Exception:
-            try:
-                os.unlink(tmpPath)
-            except OSError:
-                pass
-            raise
+        writePreferenceF(self._preferencesPath, 'Lang', lang, recover=True)
 
     def setLanguage(self, lang, persist=True):
         """切換語系（預設原子寫回偏好 JSON）並發出 languageChanged。

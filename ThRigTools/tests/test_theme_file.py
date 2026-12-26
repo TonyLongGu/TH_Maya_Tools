@@ -70,6 +70,21 @@ class TestThemeFile(unittest.TestCase):
         """scale=1 必須與搬檔前逐字元相同（含開頭換行、結尾換行、註解、顏色、順序）。"""
         self.assertEqual(th_theme.build(1), self._readFixtureF())
 
+    def test_font_size_combines_with_legacy_scale(self):
+        for scale in (1, 2):
+            with self.subTest(scale=scale):
+                baseline = th_theme.build(scale)
+                small = th_theme.build(scale, 10)
+                large = th_theme.build(scale, 20)
+                self.assertTrue(small.startswith(baseline.replace(f'font-size: {12 * scale}px',
+                                                                 f'font-size: {10 * scale}px')))
+                self.assertIn(f'QPushButton#foldButton {{ font-size: {12 * scale}px; }}', small)
+                self.assertIn(f'font-size: {20 * scale}px', large)
+                self.assertIn(f'height: {28 * scale}px;', large)
+                self.assertIn(f'border-radius: {4 * scale}px;', large)
+                self.assertNotIn(f'max-width: {20 * scale}px;', large)
+                self.assertEqual(th_theme.build(scale, 12), baseline)
+
     def test_build_scale2_doubles_every_px(self):
         """每個 px 都 ×2，而且數量不變（沒有漏抓或多抓）。"""
         one = PX_PATTERN.findall(th_theme.build(1))

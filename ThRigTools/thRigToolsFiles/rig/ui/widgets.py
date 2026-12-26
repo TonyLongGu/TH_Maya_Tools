@@ -696,6 +696,7 @@ class ThUiComboBox(QtWidgets.QComboBox):
         self.setObjectName('thQComboBox')
 
     def setInputMaxWidthF(self, padding=40):
+        self._popupPadding = padding
         fontMetrics = QtGui.QFontMetrics(self.font())
         maxTextWidth = 0
         for i in range(self.count()):
@@ -718,6 +719,10 @@ class ThUiComboBox(QtWidgets.QComboBox):
             pass
         #
         self.view().setMinimumWidth(popupWidth)
+
+    def refreshTextGeometryF(self):
+        if hasattr(self, '_popupPadding'):
+            self.setInputMaxWidthF(self._popupPadding)
 
     def wheelEvent(self, event):
         event.ignore()
@@ -856,6 +861,19 @@ class ThUiToolBoxTopBtn(QtWidgets.QPushButton):
         self.demo.setObjectName('demoButton')
         self.demo.setProperty('check', False)
         layout1.addWidget(self.demo)
+
+    def refreshTextGeometryF(self):
+        if ThUiConfig.fontSize <= ThUiConfig.defaultFontSize:
+            if getattr(self, '_textFitWidth', False):
+                self.setMinimumWidth(0)
+                self._textFitWidth = False
+            return
+        actions = self.layout()
+        actions.invalidate()
+        width = (self.fontMetrics().horizontalAdvance(self.text())
+                 + actions.minimumSize().width() + ThUiConfig.pxF(8))
+        self.setMinimumWidth(width)
+        self._textFitWidth = True
 
     def showOtherWinF(self, func, ifSpacerItem=True):
         """顯示 copy 視窗"""
@@ -1087,6 +1105,8 @@ class ThUiOther(QtWidgets.QMainWindow):
     def __init__(self, toolBox, ifSpacerItem=True, doWidth=None, doHeight=None, parent=None):
         self.doWidth = doWidth
         self.doHeight = doHeight
+        self._textFitSizes = None
+        self._scrolls = ifSpacerItem
         # 處理動態父級視窗
         if parent is None:
             parent = thGetParentMainWindowF()
@@ -1139,12 +1159,16 @@ class ThUiOther(QtWidgets.QMainWindow):
                 0, 0, QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Expanding)
             self.layout2.addItem(spacerItem)
         # 設置 color
-        ThUiConfig.applyThemeF(self)
+        ThUiConfig.applyThemeF(self, shortcuts=True)
         #
         self.setSizeF()
         bindCallback(self, self._onLanguageChangedF)
 
     def _onLanguageChangedF(self):
+        if ThUiConfig.fontSize != ThUiConfig.defaultFontSize:
+            from .text_size import refreshGeometryF
+
+            refreshGeometryF(self)
         self.layout2.invalidate()
         self.layout2.activate()
         self.setSizeF()
@@ -1153,6 +1177,28 @@ class ThUiOther(QtWidgets.QMainWindow):
         """關閉獨立／複製視窗時真正 deleteLater，destroyed 會清掉 i18n 綁定。"""
         super().closeEvent(event)
         self.deleteLater()
+
+    def fitTextWindowF(self):
+        """沒有捲動區的副本依文字佈局調整，縮小時回到原視窗尺寸。"""
+        if self._scrolls:
+            return
+        current = self.size()
+        base = current
+        if self._textFitSizes is not None:
+            previous, fitted = self._textFitSizes
+            if current == fitted:
+                base = previous
+        target = base
+        if self.toolBox.check and ThUiConfig.fontSize != ThUiConfig.defaultFontSize:
+            content = self.centralWidget()
+            target = base.expandedTo(content.sizeHint())
+            handle = self.windowHandle()
+            screen = handle.screen() if handle is not None else None
+            if screen is not None:
+                target = target.boundedTo(screen.availableGeometry().size())
+        if target != current:
+            self.resize(target)
+        self._textFitSizes = (base, self.size()) if self.size() != base else None
 
     def setSizeF(self):
         widthData = ThUiConfig.pxF(self.doWidth or 300)
@@ -1173,6 +1219,7 @@ class ThUiOther(QtWidgets.QMainWindow):
             heightData = ThUiConfig.pxF(35)
         # 設定視窗大小
         self.resize(widthData, heightData)
+        self.fitTextWindowF()
 
 
 class ThUiTimeRangeBox(QtWidgets.QWidget):

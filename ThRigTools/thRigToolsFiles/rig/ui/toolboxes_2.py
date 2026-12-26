@@ -222,8 +222,6 @@ class ThUiToolBoxExportSkinWeight(ThUiToolBox):
 
 class ThUiAuthorInformation(ThUiToolBox):
 
-    preferencesPath = f'{TH_TOOLS_FILE_PATH}/files/json/preferences.json'
-
     def __init__(self, parent=None, check=False):
         super().__init__(
             label_key='ui.toolboxes_2.author_information.about_this_tool_preferences', check=check)
@@ -253,15 +251,40 @@ class ThUiAuthorInformation(ThUiToolBox):
             4 * ThUiConfig.pxSize)
         layout1.setSpacing(2 * ThUiConfig.pxSize)
         grpBox.setLayout(layout1)
+        self._preferencesForm = layout1
+        self.uiSizeLabel = None
+        self.uiSize = None
         #
         fIndex += 1
-        label = thTrLabelF('ui.toolboxes_2.author_information.ui_size')
-        layout1.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
-        #
-        self.uiSize = ThUiSpinBox(ThUiConfig.pxSize)
-        self.setUiSizeUiF()  # 設定 UI
-        self.uiSize.valueChanged.connect(lambda: self.setUiSizeF())
-        layout1.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.uiSize)
+        self.fontLabel = thTrLabelF('ui.text_size.label')
+        self.fontLabel.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
+        self.fontLabel.setIndent(0)
+        fontLayout = thUiRowF(spacing=3)
+        fontLayout.addWidget(self.fontLabel)
+        fontLayout.addStretch()
+        self.fontSmaller = ThUiPushButton('−')
+        self.fontSizeLabel = QtWidgets.QLabel()
+        self.fontSizeLabel.setAlignment(QtCore.Qt.AlignCenter)
+        self.fontLarger = ThUiPushButton('+')
+        self.fontReset = ThUiPushButton(tr_key='ui.text_size.reset')
+        for button, nameKey, tipKey in (
+                (self.fontSmaller, 'ui.text_size.decrease', 'ui.text_size.decrease_hint'),
+                (self.fontLarger, 'ui.text_size.increase', 'ui.text_size.increase_hint')):
+            setKeyText(button, nameKey, 'setAccessibleName')
+            setKeyText(button, tipKey, 'toolTip')
+        setKeyText(self.fontReset, 'ui.text_size.reset_name', 'setAccessibleName')
+        setKeyText(self.fontReset, 'ui.text_size.reset_hint', 'toolTip',
+                   px=ThUiConfig.defaultFontSize)
+        for widget in (self.fontSmaller, self.fontSizeLabel, self.fontLarger):
+            fontLayout.addWidget(widget)
+        fontLayout.addStretch()
+        fontLayout.addWidget(self.fontReset)
+        self.fontSmaller.clicked.connect(lambda: self._changeFontSizeF(-1))
+        self.fontLarger.clicked.connect(lambda: self._changeFontSizeF(1))
+        self.fontReset.clicked.connect(lambda: self._changeFontSizeF())
+        layout1.setLayout(fIndex, QtWidgets.QFormLayout.SpanningRole, fontLayout)
+        self.refreshTextGeometryF()
+        bindCallback(self, self._fitFontRowF)
         #
         fIndex += 1
         line = ThUiSeparationLine('H')
@@ -272,25 +295,64 @@ class ThUiAuthorInformation(ThUiToolBox):
         layout1.setWidget(fIndex, QtWidgets.QFormLayout.LabelRole, label)
         #
         self.langModeList = [
-            ['ui.toolboxes_2.author_information.traditional_chinese', 'zh_TW'],
-            ['ui.toolboxes_2.author_information.simplified_chinese', 'zh_CN'],
+            ['ui.toolboxes_2.author_information.traditional_chinese_short', 'zh_TW'],
+            ['ui.toolboxes_2.author_information.simplified_chinese_short', 'zh_CN'],
             ['ui.toolboxes_2.author_information.english', 'en']]
         self.langMode = ThUiRadioButtonBox(
             [n[0] for n in self.langModeList], 0, 'V', tr_keys=True)
+        for radio, key in zip(self.langMode.radioButtonList, (
+                'ui.toolboxes_2.author_information.traditional_chinese',
+                'ui.toolboxes_2.author_information.simplified_chinese')):
+            setKeyText(radio, key, 'setAccessibleName')
+            setKeyText(radio, key, 'toolTip')
         # 偏好設定的語言 radio 由 tr_keys 綁定自動更新文字
         self.langMode.bg.buttonClicked.connect(lambda: self.setLangModeF())
         layout1.setWidget(fIndex, QtWidgets.QFormLayout.FieldRole, self.langMode)
         #
         self._initDnF()
+        ThInitUi.preferenceSignals.uiSizeSaved.connect(self._syncUiSizeF)
+
+    def _syncUiSizeF(self):
+        saved = ThInitUi.savedUiSizeF()
+        show = ThUiConfig.pxSize != 1 or saved != 1
+        if self.uiSize is None:
+            if not show:
+                return
+            self.uiSizeLabel = thTrLabelF('ui.toolboxes_2.author_information.ui_size')
+            self.uiSize = ThUiSpinBox(saved, min_=1)
+            self.uiSize.valueChanged.connect(lambda: self.setUiSizeF())
+
+        if self.uiSize.value() != saved:
+            blocked = self.uiSize.blockSignals(True)
+            try:
+                self.uiSize.setValue(saved)
+            finally:
+                self.uiSize.blockSignals(blocked)
+
+        form = self._preferencesForm
+        row = form.getWidgetPosition(self.uiSize)[0]
+        if (row >= 0) == show:
+            return
+        if show:
+            form.insertRow(0, self.uiSizeLabel, self.uiSize)
+            self.uiSizeLabel.show()
+            self.uiSize.show()
+        else:
+            # PySide2 沒有 takeRow，先移出元件以免 removeRow 刪除正在發訊號的 spin。
+            for widget in (self.uiSizeLabel, self.uiSize):
+                form.removeWidget(widget)
+                widget.hide()
+                widget.setParent(None)
+            form.removeRow(row)
+        self.requestResize.emit()
 
     def _syncLangRadioF(self):
         setData = {'zh_TW': 0, 'zh_CN': 1, 'en': 2}
         self.langMode.setCheckedF(setData.get(ThI18n.instance().language(), 0))
 
     def _initDnF(self):
-        # 設定 UI
         self._syncLangRadioF()
-        self.uiSize.setValue(ThUiConfig.pxSize)
+        self._syncUiSizeF()
 
     @thGetSysMessageF
     def setLangModeF(self):
@@ -303,32 +365,52 @@ class ThUiAuthorInformation(ThUiToolBox):
         print(tr('ui.toolboxes_2.author_information.language_switched'))
         return True
 
-    def setUiSizeUiF(self):
-        # 獲取數據
-        try:
-            with open(self.preferencesPath, 'r', encoding='utf-8') as f:
-                data = json.load(f)
-        except (IOError, OSError):
-            data = {}
-        # 設定 UI
-        setData = data.get('UI Size')
-        if setData is not None:
-            self.uiSize.setValue(setData)
+    def _changeFontSizeF(self, step=None):
+        from .text_size import changeSizeF
+
+        changeSizeF(self, step)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._fitFontRowF()
+
+    def _fitFontRowF(self):
+        smaller, larger, reset = self.fontSmaller, self.fontLarger, self.fontReset
+        buttons = (smaller, larger, reset)
+        height = max(button.sizeHint().height() for button in buttons)
+        width = max(ThUiConfig.pxF(22), smaller.sizeHint().width(), larger.sizeHint().width())
+        smaller.setFixedSize(width, height)
+        larger.setFixedSize(width, height)
+        reset.setFixedHeight(height)
+        labelWidth = self.fontLabel.fontMetrics().horizontalAdvance(self.fontLabel.text())
+        self.fontLabel.setMinimumWidth(labelWidth + ThUiConfig.pxF(4))
+        metrics = self.fontSizeLabel.fontMetrics()
+        valueWidth = max(
+            metrics.horizontalAdvance(tr('ui.text_size.value', px=size))
+            for size in range(ThUiConfig.minFontSize, ThUiConfig.maxFontSize + 1))
+        self.fontSizeLabel.setFixedWidth(valueWidth + ThUiConfig.pxF(4))
+
+    def refreshTextGeometryF(self):
+        size = ThUiConfig.fontSize
+        setKeyText(self.fontSizeLabel, 'ui.text_size.value', px=size)
+        setKeyText(self.fontSizeLabel, 'ui.text_size.value_name', 'setAccessibleName', px=size)
+        setKeyText(self.fontSizeLabel, 'ui.text_size.effective', 'toolTip',
+                   px=ThUiConfig.pxF(size))
+        self.fontSmaller.setEnabled(size > ThUiConfig.minFontSize)
+        self.fontLarger.setEnabled(size < ThUiConfig.maxFontSize)
+        self.fontReset.setEnabled(size != ThUiConfig.defaultFontSize)
+        self._fitFontRowF()
 
     @thGetSysMessageF
     def setUiSizeF(self):
-        # 獲取數據
         try:
-            with open(self.preferencesPath, 'r', encoding='utf-8') as f:
-                data = json.load(f)
-        except (IOError, OSError):
-            data = {}
-        # 寫入數據（UTF-8）
-        setData = self.uiSize.value()
-        data['UI Size'] = setData
-        with open(self.preferencesPath, 'w', encoding='utf-8') as f:
-            json.dump(data, f, ensure_ascii=False)
-        print(tr('ui.toolboxes_2.author_information.the_setting_is_completed_please_restart_this_too'))
+            changed = ThInitUi.saveUiSizeF(self.uiSize.value())
+        except (OSError, ValueError):
+            self._syncUiSizeF()
+            print(tr('ui.text_size.save_failed'))
+            return
+        if changed:
+            print(tr('ui.toolboxes_2.author_information.the_setting_is_completed_please_restart_this_too'))
 
 
 class ThUiToolBoxRename(ThUiToolBox):
